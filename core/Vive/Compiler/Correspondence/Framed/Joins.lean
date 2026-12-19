@@ -35,7 +35,7 @@ def workerFrame (site : Site) (target : String) (sig : Surface.Frame.Callable)
   let slots ← (sig.frame.formals.zip places).mapM fun (f,p) => do
     if !f.live && p == "_" then
       return (f, ← resultSlot site (sig.frame.withTypes fun kind => (kind f).getD "word") (scratch := true))
-    return (f, ← snapshotInput site (sig.mode f) p f.type)
+    return (f, ← snapshotInput site (sig.captureMode f) p f.type)
   let some closure := (← read).localCalls[target]? | return (sig.applied target,slots)
   let hidden ← closure.actuals.mapM fun (p,m) => do
     let f := m.captured p (← typeOf p)

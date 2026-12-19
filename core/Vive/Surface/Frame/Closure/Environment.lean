@@ -225,18 +225,45 @@ def memberPrefix := Identifier.privatePrefix ++ "%"
 def memberAlias (g : FrameSyntax.Frame) (n : String) :=
   memberPrefix ++ g.key ++ ":" ++ n
 
-/-- A marker lends the places of one declaration. A lexical worker can
-    forward the frame intact. In a stored worker each member follows its
-    own fixed alias through projection and nested capture. -/
+/-- Keep a lexical group in the worker signature even when it supplies
+    individual arguments. Stored workers capture the expanded places. -/
+def groupCaptures (c : Callable) (calls : Callables) (file : Option String)
+    (outer : Std.HashSet String) (names : List String) : Except String (List (String × CallMode)) := do
+  let uses ← c.captureArguments calls file outer 0 (names.filter (!Source.hasMarker · '@'))
+  return uses.filter fun (n,_) => Source.hasMarker n '%'
+
+/-- At individual positions, evaluate the declaration's original places
+    just like named operands. Keep grouped storage and hidden imports
+    intact. Stored workers carry the members under fixed aliases. -/
 def boundCut (calls : Callables) (file : Option String) (outer : Std.HashSet String)
     (bindings : Std.HashMap String String) (args : List α)
-    (place : α → Option String) (replace : α → String → α) : Except String (Option (List α)) := do
+    (place : α → Option String) (replace : α → String → α) (target? : Option Callable := none) :
+    Except String (Option (List α × Std.HashMap String String)) := do
   if calls.frames.isEmpty || !args.any (fun a => (place a).any (Source.hasMarker · '%')) then return none
+  let mut roles := (target?.map (·.frame.entry) |>.getD []).flatMap fun
+    | .slot _ => [true]
+    | .capability _ => []
+    | .group n => List.replicate ((calls.frame? n).elim 0 (·.1.fields.length)) false
+  let mut fixed := bindings
   let mut row := #[]
   let mut expanded := false
   for a in args do
-    let some g := (place a).bind (forwardedGroup? calls) | row := row.push a; continue
-    if calls.boundFrames.get.contains g.key || outer.contains ("%" ++ g.key) then row := row.push a; continue
+    let key? := place a
+    let some g := key?.bind (forwardedGroup? calls) |
+      unless key?.any (Source.hasMarker · '@') do roles := roles.drop 1
+      row := row.push a
+      continue
+    let part := roles.take g.fields.length
+    roles := roles.drop g.fields.length
+    if calls.boundFrames.get.contains g.key || outer.contains ("%" ++ g.key) then
+      if part.contains true && !file.any (· != g.origin) then
+        expanded := true
+        for f in g.fields do
+          let (key,bs) := fixedOperand fixed (SourceSlots.operandName f.name)
+          fixed := bs
+          row := row.push (replace a key)
+      else row := row.push a
+      continue
     let names := g.fields.map fun f => memberAlias g f.name
     unless !names.isEmpty && names.all bindings.contains do
       if file.any (· != g.origin) then
@@ -246,35 +273,6 @@ def boundCut (calls : Callables) (file : Option String) (outer : Std.HashSet Str
       throw s!"unbound frame '%{spellName g.name}'. Pass the individual places ({", ".intercalate labels}) in declaration order."
     expanded := true
     for n in names do row := row.push (replace a n)
-  return if expanded then some row.toList else none
-
-/-- A bound frame can supply individual generic inputs. Infer fresh
-    results from the physical members while retaining the marker. -/
-def inferredGroup? [Monad m] (calls : Callables) (file : Option String) (original : Callable)
-    (args : List (Option String)) (bindings : Std.HashMap String String)
-    (install : Std.HashMap String String → m Unit)
-    (typeOf : String → m (Option String)) (declared : String → Option String) : m (Option Callable) := do
-  let groups := Frontend.Layouts.frameKeys original.frame.entry fun k => (calls.frame? k).map (·.1.key)
-  let mut fixed := bindings
-  let mut row := #[]
-  let mut expanded := false
-  for arg in args do
-    let some g := arg.bind (forwardedGroup? calls) | row := row.push arg; continue
-    if groups.contains g.key then row := row.push arg; continue
-    expanded := true
-    let physical := Frontend.Layouts.physical file g
-    for f in g.fields do
-      let (key,next) := fixedOperand fixed (SourceSlots.operandName (physical.get f.name))
-      fixed := next
-      row := row.push (some key)
-  unless expanded do return none
-  install fixed
-  let places := row.toList
-  let names := places.map (·.getD "")
-  let layout := (original.writtenFrame names).layout.atCut calls 0 names
-  let (fields,slots) := layout.individuals 0 places
-  let pairs := (fields.zip slots).filterMap fun (f,n) => n.map (f,·)
-  let resolved ← calls.inferPlaces original none pairs typeOf declared
-  return some (resolved.toOption.getD original)
+  return if expanded then some (row.toList,fixed) else none
 
 end Vive.Surface.Frame.Closure

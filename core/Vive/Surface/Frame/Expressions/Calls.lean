@@ -399,14 +399,6 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     -- Finish the physical input checks before descending into an expression.
     -- A nested call would otherwise keep each check on the stack.
     let input := args[i]
-    -- A frame lends storage at call entry, after all computed arguments.
-    if complete then
-      if let .name n := input then
-        if n.text.startsWith Closure.memberPrefix then
-          let place ← resolveOperand n
-          captureUse place (callee.captureMode f)
-          names := names.insert f.name place
-          continue
     let (a,arg,mode,bits,typed?) ←
       if input matches .name .. | .field .. | .index .. | .window .. | .unary .. then do
         let mut a := input
@@ -592,6 +584,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         -- The copy materializes a field. Its slot is the register held through later operands.
         let dst ← capture
         Observe.read dst (pure dst)
+      else if complete && observedTypes.any (fun types => v.contains '.' && !types.contains v) &&
+          (f.type.bind (calls.formalType? callee) matches some (.ref _)) then pure v
       else Observe.read v capture
     if mode.isEmpty then
       let s ← get
@@ -948,7 +942,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
     | .resident _ => problem target "computed arguments require an expanded signature"
   return .places actuals.toList
 
-@[inline] private def readFrame (target : Token) (known : Option CallLayout) (permitted joined := false) :
+@[inline] private def readFrame (target : Token) (known : Option CallLayout) (permitted := false) :
     Compile (List FrameActual × Option CallLayout × Option (List String)) := do
   let views := (← get).inputViews
   let written ← syntaxP (readCallOperands (← get).operand views.projectedOperand)
@@ -973,23 +967,20 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
   -- Resolve captured storage before selecting resident columns.
   -- Individual arguments can still use the same labels for local places.
   let replace := fun (a : FrameActual) n => {a with value := .place n}
-  let (args,layout) ← match Closure.boundCut st.calls st.file st.outer st.bindings args place replace with
+  let original := declared.callee
+  if !st.outer.isEmpty && args.any (fun a => (place a).any (Source.hasMarker · '%')) then
+    for (n,m) in ← liftM (Closure.groupCaptures original st.calls st.file st.outer (frameNames args)) do
+      captureUse n m
+  let (args,layout) ← match Closure.boundCut st.calls st.file st.outer st.bindings args place replace (some original) with
     | .error why => problem target why
     | .ok none => pure (args,layout)
-    | .ok (some row) =>
+    | .ok (some (row,bindings)) => do
+      modify fun s => {s with bindings}
       let names := frameNames row
-      pure (row,(declared.callee.writtenFrame names).layout.atCut st.calls 0 names)
-  let original := declared.callee
-  unless args.any (fun a => (place a).any (Source.hasMarker · '%')) do return (args,some layout,names?)
-  if joined then
-    if !st.outer.isEmpty then
-      st.captureCall original 0 (((frameNames args).filter (!Source.hasMarker · '@')).map st.path)
-    return (args,some layout,names?)
-  if original.typeParams.isEmpty then return (args,some layout,names?)
-  let some c ← Closure.inferredGroup? st.calls st.file original (args.map place) st.bindings
-    (fun bindings => modify fun s => {s with bindings}) nameType st.resultHint? | return (args,some layout,names?)
-  let names := frameNames args
-  return (args,some ((c.writtenFrame names).layout.atCut st.calls 0 names),names?)
+      let cut := (original.writtenFrame names).layout.atCut st.calls 0 names
+      let s ← get
+      pure (frameResidents target row cut.callee s.inputViews s.cursor,cut)
+  return (args,some layout,names?)
 
 private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
     (args : List FrameActual) (cuts? : Option WorkerCaptures := none)
@@ -1105,7 +1096,7 @@ private structure WorkerJob where
 private def readWorker : Compile WorkerJob := do
   let ⟨start,_,name⟩ ← syntaxP (CallHead.read true)
   let (t,declared) ← callLayout start.toSite name (← callAt name)
-  let (args,c,_) ← readFrame t declared (joined := true)
+  let (args,c,_) ← readFrame t declared
   if args.any (·.writeback?.isSome) then problem t "a staged word result requires a direct call"
   return ⟨t,c,args⟩
 

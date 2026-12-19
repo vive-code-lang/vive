@@ -36,15 +36,17 @@ def Operation.supplied (op : Operation) (formals : List String) : Read (List Str
   | none => pure ()
   return (← liftM (forwarded op.operands formals id),none)
 
-private def boundCut (args : List α) (place : α → Option String) (replace : α → String → α) :
-    Read (Option (List α)) := do
+private def boundCut (args : List α) (place : α → Option String) (replace : α → String → α)
+    (target? : Option Callable := none) : Read (Option (List α)) := do
   let c ← read
   let env ← get
-  liftM <| Surface.Frame.Closure.boundCut c.calls c.source.declaration.header.file
-    env.uses.outer env.scope.names.bindings args place replace
+  let some (row,bindings) ← liftM <| Surface.Frame.Closure.boundCut c.calls c.source.declaration.header.file
+    env.uses.outer env.scope.names.bindings args place replace target? | return none
+  modify fun s => {s with scope.names.bindings := bindings}
+  return some row
 
-private def boundPlaces (row : List String) : Read (List String) := do
-  let some places ← boundCut row some (fun _ n => n) | return row
+private def boundPlaces (row : List String) (target? : Option Callable := none) : Read (List String) := do
+  let some places ← boundCut row some (fun _ n => n) target? | return row
   for key in places do
     if key.startsWith Surface.Frame.Closure.memberPrefix then discard <| name key
   return places
@@ -61,21 +63,10 @@ private def preparePlaces (site : Site) (target : String) (signature : Option Ca
   let captured? := Surface.Frame.LocalCall.lender? (← read).localCalls target
   freshResults site layout values store (literals := true) (captured? := captured?)
 
-private def inferredGroup? (f : Callable) (args : List (Option String)) : Read (Option Callable) := do
-  let c ← read
-  Surface.Frame.Closure.inferredGroup? c.calls (some c.origin) f args (← get).scope.names.bindings
-    (fun bindings => modify fun s => {s with scope.names.bindings := bindings})
-    nameType (c.source.defaults.hint? c.calls.nominals)
-
 private def callPlaces (site : Site) (target : String) (signature : Option Callable) (args : List String)
     (writes : List (Option Surface.Token)) : Read (List String × List String) := do
-  let c ← read
-  let args ← boundPlaces args
-  let mut known := signature
-  if let some f := signature then
-    unless f.typeParams.isEmpty || c.calls.frames.isEmpty || !args.any (Source.hasMarker · '%') do
-      known := (← inferredGroup? f (args.map some)) <|> known
-  let (inferred,values) ← preparePlaces site target known args
+  let args ← boundPlaces args signature
+  let (inferred,values) ← preparePlaces site target signature args
   let names := (← get).scope.names
   let places := values.map fun word => match Surface.Frame.windowParts? word with
     | some (parent,coords) => names.place parent ++ "[" ++ ",".intercalate coords ++ "]"
@@ -163,10 +154,7 @@ def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Fo
   let e := c.signature.frameInput site f {value:=arg,mode?:=none}
   -- A bare physical place lends its storage, including writeback.
   let e := match c.signature.mode f, e with
-    | .frame, .name n => if env.hasPlace n.text then .unary (site.token "edit") e else e
-    | _, .name n =>
-      if n.text.startsWith Surface.Frame.Closure.memberPrefix && env.types.contains (env.scope.names.place n.text)
-      then .unary (site.token "%") e else e
+    | .frame, .name n => if env.hasPlace n.text || env.scope.names.bindings.contains n.text then .unary (site.token "edit") e else e
     | _, _ => e
   (term e).callInput
 
@@ -330,34 +318,37 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   let ctx ← read
   let calls := ctx.calls
   let original := c.signature
-  if !worker && op.selections?.isNone && !original.logical then return none
+  let marked := !calls.frames.isEmpty && op.operands.any (Source.hasMarker · '%')
+  if !marked && !worker && op.selections?.isNone && !original.logical then return none
   let actual := original.writtenFrame op.operands
   let bound := if calls.frames.isEmpty then actual else (actual.layout.atCut calls 0 op.operands).callee
   let written := op.selections?.getD (op.operands.map .place)
   let xs ← liftM (forwarded written (bound.frame.entry.map fun f => .place (Surface.Frame.frameKey f)) Windows.key)
-  let overlap := Surface.Frame.InputEdits.frameConflict bound xs id (← get).scope.names.place
-    ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
-  unless worker || op.selections?.isSome || overlap do return none
   let place (x : Surface.Frame.CallOperand) := match x with
     | .place n => some n
     | _ => none
   let env ← get
   let replace := fun (_ : Surface.Frame.CallOperand) n => Surface.Frame.CallOperand.place n
-  let expanded? ← boundCut xs place replace
-  let (bound,xs) := match expanded? with
-    | none => (bound,xs)
-    | some row =>
+  if marked && !env.uses.outer.isEmpty then
+    for (n,m) in ← liftM (Surface.Frame.Closure.groupCaptures original calls
+        ctx.source.declaration.header.file env.uses.outer (xs.map Windows.key)) do
+      request n m
+  let expanded? ← boundCut xs place replace (some original)
+  let (bound,xs) ← match expanded? with
+    | none => pure (bound,xs)
+    | some row => do
       let names := row.map Windows.key
-      ((original.writtenFrame names).layout.atCut calls 0 names |>.callee,row)
-  let grouped := !calls.frames.isEmpty && xs.any (fun x => Source.hasMarker (Windows.key x) '%')
-  if grouped && worker && !env.uses.outer.isEmpty then
-    ctx.requestCall original 0 (((xs.map Windows.key).filter (!Source.hasMarker · '@')).map env.scope.names.place)
-  let bound ← if grouped && !worker && !original.typeParams.isEmpty then do
-      if let some resolved ← inferredGroup? original (xs.map place) then
-        let names := xs.map Windows.key
-        pure ((resolved.writtenFrame names).layout.atCut calls 0 names).callee
-      else pure bound
-    else pure bound
+      let cut := ((original.writtenFrame names).layout.atCut calls 0 names).callee
+      let env ← get
+      let cursor : Surface.Cursor := {
+        path := ctx.origin, tokens := #[], values? := c.caller.values?
+        placeNames := env.scope.declared, fieldNames := env.scope.fieldNames}
+      let args := row.map fun x => ({value := x,mode? := none} : Surface.Frame.FrameActual)
+      let row := Surface.Frame.frameResidents op.callee args cut (inputViews ctx env) cursor
+      pure (cut,row.map (·.value))
+  let overlap := Surface.Frame.InputEdits.frameConflict bound xs id (← get).scope.names.place
+    ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
+  unless worker || op.selections?.isSome || overlap || (expanded?.isSome && xs.any (fun x => !(x matches .place ..))) do return none
   let fs := (bound.stagedInputs op.writebacks).frame.entry
   let c := if calls.frames.isEmpty then c else {c with signature := bound.withDeclaredGrants original calls}
   let c := if op.writebacks.isEmpty then c else {c with signature := c.signature.stagedInputs op.writebacks}
@@ -400,7 +391,8 @@ def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Un
       perform site {op with operands := operands.words,actuals? := none} continuation
   -- Expanding a captured marker shifts later success writebacks.
   let op ← if op.writebacks.isEmpty then pure op else do
-    let row ← boundCut (op.operands.zip op.writebacks) (some ∘ Prod.fst) (fun item n => (n,item.2))
+    let original := (← callee? op.callee).map (·.signature)
+    let row ← boundCut (op.operands.zip op.writebacks) (some ∘ Prod.fst) (fun item n => (n,item.2)) original
     pure (row.elim op fun slots => {op with writebacks := slots.map Prod.snd})
   let some p ← op.frameInputs? site edge | return ← perform site op edge
   if ← p.callee.selectsResident p.inputs then

@@ -60,16 +60,17 @@ def captured_timing(work):
 fn shift(edit value:word):word
   value +%= 100
   return 0
-fn charge(first fee second delta:word,edit total:word)
-  total +%= first +% fee +% second +% delta
-  if second == 1 fail
+fn charge(first fee delta:word,edit current:word,unit:word,edit total:word)
+  current +%= 1
+  total +%= first +% fee +% delta +% current +% unit
+  if first == 1 fail
 interface Meter
   fn read(edit self:Self):word
 proc stage(edit paid:word,%Fare) ok(paid, fee) err(paid, fee)
   using meter:Meter := fn
     src := 0
     saved := 7
-    if try invoke charge(%Fare,rate,shift(edit rate),src => saved)
+    if try invoke charge(%Fare,shift(edit rate),%Fare,src => saved)
       return saved
     return saved +% 1000
   paid = Meter.read(edit meter)
@@ -80,10 +81,32 @@ pub fn ask(seed:word):word
   invoke stage(total,rate,fee)?
   return total
 """)
-    # The first rate is 103 at dispatch. The second was read before
-    # shift. Refusal leaves the staged destination unchanged.
-    run_cases(path, ask=[(3, 108), (1, 1007)])
+    # The same frame supplies a value before shift and an edit after it.
+    # Refusal leaves the staged destination unchanged.
+    run_cases(path, ask=[(3, 111), (1, 1007)])
     check_framed(path, 'ask')
+
+    # The outer rate parameter must stay live. Only the original Coin
+    # moves into the till, where the first joined worker updates it.
+    path.write_text("""frame Coin rate:word
+proc buy(%Coin, due?:word) ok(=,due) err(=)
+  rate +%= 10
+  due = rate
+fn extra(fee:word):word => fee
+proc invoice(%Coin, bill?:word) ok(bill) err() !{spawn}
+  reader := move fn(rate:word):word !{spawn}
+    till := move fn():word !{spawn}
+      invoke parallel buy(%Coin,due) | extra(2,tip)?
+      return due +% tip
+    return till()
+  bill = reader(31)
+pub fn charge(seed:word):word !{spawn}
+  rate := seed
+  invoke invoice(rate,bill)?
+  return bill
+""")
+    run_cases(path, charge=[(3, 15)])
+    check_framed(path, 'charge')
 
 
 def named_exits(work):

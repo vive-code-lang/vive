@@ -38,15 +38,6 @@ def direct (script : Frame.Script) (scope : PlaceScope) : Surface.Expr → Optio
     if (op.text == "edit" || op.text == "move") && (literal? e).isNone then (scope.path? arg).map (storagePath script) else none
   | _ => none
 
-/-- A bound member can lend a place to a value formal without granting an edit. -/
-def supplied (script : Frame.Script) (scope : PlaceScope) (e : Surface.Expr) :=
-  direct script scope e <|> match e with
-    | .unary {text := "%",..} arg => (scope.path? arg).map (storagePath script)
-    | _ => none
-
-theorem supplied_of_direct (h : direct script scope e = some path) : supplied script scope e = some path := by
-  simp [supplied,h]
-
 def key (path : String × List String) := ".".intercalate (path.1 :: path.2)
 
 /-- A forwarded child names the backing slot at dispatch. Indexed
@@ -102,14 +93,13 @@ theorem denotes_place {program : Frame.Order.Program} {positions : Invocation.Po
     an existing reference still exchanges the descriptor itself. -/
 def borrows (p : Frame.Order.Program) (sig : ChildForward.Signature) (term : Surface.Expr) (x : NamedInput) : Bool :=
   match term, Capture.operand p.script x.actual with
-  | .unary op _, .ok (.reg owner) =>
-    (op.text == "edit" || op.text == "%") &&
-      !((Check.slotAt (ValueInputs.bodyScope p.script.frame) owner).ty matches .ref _) &&
+  | .unary { text := "edit", .. } _, .ok (.reg owner) =>
+    !((Check.slotAt (ValueInputs.bodyScope p.script.frame) owner).ty matches .ref _) &&
       sig.formals.any (fun f => f.name == x.formal && f.type.any (fun ty => parseTy [] ty matches .ok (.ref _)))
   | _, _ => false
 
 def Direct (p : Frame.Order.Program) (plan : InvocationPlan) (i : Nat) (term : Surface.Expr) (path : String × List String) :=
-  supplied p.script plan.arguments.scope term = some path ∧
+  direct p.script plan.arguments.scope term = some path ∧
     plan.arguments.inputs[i]?.all (fun x => x.grant?.isNone && !borrows p plan.signature term x) = true
 
 abbrev Borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig : ChildForward.Signature)
@@ -149,8 +139,8 @@ def literalAt (inv : Invocation) (q : CheckedProc) (positions : inv.Positions si
 abbrev Matches (plan : InvocationPlan) (inv : Invocation) (pcs : Frame.Order.Positions p q) (positions : inv.Positions plan.signature) :=
   ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs,
     (literal? pair.1).all (literalAt inv q positions pair.2) = true ∧
-    (supplied p.script plan.arguments.scope pair.1).all (named p) = true ∧
-    (pair.2.grant?.isNone = true → (supplied p.script plan.arguments.scope pair.1).all (fun place => key place == pair.2.actual &&
+    (direct p.script plan.arguments.scope pair.1).all (named p) = true ∧
+    (pair.2.grant?.isNone = true → (direct p.script plan.arguments.scope pair.1).all (fun place => key place == pair.2.actual &&
       (if borrows p plan.signature pair.1 pair.2 then (borrowed inv pcs positions place pair.2.formal).isOk
        else denotes inv p positions q.decl.slots.length place pair.2.formal)) = true)
 
@@ -165,7 +155,7 @@ theorem Valid.stored {plan : InvocationPlan} (valid : Valid plan inv p q) {k : N
   have at_ : (plan.arguments.expanded.zip plan.arguments.inputs)[k]? = some (term,plan.arguments.inputs[k]) :=
     List.getElem?_zip_eq_some.mpr ⟨source,List.getElem?_eq_getElem bound⟩
   have known := (valid _ (List.mem_of_getElem? at_)).2.1
-  exact origin (by simpa [supplied_of_direct explicit_] using known)
+  exact origin (by simpa [explicit_] using known)
 
 theorem Valid.place {plan : InvocationPlan} (valid : Valid plan inv p q) {k : Nat} {term : Surface.Expr} {path : String × List String}
     (source : plan.arguments.expanded[k]? = some term) (explicit_ : Direct p plan k term path) :
@@ -192,7 +182,7 @@ theorem Valid.loan {plan : InvocationPlan} {place : String × List String} (vali
     Borrowed inv p q plan.signature place x.formal := by
   obtain ⟨pcs,valid⟩ := valid
   have check := (valid _ pair).2.2 plain
-  simp [supplied_of_direct edit,shared] at check
+  simp [edit,shared] at check
   cases h : borrowed inv pcs (inv.positions plan.signature) place x.formal with
   | ok loan => exact loan.down
   | error _ => simp [h,Except.isOk,Except.toBool] at check

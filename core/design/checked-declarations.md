@@ -1533,19 +1533,32 @@ For joined workers, [`worker_ordered`](../../proofs/lean/ViveProofs/Parser/Argum
 shows that replacing the individual operands reconstructs any complete
 row with the same storage markers, followed by hidden closure inputs.
 
-A Surface operand such as `%Rate` lends storage bound to that frame
+A Surface operand such as `%Rate` selects storage bound to that frame
 declaration. A grouped position in `..` also requires the matching
 declaration. To assemble a new frame in its defining file, pass
 individual places in field order. Imports and re-exports retain the
-original declaration.
+original declaration. Forwarding does not give access to a hidden
+member, even for a value parameter.
+
 In the [captured debit](../tests/integration/source_forms/frame_places/inputs.py),
 two stored methods forward `%Rate` alongside two explicitly named
 operands. The marker selects the original members. The names select
-a local parameter and a local variable. In `captured_timing`,
-the marker lends the updated rate while the ordinary value argument
-retains the earlier rate. Starting at 3, `charge` receives 103 and 3 for the
-two rates. Its `src => saved` writeback publishes the result on success
-and leaves `saved` unchanged on refusal.
+a local parameter and a local variable.
+
+Each individual parameter uses its selected place in argument order,
+including when preparing joined workers. In `captured_timing`, the same
+marker supplies a value and then an editable place. Starting at 3,
+`charge` receives 3 for `first`. An intervening call has increased
+`current` to 103. The `src => saved` writeback publishes the result on
+success and leaves `saved` unchanged on refusal. To read the new value
+in both positions, call `shift` before `charge`.
+
+A stored method that lends a physical input needs a writable
+receiver, including for a joined call. If the callee only reads the
+place, declare the parameter `view` or `val`. In the second timing
+example two moving workers relay `%Coin`. Only its original rate
+moves into the till, where `buy` edits it.
+
 Surface and the framed reader share the [marker binding rule](../Vive/Surface/Frame/Closure/Environment.lean).
 The proof checks the resulting operands against the installed commands.
 The expected debit and refusal are tested separately.

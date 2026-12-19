@@ -114,7 +114,7 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   let st ← get
   let (layout,actuals) ← if skip == 0 then pure (cut,actuals) else
     match Closure.boundCut st.calls st.file st.outer st.bindings actuals some (fun _ n => n) with
-    | .ok (some row) => pure (layout.atCut st.calls skip row,row)
+    | .ok (some (row,_)) => pure (layout.atCut st.calls skip row,row)
     | .ok none => pure (cut,actuals)
     | .error why => problem start why
   let c := layout.callee
@@ -196,7 +196,7 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
   let actuals ← (c.frame.formals.zip args).mapM fun (f,x) => do
     if !f.live && x == "_" then
       return (f, ← Expressions.resultSlot site (c.frame.withTypes fun kind => (kind f).getD "word") (scratch := true))
-    return (f, ← workerArgument site (c.mode f) x f.type)
+    return (f, ← workerArgument site (c.captureMode f) x f.type)
   let some closure := (← get).localCalls[target]? | return (c.applied target, actuals)
   let hidden ← closure.actuals.mapM fun (x,mode) => do
     let f := mode.captured x (← placeType x)
