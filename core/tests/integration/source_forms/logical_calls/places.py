@@ -380,9 +380,7 @@ pub proc caller(@txn:fresh) ok(=) err(=)
             self.source.write_text(f"""frame Pair x:word y:word
 proc write(edit cell:word, {fields}, edit count:word, view step:word) ok(=) err(=)
   count = step
-pub proc caller(edit rows:buffer<word>) ok(=) err(=)
-  x := 3
-  y := 4
+pub proc caller(edit rows:buffer<word>, %Pair) ok(=) err(=)
   edit.call(write, rows, 0, {actuals}, 5, 7)?
 """)
             self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
@@ -1150,7 +1148,7 @@ pub proc caller(%G, view target:word) ok(=) err(=)
 extern c threadsafe fn flush(id:word) = external_flush effect sync@id
 fn via(a b c:word)
   invoke flush(c)?
-pub fn caller(left right:word)
+pub proc caller(%G)
   scope
     left := 19
     permit[sync@left] invoke via(%G, left)?
@@ -1247,7 +1245,7 @@ pub proc caller(@tx, @rx, @txn:fresh, edit rows:mutbytes) ok(=) err(=) !{spawn}
             ("fn write(edit cell:u8, view flag:word, take token:owner) -> token, out:u8", "move token"),
             ("proc write(edit cell:u8, view flag:word, token:owner, out) ok(=,out:u8) err(cell,flag)", "token"),
             ("frame Offer token:owner\n"
-             "proc write(edit cell:u8, view flag:word, %Offer, out) ok(=,out:u8) err(cell,flag,%Offer.empty)", "%Offer"),
+             "proc write(edit cell:u8, view flag:word, %Offer, out) ok(=,out:u8) err(cell,flag,%Offer.empty)", "token"),
         ]:
             fn = self.export(f"""{header}
   cell = 3
@@ -1874,7 +1872,7 @@ pub fn caller(n:word):word
         assert observe(fn, 2)[0] == 333
         self.check_framed("sourceProgram", "sourceResidentEdit")
 
-    def test_imported_marker_captures_flat_editor_inputs_in_order(self):
+    def test_imported_layout_does_not_bind_local_editor_inputs(self):
         (self.work / "lib.vive").write_text("""pub frame Pair left:word right:word
 pub proc mark<T:integer>(edit cell:T, edit lo:word, view hi:word) ok(=) err(=)
   cell = T(lo)
@@ -1886,33 +1884,35 @@ pub fn caller(seed:word):word
   right := 1
   rows:word[2] := ..0
   twice := fn()
-    invoke mark(edit rows[0], %G)?
+    invoke mark(edit rows[0], left, right)?
     next := fn(edit cell:word, edit lo:word, hi:word)
       invoke mark(..)?
-    invoke next(edit rows[1], %G)?
+    invoke next(edit rows[1], left, right)?
   twice()
   return rows[0] *% 100 +% rows[1] *% 10 +% left
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 4)[0] == 456
         self.check_framed("sourceProgram")
-        self.source.write_text("""import "lib.vive" (Pair as G, mark)
+        other = """import "lib.vive" (Pair as G, mark)
 frame Site counter:word
 pub proc caller(%Site) ok(=) err(=)
   left := counter
   right := 1
   rows:word[1] := ..0
-  invoke mark(edit rows[0], %G)?
-""")
+  invoke mark(edit rows[0], left, right)?
+"""
+        self.source.write_text(other)
         self.check_framed("sourceProgram", "sourceResidentEdit")
-        grouped = """import "lib.vive" (Pair as G, mark)
+        for body in (source, other):
+            self.source.write_text(body.replace("rows[0], left, right", "rows[0], %G"))
+            self.assert_rejected([VIVE, "check", self.source], "unbound frame '%G'")
+        self.source.write_text("""import "lib.vive" (Pair as G, mark)
 pub proc caller(%G) ok(=) err(=)
   rows:word[1] := ..0
   invoke mark(edit rows[0], %G)?
-"""
-        for invalid in (grouped, source.replace("rows[0], %G", "rows[0], %G, %G")):
-            self.source.write_text(invalid)
-            self.assert_rejected([VIVE, "check", self.source], "frame mismatch")
+""")
+        self.assert_rejected([VIVE, "check", self.source], "frame mismatch")
 
     def test_borrowing_an_imported_frame_in_a_local_editor(self):
         lib = """pub frame Pair true:word right:word
@@ -2000,7 +2000,7 @@ proc first(view x y:&word, out?:&word@x) ok(=,out:&word@x) err(=)
   out = &x
 interface Peek
   fn get(self:&Self) -> item:&word@self
-pub fn caller(val `else` right:word):word
+proc peek(%G, answer?:word) ok(=,answer) err(=)
   using reader:Peek := fn
     if right == 0
       if try invoke first(`else`, right, out)
@@ -2012,10 +2012,12 @@ pub fn caller(val `else` right:word):word
     fail
   `else` = 10
   using item := reader.get()
-  return item
+  answer = item
+pub fn caller(val `else` right:word) -> answer:word
+  invoke peek(`else`, right, answer)?
 """, [WORD, WORD])
         assert [observe(fn, 42, k)[0] for k in (0, 1)] == [42, 42]
-        self.check_framed()
+        self.check_framed("sourceProgram")
 
     def test_parallel_targets_keep_their_imported_name(self):
         (self.work / "wire.vive").write_text("pub fn extent(n:word):word => n +% 1\n")
@@ -2055,11 +2057,15 @@ fn total(a b:word, ..cost:Cost, k:word=6) -> out:word
   return a +% b +% cost.x +% cost.y +% k
 fn shift(k a b:word) -> out:word
   return a +% b +% k
-pub fn caller(left right:word, ..cost:Cost):word !{spawn}
-  k := 11
-  invoke total(%G, ..cost, out:z)?
-  invoke parallel total(%G, ..cost, .., k:4, out:x) | shift(.., %G, y)?
-  return z +% x +% y
+proc compute(%G, ..Cost, result?:word) ok(=,result) err(=) !{spawn}
+  run := fn(..cost:Cost):word !{spawn}
+    k := 11
+    invoke total(%G, ..cost, out:z)?
+    invoke parallel total(left, right, ..cost, .., k:4, out:a) | shift(.., %G, b)?
+    return z +% a +% b
+  result = run(x, y)
+pub fn caller(left right:word, ..cost:Cost) -> result:word !{spawn}
+  invoke compute(left, right, cost.x, cost.y, result)?
 """
         fn = self.export(source, [WORD] * 4)
         assert observe(fn, 1, 2, 3, 4)[0] == 44
@@ -2093,7 +2099,7 @@ fn shift<T:integer>(k:word, a b:T) -> out:T
 interface Get
   fn run(self:&Self):word !{spawn}
 record Box n:word derive copy forget
-pub fn caller(left right:u8):word !{spawn}
+proc compute(%Pair, answer?:word) ok(=,answer) err(=) !{spawn}
   box := Box(5)
   k := 2
   using task:Get := fn
@@ -2102,32 +2108,37 @@ pub fn caller(left right:u8):word !{spawn}
       invoke sum(%Pair, out:z)?
       invoke parallel sum(%Pair, .., k:1, out:x) | shift(.., %Pair, y)?
       return box.n +% word(z) +% word(x) +% word(y) +% left
-  return task.run()
+  answer = task.run()
+pub fn caller(left right:u8) -> answer:word !{spawn}
+  invoke compute(left, right, answer)?
 """, [c.c_uint8] * 2)
         assert observe(fn, 253, 2)[0] == 30
         self.check_framed("sourceProgram")
 
     def test_frame_positions_preserve_direct_storage_during_type_inference(self):
-        fn = self.export("""frame G left:word right:word
+        source = """frame G left:word right:word
 fn total<T:integer>(a b:T, k:word) -> out:T
   return a +% b +% T(k)
 fn change(edit left:word):word
   left = 100
   return 1
-pub fn caller(val left right:word):word
+proc compute(%G, out?:word) ok(=,out) err(=)
   invoke total(%G, change(edit left), out)?
-  return out
-""", [WORD, WORD])
-        assert observe(fn, 1, 2)[0] == 103
-        self.check_framed("sourceProgram")
+pub fn caller(val left right:word) -> out:word
+  invoke compute(left, right, out)?
+"""
+        explicit = source.replace("total(%G,", "total(left, right,")
+        for body, expected in ((source, 103), (explicit, 4)):
+            fn = self.export(body, [WORD, WORD])
+            assert observe(fn, 1, 2)[0] == expected
+            self.check_framed("sourceProgram")
 
     def test_joined_workers_reject_a_state_on_a_frame_operand(self):
         self.source.write_text("""frame Pair left:word right:word
   state live left right
 fn first(a b:word):word => a
-pub fn caller(left right:word):word !{spawn}
+pub proc caller(%Pair.live) !{spawn}
   invoke parallel first(%Pair.live, x) | first(3, 2, y)?
-  return x +% y
 """)
         self.assert_rejected([VIVE, "check", self.source], "Omit the state suffix")
 
@@ -2139,10 +2150,11 @@ pub fn step<T:integer>(a b:T, edit count:u8, edit items:mutview<word>):word
   items[0] +%= 1
   return word(a) +% word(b) +% items[0]
 """)
-        fn = self.export("""import "lib.vive" (Pair as G, step)
+        fn = self.export("""import "lib.vive" (step)
+frame G left:word else:word
 interface Apply
   fn run(self:&Self, edit items:mutview<word>):word !{spawn}
-pub fn caller(edit cells:mutview<word>, val left `else`:word):word !{spawn}
+proc apply(edit cells:mutview<word>, %G, answer?:word) ok(=,answer) err(=) !{spawn}
   using task:Apply := fn
     scope
       left:u8 := 19
@@ -2150,7 +2162,9 @@ pub fn caller(edit cells:mutview<word>, val left `else`:word):word !{spawn}
       invoke parallel step(%G, edit left, edit items[..1], x) | step(%G, edit other, edit items[1..2], y)?
       return x +% y +% word(left) +% word(other)
   left = 90
-  return task.run(edit cells)
+  answer = task.run(edit cells)
+pub fn caller(edit cells:mutview<word>, val left `else`:word) -> answer:word !{spawn}
+  invoke apply(cells, left, `else`, answer)?
 """, [c.POINTER(WORD), c.c_size_t, WORD, WORD])
         cells = (WORD * 2)(4, 5)
         out = WORD(17)
