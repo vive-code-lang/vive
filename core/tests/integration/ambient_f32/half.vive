@@ -25,4 +25,3 @@ family Refusal op T U
 
 instantiate Refusal widen word f32
 instantiate Refusal narrow f32 word
-

@@ -353,10 +353,10 @@ def shared_graphs(work):
 
 
 def live_worker(work):
-    """The packed reader sorts after the provider and carries the same worker."""
+    """A prebuilt reader still calls the live step after the provider changes."""
     base = package(work, "base", "pub fn step(n:word):word => n +% 1\n")
     reader = package(work, "reader", "import base (step)\npub fn read(n:word):word => step(n)\n", "base")
-    invoke(reader, "pack", "-o", work / "reader.vpkg")
+    invoke(reader, "pack", "--profile", "dev", "-o", work / "reader.vpkg")
     client = package(work, "client", """import base (step)
 import reader (read)
 pub fn probe(n:word):word
@@ -369,7 +369,9 @@ pub fn probe(n:word):word
         (base / "lib.vive").write_text(f"pub fn step(n:word):word => n +% {k}\n")
         target = work / f"worker{k}.so"
         invoke(client, "build", "-o", target)
-        assert value(ctypes.CDLL(str(target)), "probe", 7) == (True, 7 + k)
+        lib = ctypes.CDLL(str(target))
+        assert value(lib, "probe", 7) == (True, 7 + k)
+        assert value(lib, "probe", (1 << 64) - k) == (False, 99)
 
 
 def unused_native_binding(work):
