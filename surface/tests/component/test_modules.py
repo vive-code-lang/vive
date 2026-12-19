@@ -4109,7 +4109,7 @@ pub fn probe():word
   n := 5
   first := 7
   last := 9
-  invoke relay(%Cell,first,last)?
+  invoke relay({picked},n,first,last)?
   return n
 """
                 worker = f"""import layout (Cell)

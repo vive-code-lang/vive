@@ -123,7 +123,7 @@ proc advance(%State.ready)
 pub fn run():word
   x := Cell<Tone>(255)
   spare := 3
-  invoke advance(%State)?
+  invoke advance(x, spare)?
   return word(x.value)
 """)
         for width, expected in [('u8', 0), ('u16', 256)]:
