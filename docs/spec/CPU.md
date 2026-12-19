@@ -133,9 +133,10 @@ With statically expanded operands, `order` returns 1245. The calls for
 1, 2, 4 and 5 update the trace in that order. Those for 3 and 6 never run.
 
 The [purchase](../../core/tests/integration/compatibility/1.0/purchase.vive)
-forwards the item and shipping prices together. The worker debits a
-private word and returns a rebate on the item. If the balance covers
-the item but falls short on shipping, the caller keeps all its funds.
+passes `item` and `shipping` as the worker’s `cost` and `freight`.
+The worker debits a private copy of `funds`. If both debits succeed,
+the caller returns the balance plus a rebate on the item. If either
+debit fails, the caller returns the original funds.
 
 The [prefix caller](../../core/tests/integration/compatibility/1.0/prefix_sum.vive)
 passes its `header` group to an [imported fragment](../../core/tests/integration/compatibility/1.0/byte_prefix.vive).

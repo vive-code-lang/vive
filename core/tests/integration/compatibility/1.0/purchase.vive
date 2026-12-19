@@ -1,5 +1,3 @@
-frame Quote item:word shipping:word
-
 fn debit(cost freight:word, edit cash:word, divisor:word=10) -> rebate:word
   cash -= cost
   cash -= freight
@@ -7,6 +5,6 @@ fn debit(cost freight:word, edit cash:word, divisor:word=10) -> rebate:word
 
 pub fn purchase(funds item shipping:word):word
   balance := funds
-  if try invoke debit(%Quote, funds => balance, rebate:credit)
+  if try invoke debit(item, shipping, funds => balance, rebate:credit)
     return balance + credit
   return balance
