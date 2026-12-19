@@ -173,6 +173,12 @@ The full study uses seeds 101 and 202 and 15 blocks per seed. A local
 and the natural, 0 and 48 placements. Builds are temporary. The two
 reports contain no binaries or local file paths.
 
+### Measure an isolated library edit
+
+Use [the draft 519 library study](studies/core/stdlib_variants/README.md)
+to test seven B-tree, hash map and SHA-1 edits with one installed compiler.
+It compares each edit to the stock library at matched function offsets.
+
 ## Check and diagnose
 
 ```sh

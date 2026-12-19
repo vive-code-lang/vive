@@ -1,0 +1,15 @@
+diff --git a/core/std/btree.vive b/core/std/btree.vive
+--- a/core/std/btree.vive
++++ b/core/std/btree.vive
+@@ -468,9 +468,9 @@ namespace tree
+   arithmetic wrapping
+   fn advance nodes:&owner edit path depth, reverse -> slot
+-    guard depth != 0
++    guard depth >= 2
+     frame := depth - 2
+     next := depth - 1
+-    last := path[frame]
+     pos := path[next]
++    last := path[frame]
+     if pos >= 9
+       if pos == last then depth = frame

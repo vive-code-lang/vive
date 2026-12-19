@@ -1,0 +1,9 @@
+diff --git a/core/std/owned_map_storage.vive b/core/std/owned_map_storage.vive
+--- a/core/std/owned_map_storage.vive
++++ b/core/std/owned_map_storage.vive
+@@ -271,4 +271,5 @@ namespace map
+ namespace hm
+   fn lookup<K,V> open in owned_map_core.vive &map query -> pos, bucket:&HmBucket<K,V>@map
++    if map.cells.len == 0 fail
+     if try invoke probe(map.cells, map.mask, query, ..) return
+     drop(pos)

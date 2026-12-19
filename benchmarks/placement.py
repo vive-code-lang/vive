@@ -276,21 +276,32 @@ def controlled(work, saved, out, seeds, offsets):
             print(*row, sep="\t", file=f)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def arguments(description):
+    parser = argparse.ArgumentParser(description=description)
     for arm in ("before", "after"):
         parser.add_argument("--" + arm, type=Path, nargs=2, required=True, metavar=("TREE", "PYTHON"))
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--smoke", action="store_true", help="shorten the cohorts for a local functionality check")
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def measure(before, after, cases, out, smoke, *, inspect=None):
     with TemporaryDirectory(prefix="vive-placement-") as tmp:
         work = Path(tmp)
-        out, args.out = args.out, work / "paired"
-        args.blocks, args.sample_ms, args.seed = (4, 0.2, [101]) if args.smoke else (15, 5.0, [101, 202])
-        args.cases = CASES[platform.system()]
+        args = argparse.Namespace(before=before, after=after, out=work / "paired", cases=cases)
+        args.blocks, args.sample_ms, args.seed = (4, 0.2, [101]) if smoke else (15, 5.0, [101, 202])
         paired.measure(args, work)
-        offsets = ["natural", "0", "48"] if args.smoke else ["natural", *map(str, range(0, 128, 16))]
+        offsets = ["natural", "0", "48"] if smoke else ["natural", *map(str, range(0, 128, 16))]
         controlled(work, args.out, out, args.seed, offsets)
+        if inspect:
+            for key, product in load(work / "verification/build.json")["products"].items():
+                for arm in ("before", "after"):
+                    inspect(out, key, arm, Path(product["arms"][arm]["object"]))
+
+
+def main():
+    args = arguments(__doc__)
+    measure(args.before, args.after, CASES[platform.system()], args.out, args.smoke)
 
 
 if __name__ == "__main__":
