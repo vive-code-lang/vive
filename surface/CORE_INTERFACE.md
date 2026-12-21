@@ -106,6 +106,12 @@ If the worker only binds `y` and the enclosing family supplies `outer` for
 `x`, the call selects `outer_fee()`. The first component determines where
 to look up the completed name.
 
+If the fragment imports `seller as q`, its literal `q.price()` needs a
+`price` export from `seller`. A private place named `q` does not supply a
+fallback method. The same rule prevents `q.write(at, src)` from writing to
+a byte view when the module lacks `write`. An import in the caller alone
+does not change a literal receiver in the fragment.
+
 In `split.call visit rows cut size ?`, the handler `visit` follows the scope of its name, as it does in `edit.call` and `ranges.call`. A literal in a fragment selects the defining file's handler. A name passed through a `syntax` parameter selects the caller's handler. Both can have the same spelling. In these three operations, Surface expands `..` after the coordinates against the roles that follow the resident or the two children. Core receives explicit places.
 
 When an imported template calls a private procedure or reads a private numeric column in its defining module, the emitted entry imports the original source. Keep that file and its imports available so the reader can identify the module that issued the call.

@@ -380,6 +380,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
   let reason := match Core.nameArg t.text with
     | .error why => why
     | .ok (name,_) =>
+      let name := (t.privateSpelling? name).getD name
       let scope := if (env.calls.scopeAt? t.toSite).isSome then " in the template's defining scope" else ""
       let hasTag := fun (shape : RecordShape) => (shape.case? name).isSome
       let types := (env.calls.nominalsAt t.toSite).bindings

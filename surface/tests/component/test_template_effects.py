@@ -13,6 +13,45 @@ def result(source):
 
 
 class TemplateEffects(unittest.TestCase):
+    def test_fragment_import_cannot_fall_back_to_a_private_receiver(self):
+        buyer = """import provider (Pick)
+pub fn probe():word
+  expand Pick()
+"""
+        provider = """import seller as q
+record Product cost:word derive copy forget
+fn Product_price(p:Product):word => p.cost
+pub fragment Pick()
+  q := Product(11)
+  return q.price()
+"""
+        files = {"provider.vive": provider, "seller.vive": "pub fn item():word => 17"}
+        case = dict(source=buyer, path="buyer.vive", files=files, entry="probe")
+        with self.assertRaisesRegex(Diagnostic, r"unknown procedure 'q\.price'"):
+            request("run", **case)
+        files["seller.vive"] += "\npub fn price():word => 13"
+        self.assertEqual(request("run", **case)["observation"]["result"], 13)
+        files["provider.vive"] = provider.replace("import seller as q\n", "")
+        case["source"] = "import seller as q\n" + buyer
+        self.assertEqual(request("run", **case)["observation"]["result"], 11)
+
+    def test_fragment_import_cannot_fall_back_to_a_byte_write(self):
+        source = """import provider (Put)
+pub fn probe(edit data:mutbytes):word
+  expand Put(data)
+"""
+        provider = """import seller as q
+pub fragment Put(place q)
+  return q.write(1, "hi")
+"""
+        files = {"provider.vive": provider, "seller.vive": "pub fn item():word => 17"}
+        case = dict(source=source, path="buyer.vive", files=files, entry="probe", inputs=["hex:616263"])
+        with self.assertRaisesRegex(Diagnostic, r"unknown procedure 'q\.write'"):
+            request("run", **case)
+        files["seller.vive"] += "\npub fn write(at:word, src:bytes):word => at +% 90"
+        self.assertEqual(request("run", **case)["observation"],
+                         dict(status="ok", result=91, mutableBytes=[[97, 98, 99]]))
+
     def test_selected_worker_contributes_only_its_component_of_a_name(self):
         buyer = """import provider (Build)
 fn x_fee():word => 29
