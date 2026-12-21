@@ -100,6 +100,12 @@ each keeps its own binding. In the [nested worker example](../docs/research/ratt
 The second argument stays with the outer value even when the family supplies
 the same spelling for both inputs.
 
+A selected signature can also supply part of a procedure name. In
+`{x}_fee()`, a worker with an input named `x` selects `x_fee()`, not `x()`.
+If the worker only binds `y` and the enclosing family supplies `outer` for
+`x`, the call selects `outer_fee()`. The first component determines where
+to look up the completed name.
+
 In `split.call visit rows cut size ?`, the handler `visit` follows the scope of its name, as it does in `edit.call` and `ranges.call`. A literal in a fragment selects the defining file's handler. A name passed through a `syntax` parameter selects the caller's handler. Both can have the same spelling. In these three operations, Surface expands `..` after the coordinates against the roles that follow the resident or the two children. Core receives explicit places.
 
 When an imported template calls a private procedure or reads a private numeric column in its defining module, the emitted entry imports the original source. Keep that file and its imports available so the reader can identify the module that issued the call.

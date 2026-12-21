@@ -13,6 +13,40 @@ def result(source):
 
 
 class TemplateEffects(unittest.TestCase):
+    def test_selected_worker_contributes_only_its_component_of_a_name(self):
+        buyer = """import provider (Build)
+fn x_fee():word => 29
+fn outer_fee():word => 19
+fn outer_outer():word => 13
+instantiate Build(probe,outer)
+"""
+        provider = """signature Measure(x:word)
+signature Other(y:word)
+fn x_fee():word => 7
+fn fee_x():word => 3
+fn fee_outer():word => 5
+fn x_x():word => 11
+fragment Pick(syntax x)
+  return {x}_fee() +% fee_{x}() +% {x}_{x}()
+pub family Build(name,x)
+  pub fn name():word
+    total := 0
+    static for S in [Measure,Other]
+      apply := fn(..S):word
+        expand Pick(x)
+      total = total *% 100 +% apply(5)
+    return total
+"""
+        for call in ("Pick(x)", "Pick(..)"):
+            with self.subTest(call=call):
+                issued = provider.replace("expand Pick(x)", "expand " + call)
+                case = dict(path="buyer.vive", source=buyer, entry="probe")
+                answer = request("run", **case, files={"provider.vive": issued})
+                self.assertEqual(answer["observation"]["result"], 2137)
+                missing = issued.replace("fn x_fee():word => 7\n", "")
+                with self.assertRaisesRegex(Diagnostic, "x_fee.*defining scope"):
+                    request("run", **case, files={"provider.vive": missing})
+
     def test_match_rows_include_the_supplied_arm_before_filling_defaults(self):
         source = """pub fragment Choose(n:word)
   return match n
