@@ -10,6 +10,8 @@ Read the studies below at their recorded revisions. A source review can explain 
 
 ## Compiler, optimizer and native code
 
+- [What to borrow from Rattle](rattle.md): independent source observations, per-exit proof evidence and limits on optimization claims.
+
 To inspect a decision in your checkout, use the [optimizer workflow](../../core/tools/optimizer.md). For a package with both languages, follow the [package guide](../../core/design/packages.md).
 
 | Question | Studies |

@@ -135,6 +135,42 @@ explicit dependency. Numbers refer to the developer request list.
 | 33 | Pilot: portable SIMD and automatic vectorization, Core | Extend packed operations and measured backend selection with scalar fallback. Verify tails, aliasing, alignment, overflow, floating-point policy and refusal order against scalar results. Count all retained variants. |
 | 34 | Pilot: optional async runtime, library and Core | After 8, test a bounded executor on a real service against blocking and pooled baselines. Account for queue limits, cancellation, shutdown, worker stacks and idle cost. No global executor or per-item spawning. |
 
+### Independent source and exit evidence
+
+The [Rattle comparison](research/rattle.md) adds a correctness check to
+stabilization and a sequence of experiments to existing requests. Only the
+source check belongs before syntax lock. Keep one Surface grammar, Core's
+existing exits and the independent authoring and compatibility gates.
+
+1. **Before lock, Surface:** derive expected bindings and observations without
+   consulting the lowered graph. Compare renamed and shadowed inputs, earlier
+   reads before later edits, forwarding, generated signatures and inert
+   declarations. Use both equal and distinct values. Check admission separately
+   from execution, then compare Reference and native callers on the candidate.
+   Investigate every disagreement or unexpected refusal before sign-off.
+   Keep these public development controls out of held-out tasks.
+2. **Package trial, requests 22-24, 28 and 30:** Surface identifies the
+   original operation and selection; Core supplies the precise claim, exit,
+   supporting facts, proof dependencies and provider assumptions. Distinguish
+   refutation, unsupported operations and exhausted search from successful
+   replay. Reject evidence for a changed statement, graph or provider.
+   Compare fresh and reused builds after retargeting a re-export, introducing
+   an error, repairing it and undoing the edit. Compare outcomes and diagnostics,
+   not cache hits. Keep fast feedback separate from publication checks.
+3. **Library and concurrency, requests 8, 32 and 34:** check prefix edits,
+   staged commit, short transfers and cancellation in a real caller. Try
+   inferring descending lock ranks and show a cycle when no order exists.
+   Check feasible schedules separately: combined branches can introduce
+   spurious cycles, and lock ranks do not cover channels or provider progress.
+4. **Optimization, requests 30, 31 and 33:** independently check range
+   evidence before removing a guard. Compare shared and specialized bodies
+   under a work budget. Require vector candidates to preserve the first
+   failure, prior writes, untouched suffix and cleanup under overlap and
+   partial tails. Retain the scalar path when validation fails. Apply the
+   admission rules above on both targets. A later machine-code study can
+   start with one decoded scalar worker under an explicit ABI, not a claim
+   about the whole C toolchain.
+
 ### First joint deliverable
 
 Use a real package migration as the first end-to-end agent task. Preview a

@@ -14,6 +14,15 @@ dependencies on a leaf export and a matched application before adoption.
 
 ## Immediate priorities
 
+For the [joint evidence trial](../docs/surface-core-plan.md#independent-source-and-exit-evidence),
+start with a storage call that can refuse after a write. Compare an eager
+update with a staged one. Report the entry place, visible prefix, outstanding
+custody and untouched region at each exit. For a returned loan, check its
+final value at loan end, not just at return. Check short writes and retry
+against provider replies; neither permission nor a successful write proves
+durability. Repeat at cancellation checkpoints, distinguishing request from
+quiescence and post-join observation.
+
 - **Which property is missing for a particular entry?** Request its [proof coverage](design/checked-declarations.md#check-proof-coverage). Name the unsupported instruction or provider assumption before extending a proof. The [formal inventory](../benchmarks/results/2026-12-02-formal/README.md) shows how to interpret claims across standalone, package and provider-backed entries. Check emitted code separately on the target host.
 - **Which stage makes a build slow?** Use the [package study](../benchmarks/results/2026-12-02-checked-composition/README.md) for fresh, unchanged and edited builds, or the [export study](../benchmarks/studies/core/compiler_exports/README.md) for specialization and C emission. Isolate the stage on a representative graph. Measure the full build and peak memory to see whether a local change helps developers.
 - **Why does a leaf export pull in a runtime helper?** Trace the export's calls, providers and disposers through the [package build](design/packages.md) to the linker map. Identify the dependency that retains the unexpected symbol. Count required libraries and data files with the executable.

@@ -30,6 +30,7 @@ the same compiler and SDK that will be offered to users:
 | Make forwarding and numeric edits reviewable | Compare [checked calls, steps and effects](EDITING.md#compare-two-package-trees). Verify selected places, origins, exits, conversions and observed writes independently. |
 | Preserve meaning when formatting | Check [spacing previews](EDITING.md#preview-checked-spacing) twice, including imports and a changed dependency. Preserve adjacency outside the checked subset. |
 | Keep generated declarations tied to their suppliers | Run the [current-source controls](authoring/README.md#check-current-source-before-a-lock). Test direct and generated callers, omitted and explicit defaults, both guard orders and quoted type operands. Reject stale approvals before any write; keep unreachable edits quiet. |
+| Check lexical identity independently of lowering | Follow the [source evidence plan](../docs/surface-core-plan.md#independent-source-and-exit-evidence). Change a nested parameter name, an inert declaration and an explicit versus forwarded input separately. Require the intended read point, selected place, result and exit even when every backend agrees. |
 
 A passing development trial is not a lock. Require a common candidate,
 unchanged SDK clients, proof replay and performance evidence on both
@@ -38,6 +39,14 @@ S3 comparison before collecting held-out attempts. Require S3 and joint
 compatibility approval before making the permanent commitment.
 
 ## Open decisions
+
+For the package trial, let an agent request the smallest unresolved condition
+and its source facts. Show where a generated name came from and which
+signature or policy won. Compare diagnostic order after permuting independent
+declarations before tuning how inference wakes dependent goals. Check that
+formatting and suggested edits preserve grouping and bindings. Measure complete
+repair attempts, including extra queries. Keep proof detail optional and out
+of ordinary source.
 
 The [joint plan](../docs/surface-core-plan.md) tracks work that needs both teams. For the next action on a specific experiment, start with the [recovery checkpoint](STATE.md).
 

@@ -2,6 +2,10 @@
 
 Start with the smallest check that observes the behavior you changed. For a source diagnostic, check the code and original source span. For a change to lowering, run the generated Core through its reference interpreter and a compiled native program. For a host call, observe the caller’s result and any effects on its buffers or resources.
 
+For an independent check of nested names with an installed SDK, run the
+[lexical binding experiment](../docs/research/rattle.md#compare-a-place-with-a-shadowing-parameter).
+It compares each execution with a source expectation, not just with another backend.
+
 ## Run a focused test
 
 Run commands from the repository root with Python 3.11+ and the pinned Core toolchain. This example changes a private dependency after inspection and checks that the editor refuses the stale write even though the public API still matches. The expected summary is one test and `OK`. [Toolchain setup](../core/README.md#try-it) · [Module edit tests](tests/component/test_module_edits.py)
