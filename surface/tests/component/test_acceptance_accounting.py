@@ -208,6 +208,32 @@ class AcceptanceAccounting(unittest.TestCase):
             self.assertIsNone(model['failure_inclusive_ratio'])
         self.assertFalse(report['conditional_sample_gate'])
 
+    def test_terminal_interruption_cannot_pass_as_a_finished_core_failure(self):
+        registration, rows = fixture()
+        rows[1]['attempts'][0].update(status='interrupted', accepted=False)
+        report = self.report(rows, registration)
+        model = report['models'][0]
+        core = model['treatments']['core']
+        self.assertEqual((core['finished'], core['accepted'], core['known_provider_tokens']), (23, 23, 480))
+        self.assertFalse(core['records'][0]['finished'])
+        self.assertFalse(core['records'][0]['usage_complete'])
+        self.assertEqual(core['protocol_violations'], [
+            dict(task='scalar-0', repetition=0, reason='finished task ends in interruption')])
+        self.assertIsNone(model['failure_inclusive_ratio'])
+        self.assertIsNone(model['leave_one_task_out'])
+        self.assertFalse(report['conditional_sample_gate'])
+
+    def test_interruption_followed_by_completed_retry_is_charged(self):
+        registration, rows = fixture()
+        attempts = rows[1]['attempts']
+        attempts.insert(0, dict(deepcopy(attempts[0]), status='interrupted', accepted=False))
+        report = self.report(rows, registration)
+        core = report['models'][0]['treatments']['core']
+        self.assertEqual((core['finished'], core['accepted'], core['known_provider_tokens']), (24, 24, 500))
+        self.assertTrue(report['conditional_sample_gate'])
+        attempts[0]['usage']['output'] = None
+        self.assertFalse(self.report(rows, registration)['conditional_sample_gate'])
+
     def test_unknown_usage_or_interruption_is_a_lower_bound_never_free(self):
         for defect in ('unknown', 'unfinished', 'unstarted'):
             registration, rows = fixture()

@@ -247,6 +247,11 @@ shows a complete row.
   and `treatment_revision` from the frozen plan.
 - Set `finished` to `false` for an interrupted or unstarted task. Record an
   empty `attempts` list for an unstarted task. A finished task can fail.
+  If the last attempt was `interrupted`, the task is unfinished even if
+  its token counts are known. A contradictory `finished: true` records a
+  protocol violation and blocks the sample gate. A completed retry within
+  budget can finish the task. Charge both requests and keep any unknown
+  usage from the interruption.
 - Keep attempts in order, including automatic rewrites and repairs. Each
   attempt has a `status` (`submitted`, `timeout`, `provider-error` or
   `interrupted`), a Boolean `accepted` from the independent behavior grader

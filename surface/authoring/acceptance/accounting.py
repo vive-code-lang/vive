@@ -223,9 +223,14 @@ def evaluate(registration, records):
                 state['protocol_violations'].append(dict(task=task, repetition=repetition,
                     reason='attempt limit exceeded', observed=len(attempts), limit=registration['max_attempts_per_task']))
             state['started'] += bool(attempts)
-            state['finished'] += row['finished']
+            finished = row['finished']
             if not attempts:
-                require(not row['finished'], 'a finished task needs its attempts')
+                require(not finished, 'a finished task needs its attempts')
+            elif finished and attempts[-1]['status'] == 'interrupted':
+                state['protocol_violations'].append(dict(task=task, repetition=repetition,
+                    reason='finished task ends in interruption'))
+                finished = False
+            state['finished'] += finished
             accepted = False
             public_attempts = []
             for i, attempt in enumerate(attempts):
@@ -251,7 +256,7 @@ def evaluate(registration, records):
                                             usage=dict(usage)))
                 if i == 0:
                     state['first_success'] += attempt['accepted']
-            accepted &= row['finished']
+            accepted &= finished
             source = row.get('source_tokens')
             if source is not None:
                 require(type(source) is dict and set(source) == set(encodings)
@@ -267,11 +272,11 @@ def evaluate(registration, records):
             row_complete = all(v is not None for a in public_attempts for v in a['usage'].values())
             state['records'].append(dict(task=task, repetition=repetition,
                 family=tasks[task]['family'], mode=tasks[task]['mode'],
-                finished=row['finished'], accepted=accepted, attempts=public_attempts,
+                finished=finished, accepted=accepted, attempts=public_attempts,
                 source_tokens=source,
                 known_provider_tokens=sum(v for a in public_attempts for v in a['usage'].values() if v is not None),
-                usage_complete=row_complete and row['finished']))
-            if not row['finished']:
+                usage_complete=row_complete and finished))
+            if not finished:
                 # Even a known partial meter is only a lower bound for this task.
                 state['usage_complete'] = False
 
