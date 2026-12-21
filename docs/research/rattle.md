@@ -41,6 +41,27 @@ disagreements in one example, not three independent compiler defects.
 Rerun unchanged on the proposed successor; do not accept the old values
 as new expectations.
 
+## Retarget a package without changing its answer
+
+With the same SDK active and `vive` on `PATH`, run this from the repository root:
+
+```sh
+python -B surface/tests/editing/package_replay.py
+```
+
+The [package control](../../surface/tests/editing/package_replay.py) keeps
+the buyer unchanged. A relay switches between two prices that are initially
+equal. Editing the old price must leave the answer at 8. Editing the selected
+price must change it to 31. A missing export must then report `S_IMPORT`
+instead of reusing the last success. Repair selects the original price for
+10, and undo restores 8.
+
+Require one test and `OK`. Each step compares the same source tree with a
+reused cache and an empty cache against independent expectations, including
+the error exit and diagnostic. All temporary packages and caches are removed
+on exit. This checks visible behavior, not whether a particular worker was
+recompiled, how long it took or whether the binaries match.
+
 ## Why these experiments
 
 The following are source observations at the linked research revision, not a
