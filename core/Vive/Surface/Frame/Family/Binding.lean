@@ -760,8 +760,10 @@ private def workerEdits (pending : Option Context) (tables : Family.Scope) (toke
     if refs.isEmpty then continue
     let found := live.findSome? fun w => refs.findSome? fun ref => do
       let pair ← w.lookup i ref
-      -- Continue to the worker that bound this fragment's own role.
-      guard (pair.1 != Source.memberName ref.key || !w.written.get.contains pair.1)
+      -- A forwarded range offers the worker role even when its caller
+      -- supplied a different spelling. An ordinary pending read still
+      -- belongs to the fragment that wrote the binder.
+      guard (ref.alias?.isSome || pair.1 != Source.memberName ref.key || !w.written.get.contains pair.1)
       return (ref,pair)
     let some (ref,slot) := found | continue
     edits := edits.insert i (if ref.offset == 0 then some (ref.key,slot) else none)

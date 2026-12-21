@@ -1156,7 +1156,9 @@ private def Evaluator.primitive (eval : Evaluator) (start name : Token) : Compil
       let c := p.signature
       let offered := p.values.map fun (f,_,e) => c.frameInput s.inputViews start.toSite f (.input e)
       let given ← Observe.group <| eval.captureInputs name c offered.toArray {} true
-      let names := p.values.map fun (f,_) => given.names.get! f.name
+      -- Only the computed inputs are physical. Destinations and selectors
+      -- in the rest of the primitive row still use their written scope.
+      let names ← given.frameRow c {}
       let tokens ← p.supply op names (fun x => captureWord start.toSite x)
       let words ← emitOp (← liftM (s.calls.fieldArgs op tokens))
       if given.owners.isEmpty then return .single start.toSite words

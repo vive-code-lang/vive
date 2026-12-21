@@ -159,8 +159,11 @@ def InstanceScope.author? (s : InstanceScope) :=
   Analysis.Indexed.foldlArrayM p.family.rows start fun acc i row => step acc (p.select row i)
 
 def InstanceScope.record (s : InstanceScope) (path src : String) (r : ExpandedRow) :=
-  let pending := (r.origin.fragment.map (·.pending)).getD []
-  let fragment : Option LocalRow := some {source := src,keys := s.keys,pending}
+  -- Selecting a declaration changes its keys, not the worker sites
+  -- recorded against the original row before substitution.
+  let fragment := some (match r.origin.fragment with
+    | some row => {row with keys := s.keys}
+    | none => {source := src,keys := s.keys})
   let instance? := s.author?.bind (·.instance?)
   {r with origin := {r.origin with file := some path, fragment, instance?}}
 
