@@ -13,6 +13,32 @@ def result(source):
 
 
 class TemplateEffects(unittest.TestCase):
+    def test_tuple_lender_tracks_the_column_that_supplied_the_formal(self):
+        source = """record Job value:word derive copy forget
+fragment Bind(place dst,syntax pairs)
+  static for (left,right) in pairs
+    worker := fn({left}:&Job) -> cell:&word@LENDER
+      return &READ.value
+    next := Job(7)
+    q := worker(&next)
+    let v:word
+    ref.word(v,q)
+    drop(q)
+    dst = v
+pub fn probe() -> answer:word
+  held := Job(11)
+  other := Job(13)
+  expand Bind(answer,[(held,SECOND)])
+"""
+        for second, captured in (("held", 11), ("other", 13)):
+            for lender, expected in (("left", 7), ("right", captured)):
+                with self.subTest(second=second, lender=lender):
+                    program = source.replace("SECOND", second).replace("LENDER", lender)
+                    self.assertEqual(result(program.replace("READ", lender)), expected)
+                    wrong = "right" if lender == "left" else "left"
+                    with self.assertRaisesRegex(Diagnostic, "must derive"):
+                        result(program.replace("READ", wrong))
+
     def test_fragment_import_cannot_fall_back_to_a_private_receiver(self):
         buyer = """import provider (Pick)
 pub fn probe():word

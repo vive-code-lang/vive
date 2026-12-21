@@ -106,6 +106,12 @@ If the worker only binds `y` and the enclosing family supplies `outer` for
 `x`, the call selects `outer_fee()`. The first component determines where
 to look up the completed name.
 
+When two static columns both contain `held`, using `{left}` as a worker
+parameter does not make `right` that parameter. A borrowed result marked
+`@left` must come from the argument. A result marked `@right` must come
+from the captured place. The [tuple lender test](tests/component/test_template_effects.py)
+checks both directions with equal and distinct column values.
+
 If the fragment imports `seller as q`, its literal `q.price()` needs a
 `price` export from `seller`. A private place named `q` does not supply a
 fallback method. The same rule prevents `q.write(at, src)` from writing to
