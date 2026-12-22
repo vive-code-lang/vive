@@ -155,6 +155,15 @@ jobs:
             --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
             --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
             --out "$RESULTS/variants"
+      - name: Check lexical bindings on the installed Linux candidate
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' && inputs.study != 'placement' && inputs.study != 'variants' }}
+        run: |
+          rc=0
+          "${CANDIDATE_VIVE%/*}/python" -I surface/tests/lexical_observations.py \
+            > "$RESULTS/lexical_observations.json" || rc=$?
+          echo "$rc" > "$RESULTS/lexical_observations.exit"
+          echo "Candidate lexical_observations exit: $rc" >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
       - name: Check Surface authoring on the installed candidate
         if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.study != 'placement' && inputs.study != 'variants' }}
         run: |
