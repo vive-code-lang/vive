@@ -51,6 +51,14 @@ The Linux build and runtime comparisons save `lexical_observations.json`
 and `lexical_observations.exit` alongside the timing results. A mismatch
 fails the comparison without discarding the measurements.
 
+Run `python -I surface/authoring/tuple_lenders.py` in the same environment.
+The [lender check](tuple_lenders.py) gives one column to a worker parameter
+and leaves the other as a capture. The parameter must return 7 and the
+capture must return 11 or 13. Naming the wrong column as the loan source
+must fail at export, even when both columns spell `first`. The comparison
+runs both checks even if one fails, saving `tuple_lenders.json` and
+`tuple_lenders.exit` separately.
+
 Supply a compound argument as a group. In `n == goal * 2`, passing
 `(1+1)` selects row 4. Changing that row's price changes the total
 from 32 to 27. Passing `(1+0)` selects row 2 instead, so the same edit
