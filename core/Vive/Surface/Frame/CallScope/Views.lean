@@ -723,6 +723,24 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
         return deferRead slots (s.spelling view) "borrow.place"
   return repeated ()
 
+/-- Lifted captures are appended after written arguments. Keep the
+    captured address fixed and reborrow the first explicit reader if it
+    would otherwise occupy the same Core loan slot. Later repetitions
+    already have their own descriptors from `InputReads.add`. -/
+def InputReads.separateCaptures (reads : InputReads) (s : Callables) (c : Callable)
+    (types : Std.HashMap String String) (captures : List (String × CallMode)) : InputReads := Id.run do
+  if captures.isEmpty || reads.first.isEmpty then return reads
+  let mut pending := reads.pending
+  for (src,mode) in captures do
+    unless mode == .read do continue
+    let some (pos,f) := reads.first[src]? | continue
+    unless c.mode f == .read do continue
+    let some ty := types[src]? | continue
+    unless s.storageType? ty matches some (.ref _) | some (.slice _) do continue
+    if pending.any (·.pos == pos) then continue
+    pending := pending.push ⟨pos,f.name,unanchored ty,"borrow.place"⟩
+  return {reads with pending}
+
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=
   (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _ | .compact _

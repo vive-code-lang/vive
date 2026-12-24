@@ -176,11 +176,40 @@ pub fn probe():word
                                        ("left|spare", "spare", 7)):
             with self.subTest(lender=lender):
                 self.assertEqual(result(source.replace("LENDER", lender).replace("READ", read)), expected)
+        shared = source.replace("q := worker(&another,&next)", "q := worker(right,&next)")
+        self.assertEqual(result(shared.replace("LENDER", "right").replace("READ", "right")), 11)
         for lender, read in (("left", "right"), ("right", "left")):
             with self.assertRaisesRegex(Diagnostic, "must derive"):
                 result(source.replace("LENDER", lender).replace("READ", read))
         with self.assertRaisesRegex(Diagnostic, "unknown borrow source"):
             result(source.replace("LENDER", "absent|spare").replace("READ", "spare"))
+
+    def test_captured_slice_and_repeated_arguments_share_storage(self):
+        source = """fn trial(src:slice<word>):word
+  sum := fn(a b:slice<word>):word
+    return src[0] +% a[1] +% b[2]
+  return sum(src,src)
+pub fn probe():word
+  data:word[3] := ..0
+  data[0] = 3
+  data[1] = 5
+  data[2] = 11
+  return trial(data[0,3])
+"""
+        self.assertEqual(result(source), 19)
+
+    def test_captured_edit_cannot_also_be_an_explicit_edit(self):
+        source = """record Job value:word derive copy forget
+pub fn probe():word
+  obj := Job(5)
+  set := fn(edit a:Job):word
+    obj.value = 7
+    a.value = 11
+    return obj.value
+  return set(edit obj)
+"""
+        with self.assertRaisesRegex(Diagnostic, "duplicate slot in call"):
+            result(source)
 
     def test_match_rows_include_the_supplied_arm_before_filling_defaults(self):
         source = """pub fragment Choose(n:word)

@@ -383,8 +383,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut scan := captures?.isNone && args.size > 1
   let mut saved := shared.cuts
   let s ← get
+  let captures := (s.localCalls[t.text]?.map (·.actuals)).getD []
   let grants := if complete && !callee.logical then {} else
-    InputEdits.editSlots s.path args ((s.localCalls[t.text]?.map (·.actuals)).getD [])
+    InputEdits.editSlots s.path args captures
   let last ← lastEditM args editsInput
   -- A later worker can edit a cut. Capture it once for the whole group.
   let lastCut := if captures?.isSome then args.size else last
@@ -598,6 +599,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let s ← get
       unless (← placeType value).any (s.calls.canSkipInputDrop s.shapes reader detach) do
         closeOnExit a.site ["drop",value] (retained && !transfers f)
+  reads := reads.separateCaptures s.calls callee s.types captures
   for ⟨_,formal,ty,op⟩ in reads.pending do
     let dst ← freshSlot ty
     emit t.toSite [op,dst,names.get! formal]

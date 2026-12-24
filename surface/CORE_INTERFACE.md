@@ -119,6 +119,9 @@ checks both directions with equal and distinct column values.
 The same rule applies inside another worker. The inner formal takes
 precedence for its own column only; the other column can still refer
 to the enclosing worker's argument.
+When a shared reference is both captured and passed explicitly, the
+explicit reader gets a separate loan slot. Both slots refer to the same
+storage. This does not allow duplicate edits or transfers.
 
 If the fragment imports `seller as q`, its literal `q.price()` needs a
 `price` export from `seller`. A private place named `q` does not supply a
