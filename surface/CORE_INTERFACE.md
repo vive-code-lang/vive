@@ -105,12 +105,20 @@ A selected signature can also supply part of a procedure name. In
 If the worker only binds `y` and the enclosing family supplies `outer` for
 `x`, the call selects `outer_fee()`. The first component determines where
 to look up the completed name.
+If the other component comes from a static column, it keeps the selected
+value. For example, `{part}_{x}` with `part = fee` and formal `x` names
+`fee_x`. Assembling a name does not grant access to a caller's local.
+A whole argument such as `read_{k}()` is still a single operand when
+the worker shadows it.
 
 When two static columns both contain `held`, using `{left}` as a worker
 parameter does not make `right` that parameter. A borrowed result marked
 `@left` must come from the argument. A result marked `@right` must come
 from the captured place. The [tuple lender test](tests/component/test_template_effects.py)
 checks both directions with equal and distinct column values.
+The same rule applies inside another worker. The inner formal takes
+precedence for its own column only; the other column can still refer
+to the enclosing worker's argument.
 
 If the fragment imports `seller as q`, its literal `q.price()` needs a
 `price` export from `seller`. A private place named `q` does not supply a

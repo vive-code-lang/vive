@@ -264,8 +264,13 @@ def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) 
   let source := if t.role matches .spelling _ | .composed _ then t.operandName else t
   let name := source.unquoted.text
   let some roles := s.workerFormals[name]? | return t
-  let lexical := (s.fragment? t.toSite).bind fun a => roles.lookup (.statement a.definition)
-  let some slot := lexical <|> s.workerSupply? t roles | return t
+  -- Roles are stored innermost first. A cell supplied by an enclosing
+  -- worker can become a new formal without rebinding sibling cells.
+  let lexical := (s.fragment? t.toSite).map fun a => WorkerOwner.statement a.definition
+  let operand := s.workerOperand? t
+  let direct := roles.findSome? fun (owner,slot) =>
+    if lexical == some owner || operand == some owner then some slot else none
+  let some slot := direct <|> s.workerSupply? t roles | return t
   if t.role matches .privateWord _ none then
     if let some row := s.bodySites[t.sourceLine-1]? then
       if let .bound name (some input) 0 := row.token t.sourceColumn then

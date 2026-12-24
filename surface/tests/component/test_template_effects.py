@@ -112,6 +112,76 @@ pub family Build(name,x)
                 with self.assertRaisesRegex(Diagnostic, "x_fee.*defining scope"):
                     request("run", **case, files={"provider.vive": missing})
 
+    def test_selected_formal_replaces_the_entire_supplied_call(self):
+        source = """signature Measure(x:word)
+fn read_fee():word => 41
+fragment Run(syntax x)
+  f := fn(..Measure):word
+    return x
+  return f(5)
+fragment Wrap(syntax k)
+  expand Run(read_{k}())
+pub fn probe():word
+  expand Wrap(fee)
+"""
+        self.assertEqual(result(source), 5)
+        self.assertEqual(result(source.replace("read_{k}()", "read_fee()")), 5)
+
+    def test_selected_formal_keeps_the_other_static_component(self):
+        source = """signature Measure(x:word)
+fn fee_x():word => 7
+fn x_fee():word => 3
+fn K_x():word => 41
+fn x_K():word => 43
+fragment Pick(syntax x,syntax part)
+  return {part}_{x}() *% 10 +% {x}_{part}()
+family Build(name,x)
+  pub fn name():word
+    total := 0
+    static for (S,K) in [(Measure,fee)]
+      apply := fn(..S):word
+        expand Pick(x,K)
+      total = total +% apply(5)
+    return total
+instantiate Build(probe,outer)
+"""
+        self.assertEqual(result(source), 73)
+        capture = source.replace("total := 0", "x_fee := 41\n    total := 0")
+        capture = capture.replace("{part}_{x}() *% 10 +% {x}_{part}()", "{x}_fee")
+        with self.assertRaisesRegex(Diagnostic, "fragment needs an input for 'x_fee'"):
+            result(capture)
+
+    def test_inner_lender_uses_the_same_cell_as_the_body(self):
+        source = """record Job value:word derive copy forget
+fragment Bind(syntax pairs)
+  static for (left,right) in pairs
+    worker := fn({left}:&Job, spare:&Job) -> cell:&word@LENDER
+      return &READ.value
+    next := Job(7)
+    another := Job(23)
+    q := worker(&another,&next)
+    let v:word
+    ref.word(v,q)
+    drop(q)
+    return v
+fragment Wrap()
+  outer := fn(held:&Job):word
+    expand Bind([(held,held)])
+  job := Job(11)
+  return outer(&job)
+pub fn probe():word
+  expand Wrap()
+"""
+        for lender, read, expected in (("left", "left", 23), ("right", "right", 11),
+                                       ("left|spare", "spare", 7)):
+            with self.subTest(lender=lender):
+                self.assertEqual(result(source.replace("LENDER", lender).replace("READ", read)), expected)
+        for lender, read in (("left", "right"), ("right", "left")):
+            with self.assertRaisesRegex(Diagnostic, "must derive"):
+                result(source.replace("LENDER", lender).replace("READ", read))
+        with self.assertRaisesRegex(Diagnostic, "unknown borrow source"):
+            result(source.replace("LENDER", "absent|spare").replace("READ", "spare"))
+
     def test_match_rows_include_the_supplied_arm_before_filling_defaults(self):
         source = """pub fragment Choose(n:word)
   return match n

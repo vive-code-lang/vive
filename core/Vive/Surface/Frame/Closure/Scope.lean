@@ -301,12 +301,17 @@ private def Binding.resolveLenders (b : Binding) (calls : Callables) (written : 
   for i in lenders do
     let t := params[i]!
     let key := t.unquoted.text
+    -- A matching supplied column denotes this worker's formal, not a
+    -- free read of the enclosing worker's private slot. The sibling
+    -- column still needs the ordinary capture visibility check.
+    if supplied.contains key && (targets.workerSupply? t (slots.getD key [])).isSome then
+      params := params.set! i {t with role := .ordinary}
+      continue
     let operand := (targets.workerToken t).placeKey
     unless targets.placeVisible operand.unquoted || calls.placeVisible operand.unquoted do
       throw s!"unknown borrow source '{key}'"
     let outside := t.placeKey.unquoted.text == key &&
-      (if supplied.contains key then (targets.workerSupply? t (slots.getD key [])).isNone
-       else (calls.fragment? t.toSite).all fun a => !targets.workerInput a.definition key)
+      (calls.fragment? t.toSite).all fun a => !targets.workerInput a.definition key
     if privateLabels.contains key && outside then
       let stem := Identifier.privatePrefix ++ "lender_"
       let path := (Logical.signatureAt params i).1.text
