@@ -84,8 +84,11 @@ def requireMethod (s : Callables) (path : String) (site : Site) (ty method : Str
 def writesBytes (s : Callables) (site : Site) (ty method : String) : Bool :=
   method == "write" && s.storageType? ty == some .mutbytes && (s.selectedMethod? (s.scopeAt? site) method).isNone
 
-def moduleQualifier (s : Callables) (site : Site) (root : String) : Bool :=
-  match s.scopeAt? site with
+/-- Imports bind the authored root, not the private storage name assigned
+    to a fragment local. A missing export cannot enable a receiver call. -/
+def moduleQualifier (s : Callables) (t : Token) (root : String) : Bool :=
+  let root := (t.privateSpelling? root).getD root
+  match s.scopeAt? t.toSite with
   | some scope => scope.imports.contains root
   | none => s.fileScope.any (·.imports.contains root)
 
@@ -94,7 +97,7 @@ def byteWriter? [Monad m] (s : Callables) (t : Token)
     (place : String → m String) (typeOf : String → m (Option String)) : m (Option String) := do
   unless t.text.endsWith ".write" do return none
   let [root,_] := t.text.splitOn "." | return none
-  if s.moduleQualifier t.toSite root then return none
+  if s.moduleQualifier t root then return none
   let dst ← place root
   let some ty ← typeOf dst | return none
   return if s.writesBytes t.selectorSite ty "write" then some dst else none
@@ -104,7 +107,7 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (indexedType : Expr → m (Option String)) : m (Option (Receiver × String)) := do
   let some (key,member,args) := qualifiedMember? t.text | return none
   let root :: fields := key.splitOn "." | return none
-  if s.moduleQualifier t.toSite root then return none
+  if s.moduleQualifier t root then return none
   let method := member ++ args
   let start := cursor.placeExpr {t with text := root}
   let place := fields.foldl (fun e key => selectedField cursor.values? e (t.toSite.token key)) start

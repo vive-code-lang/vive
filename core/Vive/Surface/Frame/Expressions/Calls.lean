@@ -383,8 +383,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut scan := captures?.isNone && args.size > 1
   let mut saved := shared.cuts
   let s ← get
+  let captures := (s.localCalls[t.text]?.map (·.actuals)).getD []
   let grants := if complete && !callee.logical then {} else
-    InputEdits.editSlots s.path args ((s.localCalls[t.text]?.map (·.actuals)).getD [])
+    InputEdits.editSlots s.path args captures
   let last ← lastEditM args editsInput
   -- A later worker can edit a cut. Capture it once for the whole group.
   let lastCut := if captures?.isSome then args.size else last
@@ -598,6 +599,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let s ← get
       unless (← placeType value).any (s.calls.canSkipInputDrop s.shapes reader detach) do
         closeOnExit a.site ["drop",value] (retained && !transfers f)
+  reads := reads.separateCaptures s.calls callee s.types captures
   for ⟨_,formal,ty,op⟩ in reads.pending do
     let dst ← freshSlot ty
     emit t.toSite [op,dst,names.get! formal]
@@ -1156,7 +1158,9 @@ private def Evaluator.primitive (eval : Evaluator) (start name : Token) : Compil
       let c := p.signature
       let offered := p.values.map fun (f,_,e) => c.frameInput s.inputViews start.toSite f (.input e)
       let given ← Observe.group <| eval.captureInputs name c offered.toArray {} true
-      let names := p.values.map fun (f,_) => given.names.get! f.name
+      -- Only the computed inputs are physical. Destinations and selectors
+      -- in the rest of the primitive row still use their written scope.
+      let names ← given.frameRow c {}
       let tokens ← p.supply op names (fun x => captureWord start.toSite x)
       let words ← emitOp (← liftM (s.calls.fieldArgs op tokens))
       if given.owners.isEmpty then return .single start.toSite words

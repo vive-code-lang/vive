@@ -216,24 +216,31 @@ private def relabel (h : Logical.Header) (bindings : WorkerBindings) (names held
   return ({h with declaration := {d with sourceSlots := names.map Prod.swap ++ d.sourceSlots}
                   inputGroups, inputs := h.inputs.map param, outputs := h.outputs.map param, failure := h.failure.map key},{bindings with aliases})
 
+/-- Share the supplying operand, including its column offset, between
+    the result contract and the worker body. -/
+private def Binding.suppliedRoles (b : Binding) (calls : Callables) (written : Thunk Logical.WorkerNames) :
+    Std.HashMap String WorkerOwner := Id.run do
+  let mut supplied := {}
+  if b.selection?.isSome then return supplied
+  let some host := calls.workerOwner? b.fn.toSite | return supplied
+  for t in written.get.roles do
+    if (calls.fragment? t.toSite).any (·.definition == host) then continue
+    if let some owner := calls.workerOperand? t then
+      supplied := supplied.insert t.operandName.unquoted.text owner
+  return supplied
+
 /-- A worker gets private slots for its own formals. A label supplied
     from another scope binds only uses of that operand. An editor yields
     its named outputs into places in the surrounding scope. -/
 private def scopedHeader (b : Binding) (calls : Callables) (h : Logical.Header) (written : Thunk Logical.WorkerNames)
-    (inherited : Thunk (List Token)) (held : List (String × String)) :
+    (inherited : Thunk (List Token)) (held : List (String × String)) (supplied : Std.HashMap String WorkerOwner) :
     Logical.Header × WorkerBindings := Id.run do
   if calls.bodySites.isEmpty then return (h,{})
-  let some host := calls.workerOwner? b.fn.toSite | do
+  if (calls.workerOwner? b.fn.toSite).isNone then
     let first := b.params.find? fun t => t.text == "=>" || privateName t.placeKey.text
     unless first.any (·.text != "=>") do return (h,{})
     return (h,{aliases := shadows h written.get.roles})
   let binders := written.get.roles
-  let mut supplied : Std.HashMap String WorkerOwner := {}
-  if b.selection?.isNone then
-    for t in binders do
-      if (calls.fragment? t.toSite).any (·.definition == host) then continue
-      if let some owner := calls.workerOperand? t then
-        supplied := supplied.insert t.operandName.unquoted.text owner
   let aliases := shadows h (binders.filter fun t =>
     !t.placeKey.text.startsWith workerStem && !supplied.contains t.operandName.unquoted.text)
   let binders := if b.selection?.isSome then b.key :: binders else binders
@@ -274,7 +281,7 @@ private def workerSlots (site : Site) (owners : List WorkerOwner) (slot : String
 /-- Resolve written lenders while braces and supplier marks are still
     distinct. Preserve caller roots that share a private worker label. -/
 private def Binding.resolveLenders (b : Binding) (calls : Callables) (written : Thunk Logical.WorkerNames)
-    (inherited : Thunk (List Token)) :
+    (inherited : Thunk (List Token)) (supplied : Std.HashMap String WorkerOwner) :
     Core.Result (Binding × List (String × String)) := do
   let lenders := written.get.lenders
   if lenders.isEmpty || (calls.workerOwner? b.fn.toSite).isNone then return (b,[])
@@ -285,15 +292,21 @@ private def Binding.resolveLenders (b : Binding) (calls : Callables) (written : 
   for t in inherited.get ++ b.roleOperands written do
     let name := t.operandName.unquoted.text
     let supplier := (calls.fragment? t.toSite).map (fun a => WorkerOwner.statement a.definition)
-    let roles := workerSlots site owners name
+    let roles := workerSlots site (supplied[name]?.elim owners (fun owner => [owner])) name
     slots := slots.insert name roles
-    if supplier.isSome then privateLabels := privateLabels.insert name
+    if supplier.isSome || supplied.contains name then privateLabels := privateLabels.insert name
   let targets := {calls with workerFormals := slots}
   let mut params := b.params
   let mut held := []
   for i in lenders do
     let t := params[i]!
     let key := t.unquoted.text
+    -- A matching supplied column denotes this worker's formal, not a
+    -- free read of the enclosing worker's private slot. The sibling
+    -- column still needs the ordinary capture visibility check.
+    if supplied.contains key && (targets.workerSupply? t (slots.getD key [])).isSome then
+      params := params.set! i {t with role := .ordinary}
+      continue
     let operand := (targets.workerToken t).placeKey
     unless targets.placeVisible operand.unquoted || calls.placeVisible operand.unquoted do
       throw s!"unknown borrow source '{key}'"
@@ -314,9 +327,10 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     Core.Result (Logical.Header × WorkerBindings) := do
   let written := b.written
   let inherited := Thunk.mk fun _ => b.contractRoles calls parent.headers written.get
-  let (b,held) ← if calls.bodySites.isEmpty then pure (b,[]) else b.resolveLenders calls written inherited
+  let supplied := b.suppliedRoles calls written
+  let (b,held) ← if calls.bodySites.isEmpty then pure (b,[]) else b.resolveLenders calls written inherited supplied
   let enclose := fun h : Logical.Header =>
-    let (h,bindings) := scopedHeader b calls {h with headers := parent.headers} written inherited held
+    let (h,bindings) := scopedHeader b calls {h with headers := parent.headers} written inherited held supplied
     let inputGroups := h.visibleInputs parent.inputGroups
     ({h with inputGroups},bindings)
   if let some e := env then

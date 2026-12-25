@@ -209,7 +209,7 @@ private def OperandContext.lexicalCallee? (t : Token)
   return do
     let (key,member,types) ← qualifiedMember? t.text
     let root :: fields := key.splitOn "." | none
-    guard (!h.calls.moduleQualifier t.toSite root)
+    guard (!h.calls.moduleQualifier t root)
     let owner := Expr.name {t with text := root}
     let e := fields.foldl (fun e f => .field e (t.toSite.token f)) owner
     let ty ← h.declared e

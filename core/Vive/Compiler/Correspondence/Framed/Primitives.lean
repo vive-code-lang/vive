@@ -388,7 +388,11 @@ def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Un
     let given ← inputs.values.mapM fun (param,_,e) => f.inputAt s site param (.resident e)
     let args ← f.evaluate given (separate := true)
     return ← args.val.dispatch site edge fun continuation => do
-      let tokens ← inputs.supply op.target (args.val.inputs.map (·.slot)) (fun x => captureWord site x)
+      let mut names := args.val.inputs.map (·.slot)
+      if let some (fixed,bindings) := f.signature.fixedInputs? (← get).scope.names.bindings names then
+        modify fun s => {s with scope.names.bindings := bindings}
+        names := fixed
+      let tokens ← inputs.supply op.target names (fun x => captureWord site x)
       let operands ← liftM ((← read).calls.fieldArgs op.target tokens)
       perform site {op with operands := operands.words,actuals? := none} continuation
   -- Expanding a captured marker shifts later success writebacks.

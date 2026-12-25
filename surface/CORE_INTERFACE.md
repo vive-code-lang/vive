@@ -89,6 +89,46 @@ When `emit-core` copies the worker, its generated `main` can use the same import
 
 An emitted code family or positional table keeps its column schema and source cells. If a family and a table share a name, the file keeps both declarations in source order. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
 
+To read an outer `count` inside a worker with its own `count` parameter,
+write `place original = count` before declaring the worker. In
+`add(next,original,unit())`, Core reads the outer slot even though the
+last operand needs a call. The worker can still read its parameter as `count`.
+
+When `expand Deliver(..)` forwards a worker parameter and an outer value,
+each keeps its own binding. In the [nested worker example](../docs/research/rattle.md#compare-a-place-with-a-shadowing-parameter),
+`digits(label,term)` and `digits(..)` both pass the worker's `label` first.
+The second argument stays with the outer value even when the family supplies
+the same spelling for both inputs.
+
+A selected signature can also supply part of a procedure name. In
+`{x}_fee()`, a worker with an input named `x` selects `x_fee()`, not `x()`.
+If the worker only binds `y` and the enclosing family supplies `outer` for
+`x`, the call selects `outer_fee()`. The first component determines where
+to look up the completed name.
+If the other component comes from a static column, it keeps the selected
+value. For example, `{part}_{x}` with `part = fee` and formal `x` names
+`fee_x`. Assembling a name does not grant access to a caller's local.
+A whole argument such as `read_{k}()` is still a single operand when
+the worker shadows it.
+
+When two static columns both contain `held`, using `{left}` as a worker
+parameter does not make `right` that parameter. A borrowed result marked
+`@left` must come from the argument. A result marked `@right` must come
+from the captured place. The [tuple lender test](tests/component/test_template_effects.py)
+checks both directions with equal and distinct column values.
+The same rule applies inside another worker. The inner formal takes
+precedence for its own column only; the other column can still refer
+to the enclosing worker's argument.
+When a shared reference is both captured and passed explicitly, the
+explicit reader gets a separate loan slot. Both slots refer to the same
+storage. This does not allow duplicate edits or transfers.
+
+If the fragment imports `seller as q`, its literal `q.price()` needs a
+`price` export from `seller`. A private place named `q` does not supply a
+fallback method. The same rule prevents `q.write(at, src)` from writing to
+a byte view when the module lacks `write`. An import in the caller alone
+does not change a literal receiver in the fragment.
+
 In `split.call visit rows cut size ?`, the handler `visit` follows the scope of its name, as it does in `edit.call` and `ranges.call`. A literal in a fragment selects the defining file's handler. A name passed through a `syntax` parameter selects the caller's handler. Both can have the same spelling. In these three operations, Surface expands `..` after the coordinates against the roles that follow the resident or the two children. Core receives explicit places.
 
 When an imported template calls a private procedure or reads a private numeric column in its defining module, the emitted entry imports the original source. Keep that file and its imports available so the reader can identify the module that issued the call.

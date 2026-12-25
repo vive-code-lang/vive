@@ -13,6 +13,204 @@ def result(source):
 
 
 class TemplateEffects(unittest.TestCase):
+    def test_tuple_lender_tracks_the_column_that_supplied_the_formal(self):
+        source = """record Job value:word derive copy forget
+fragment Bind(place dst,syntax pairs)
+  static for (left,right) in pairs
+    worker := fn({left}:&Job) -> cell:&word@LENDER
+      return &READ.value
+    next := Job(7)
+    q := worker(&next)
+    let v:word
+    ref.word(v,q)
+    drop(q)
+    dst = v
+pub fn probe() -> answer:word
+  held := Job(11)
+  other := Job(13)
+  expand Bind(answer,[(held,SECOND)])
+"""
+        for second, captured in (("held", 11), ("other", 13)):
+            for lender, expected in (("left", 7), ("right", captured)):
+                with self.subTest(second=second, lender=lender):
+                    program = source.replace("SECOND", second).replace("LENDER", lender)
+                    self.assertEqual(result(program.replace("READ", lender)), expected)
+                    wrong = "right" if lender == "left" else "left"
+                    with self.assertRaisesRegex(Diagnostic, "must derive"):
+                        result(program.replace("READ", wrong))
+
+    def test_fragment_import_cannot_fall_back_to_a_private_receiver(self):
+        buyer = """import provider (Pick)
+pub fn probe():word
+  expand Pick()
+"""
+        provider = """import seller as q
+record Product cost:word derive copy forget
+fn Product_price(p:Product):word => p.cost
+pub fragment Pick()
+  q := Product(11)
+  return q.price()
+"""
+        files = {"provider.vive": provider, "seller.vive": "pub fn item():word => 17"}
+        case = dict(source=buyer, path="buyer.vive", files=files, entry="probe")
+        with self.assertRaisesRegex(Diagnostic, r"unknown procedure 'q\.price'"):
+            request("run", **case)
+        files["seller.vive"] += "\npub fn price():word => 13"
+        self.assertEqual(request("run", **case)["observation"]["result"], 13)
+        files["provider.vive"] = provider.replace("import seller as q\n", "")
+        case["source"] = "import seller as q\n" + buyer
+        self.assertEqual(request("run", **case)["observation"]["result"], 11)
+
+    def test_fragment_import_cannot_fall_back_to_a_byte_write(self):
+        source = """import provider (Put)
+pub fn probe(edit data:mutbytes):word
+  expand Put(data)
+"""
+        provider = """import seller as q
+pub fragment Put(place q)
+  return q.write(1, "hi")
+"""
+        files = {"provider.vive": provider, "seller.vive": "pub fn item():word => 17"}
+        case = dict(source=source, path="buyer.vive", files=files, entry="probe", inputs=["hex:616263"])
+        with self.assertRaisesRegex(Diagnostic, r"unknown procedure 'q\.write'"):
+            request("run", **case)
+        files["seller.vive"] += "\npub fn write(at:word, src:bytes):word => at +% 90"
+        self.assertEqual(request("run", **case)["observation"],
+                         dict(status="ok", result=91, mutableBytes=[[97, 98, 99]]))
+
+    def test_selected_worker_contributes_only_its_component_of_a_name(self):
+        buyer = """import provider (Build)
+fn x_fee():word => 29
+fn outer_fee():word => 19
+fn outer_outer():word => 13
+instantiate Build(probe,outer)
+"""
+        provider = """signature Measure(x:word)
+signature Other(y:word)
+fn x_fee():word => 7
+fn fee_x():word => 3
+fn fee_outer():word => 5
+fn x_x():word => 11
+fragment Pick(syntax x)
+  return {x}_fee() +% fee_{x}() +% {x}_{x}()
+pub family Build(name,x)
+  pub fn name():word
+    total := 0
+    static for S in [Measure,Other]
+      apply := fn(..S):word
+        expand Pick(x)
+      total = total *% 100 +% apply(5)
+    return total
+"""
+        for call in ("Pick(x)", "Pick(..)"):
+            with self.subTest(call=call):
+                issued = provider.replace("expand Pick(x)", "expand " + call)
+                case = dict(path="buyer.vive", source=buyer, entry="probe")
+                answer = request("run", **case, files={"provider.vive": issued})
+                self.assertEqual(answer["observation"]["result"], 2137)
+                missing = issued.replace("fn x_fee():word => 7\n", "")
+                with self.assertRaisesRegex(Diagnostic, "x_fee.*defining scope"):
+                    request("run", **case, files={"provider.vive": missing})
+
+    def test_selected_formal_replaces_the_entire_supplied_call(self):
+        source = """signature Measure(x:word)
+fn read_fee():word => 41
+fragment Run(syntax x)
+  f := fn(..Measure):word
+    return x
+  return f(5)
+fragment Wrap(syntax k)
+  expand Run(read_{k}())
+pub fn probe():word
+  expand Wrap(fee)
+"""
+        self.assertEqual(result(source), 5)
+        self.assertEqual(result(source.replace("read_{k}()", "read_fee()")), 5)
+
+    def test_selected_formal_keeps_the_other_static_component(self):
+        source = """signature Measure(x:word)
+fn fee_x():word => 7
+fn x_fee():word => 3
+fn K_x():word => 41
+fn x_K():word => 43
+fragment Pick(syntax x,syntax part)
+  return {part}_{x}() *% 10 +% {x}_{part}()
+family Build(name,x)
+  pub fn name():word
+    total := 0
+    static for (S,K) in [(Measure,fee)]
+      apply := fn(..S):word
+        expand Pick(x,K)
+      total = total +% apply(5)
+    return total
+instantiate Build(probe,outer)
+"""
+        self.assertEqual(result(source), 73)
+        capture = source.replace("total := 0", "x_fee := 41\n    total := 0")
+        capture = capture.replace("{part}_{x}() *% 10 +% {x}_{part}()", "{x}_fee")
+        with self.assertRaisesRegex(Diagnostic, "fragment needs an input for 'x_fee'"):
+            result(capture)
+
+    def test_inner_lender_uses_the_same_cell_as_the_body(self):
+        source = """record Job value:word derive copy forget
+fragment Bind(syntax pairs)
+  static for (left,right) in pairs
+    worker := fn({left}:&Job, spare:&Job) -> cell:&word@LENDER
+      return &READ.value
+    next := Job(7)
+    another := Job(23)
+    q := worker(&another,&next)
+    let v:word
+    ref.word(v,q)
+    drop(q)
+    return v
+fragment Wrap()
+  outer := fn(held:&Job):word
+    expand Bind([(held,held)])
+  job := Job(11)
+  return outer(&job)
+pub fn probe():word
+  expand Wrap()
+"""
+        for lender, read, expected in (("left", "left", 23), ("right", "right", 11),
+                                       ("left|spare", "spare", 7)):
+            with self.subTest(lender=lender):
+                self.assertEqual(result(source.replace("LENDER", lender).replace("READ", read)), expected)
+        shared = source.replace("q := worker(&another,&next)", "q := worker(right,&next)")
+        self.assertEqual(result(shared.replace("LENDER", "right").replace("READ", "right")), 11)
+        for lender, read in (("left", "right"), ("right", "left")):
+            with self.assertRaisesRegex(Diagnostic, "must derive"):
+                result(source.replace("LENDER", lender).replace("READ", read))
+        with self.assertRaisesRegex(Diagnostic, "unknown borrow source"):
+            result(source.replace("LENDER", "absent|spare").replace("READ", "spare"))
+
+    def test_captured_slice_and_repeated_arguments_share_storage(self):
+        source = """fn trial(src:slice<word>):word
+  sum := fn(a b:slice<word>):word
+    return src[0] +% a[1] +% b[2]
+  return sum(src,src)
+pub fn probe():word
+  data:word[3] := ..0
+  data[0] = 3
+  data[1] = 5
+  data[2] = 11
+  return trial(data[0,3])
+"""
+        self.assertEqual(result(source), 19)
+
+    def test_captured_edit_cannot_also_be_an_explicit_edit(self):
+        source = """record Job value:word derive copy forget
+pub fn probe():word
+  obj := Job(5)
+  set := fn(edit a:Job):word
+    obj.value = 7
+    a.value = 11
+    return obj.value
+  return set(edit obj)
+"""
+        with self.assertRaisesRegex(Diagnostic, "duplicate slot in call"):
+            result(source)
+
     def test_match_rows_include_the_supplied_arm_before_filling_defaults(self):
         source = """pub fragment Choose(n:word)
   return match n

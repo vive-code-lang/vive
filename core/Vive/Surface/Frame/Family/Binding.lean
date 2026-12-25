@@ -200,17 +200,20 @@ private def Lexical.generatedRoot (lex : Lexical) (t : Token) (m : LocalMark) :=
       entry.generatedPrefix && !Family.inBraces name
     else false
 
+private def bindComponent (env : Substitution.Bindings) (t : Token) (lex : Lexical)
+    (i : Nat) (mark : LocalMark) (key : String) :=
+  if i == 0 && lex.generatedRoot t mark then (key,true) else
+  let binder := cellKey (markedKey mark key)
+  match lex.binding? env t i key binder with
+  | none =>
+    -- Keep the written offsets for suffixes of a newly private root.
+    let root := if i == 0 && mark.width < t.text.length then mark.spelling?.filter privateName else none
+    (root.getD key,true)
+  | some value => (Substitution.spelling (key != t.text) value,false)
+
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex : Lexical := {}) :=
   compose t holes (fun part => if part.contains '{' then bindName env part else part)
-    fun i mark key =>
-      if i == 0 && lex.generatedRoot t mark then (key,true) else
-      let binder := cellKey (markedKey mark key)
-      match lex.binding? env t i key binder with
-      | none =>
-        -- Keep the written offsets for suffixes of a newly private root.
-        let root := if i == 0 && mark.width < t.text.length then mark.spelling?.filter privateName else none
-        (root.getD key,true)
-      | some value => (Substitution.spelling (key != t.text) value,false)
+    (bindComponent env t lex)
 
 def explicitKey? (env : Substitution.Bindings) (t : Token) :=
   match t.role with
@@ -706,7 +709,7 @@ structure Context where
 private structure SelectedWorker where
   begin_ : Nat
   end_ : Nat
-  line : Nat
+  site : Site
   author : RowOrigin
   slots : Thunk (Std.HashMap String String)
   written : Thunk (Std.HashSet String)
@@ -727,14 +730,50 @@ private def workerSelection? (tables : Family.Scope) (ts : Array Token) (i : Nat
   let end_ := if nested then Logical.Rows.indented ts column stop else stop
   let written := Thunk.mk fun _ => Std.HashSet.ofList
     ((Logical.workerNames row 1).roles.map fun t => t.operandName.unquoted.text)
-  return ⟨body,end_,ts[head]!.line,author,slots,written⟩
+  return ⟨body,end_,ts[head]!.toSite,author,slots,written⟩
 
 private def SelectedWorker.lookup (w : SelectedWorker) (i : Nat) (ref : WorkerSource) : Option (String × WorkerRead) := do
   guard (i >= w.begin_ && ref.statement? == w.author.statement? &&
     ref.instance? == w.author.instance? && ref.file? == w.author.file)
-  return (← w.slots.get[ref.key]?,⟨w.line,ref.alias?⟩)
+  return (← w.slots.get[ref.key]?,⟨w.site.line,ref.alias?⟩)
 
-abbrev WorkerEdits := Std.HashMap Nat (Option (String × String × WorkerRead))
+private def workerRead? (live : List SelectedWorker) (i : Nat) (row : RowOrigin) (column : Nat) :
+    Option (WorkerSource × String × WorkerRead × Site) := do
+  let refs := (row.token column).workers row column
+  guard (!refs.isEmpty)
+  live.findSome? fun w => refs.findSome? fun ref => do
+    let (slot,read) ← w.lookup i ref
+    -- A range offers a role even if the caller supplied a different spelling.
+    guard (ref.alias?.isSome || slot != Source.memberName ref.key || !w.written.get.contains slot)
+    return (ref,slot,read,w.site)
+
+/-- A selected role inside a name contributes its spelling, not its slot.
+    Only a replacement at the start can change the name's provider. -/
+private def workerName (live : List SelectedWorker) (i : Nat) (row : RowOrigin)
+    (t bound : Token) (parts : LocalMarks) (pending : Option Context) : Option Token := Id.run do
+  let mut names : Std.HashMap Nat String := {}
+  let mut root := {bound with text := t.text}
+  for (start,mark) in parts do
+    let some (ref,_,_,site) := workerRead? live i row (component t start).sourceColumn | continue
+    unless ref.offset == 0 && ref.width == mark.width do continue
+    if start == 0 then
+      root := t.atCell site
+      -- Changing the provider does not give the assembling fragment
+      -- permission to read an equally named place in the caller.
+      if let some issuer := row.statement? then
+        root := {root with part := .assembled issuer.1 issuer.2 t.ordinal}
+    names := names.insert start (Source.memberName ref.key)
+  if names.isEmpty then return none
+  -- Use authored offsets for every lookup, even if a replacement
+  -- changes length. Inserted text must never be scanned for columns.
+  let env := pending.elim {} fun p => p.lexical.columns p.env t
+  return some (compose root parts (fun text => if text.contains '{' then bindName env text else text)
+    fun start mark original =>
+      match names[start]? with
+      | some name => (name,false)
+      | none => pending.elim (original,true) fun p => bindComponent env t p.lexical start mark original)
+
+abbrev WorkerEdits := Std.HashMap Nat (Option Token)
 
 /-- A contract chosen by a static cell is known only inside that copy.
     Earlier lexical roles continue to govern its selector. -/
@@ -753,29 +792,35 @@ private def workerEdits (pending : Option Context) (tables : Family.Scope) (toke
         if let some w := workerSelection? tables tokens i then live := w :: live
     if live.isEmpty || t.isDelimiter || t.text == ";" then continue
     -- An earlier selection may already have moved the operand to a cell.
-    let t := (pending.bind (·.template[i]?)).getD t
+    let bound := t
+    let t := (pending.bind (·.template[i]?)).getD bound
     let some row := tables.sites[t.sourceLine-1]? | continue
     unless row.fragment.isSome do continue
-    let refs := (row.token t.sourceColumn).workers row t.sourceColumn
-    if refs.isEmpty then continue
-    let found := live.findSome? fun w => refs.findSome? fun ref => do
-      let pair ← w.lookup i ref
-      -- Continue to the worker that bound this fragment's own role.
-      guard (pair.1 != Source.memberName ref.key || !w.written.get.contains pair.1)
-      return (ref,pair)
-    let some (ref,slot) := found | continue
-    edits := edits.insert i (if ref.offset == 0 then some (ref.key,slot) else none)
+    let whole := workerRead? live i row t.sourceColumn
+    if let .composed parts := t.role then
+      -- A whole argument may itself contain an interpolated call head.
+      -- In that case replace its head and continuations together.
+      if parts.any (fun p => p.2.width < t.text.length) &&
+          !whole.any (fun r => r.1.width >= r.1.offset + t.text.length) then
+        if let some name := workerName live i row t bound parts pending then edits := edits.insert i (some name)
+        continue
+    let some (ref,slot,read,_) := whole | continue
+    if ref.offset != 0 then
+      edits := edits.insert i none
+    else
+      let key := ref.key
+      let text := if transferWord t.text then t.text else if transferWord key then "`" ++ key ++ "`" else key
+      edits := edits.insert i (some {t with text,role := .privateWord slot (some read)})
   return edits
 
 def WorkerEdits.order (edits : WorkerEdits) (size : Nat) :=
-  (Array.ofFn (fun i : Fin size => i)).filter fun i => edits[i.val]? != some none
+  (Array.ofFn (fun i : Fin size => i)).filter fun i => !edits[i.val]?.any Option.isNone
 
 def WorkerEdits.word (edits : WorkerEdits) (i : Nat) (t : Token) :=
-  match edits[i]? with
-  | some (some (key,slot,read)) =>
-    let text := if transferWord t.text then t.text else if transferWord key then "`" ++ key ++ "`" else key
-    {t with text,role := .privateWord slot (some read)}
-  | _ => t
+  match edits[i]?.join with
+  | some word => {t with text := word.text, role := word.role, sourceLine := word.sourceLine,
+                         sourceColumn := word.sourceColumn, part := word.part}
+  | none => t
 
 /-- One supplied expression can yield several tokens. Retain its first
     site for the worker's role and apply the same order to pending rows. -/

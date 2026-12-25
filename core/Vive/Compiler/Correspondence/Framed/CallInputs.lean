@@ -712,8 +712,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let last := Surface.Frame.lastEdit args (ctx.editsInput ·.term)
     let buffers := scope.inputViews ctx
     let original := frameArguments buffers c.signature complete authored
+    let captures := (ctx.localCalls[c.target.text]?.map (·.actuals)).getD []
     let grants := if complete && !c.signature.logical then {} else
-      InputEdits.editSlots scope.names.place terms ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
+      InputEdits.editSlots scope.names.place terms captures
     let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
     let physical := !complete && !c.signature.logical
@@ -791,6 +792,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let ⟨_,views,held,inputs,reads,residents,owed⟩ ←
       Analysis.Indexed.foldPairsM (fields.zip args) original start step
     let mut actual := inputs
+    let reads := reads.separateCaptures ctx.calls c.signature st.types captures
     for ⟨pos,_,ty,op⟩ in reads.pending do
       let some v := actual[pos]? | throw "missing repeated input"
       let dst ← temporary ty
