@@ -109,7 +109,9 @@ If the other component comes from a static column, it keeps the selected
 value. For example, `{part}_{x}` with `part = fee` and formal `x` names
 `fee_x`. Assembling a name does not grant access to a caller's local.
 A whole argument such as `read_{k}()` is still a single operand when
-the worker shadows it.
+the worker shadows it. This includes a generated local such as `cell_{k}`.
+If an inner `static expand` selects a new `part`, `{part}_{x}` uses the
+inner value and the same worker parameter.
 
 When two static columns both contain `held`, using `{left}` as a worker
 parameter does not make `right` that parameter. A borrowed result marked
@@ -119,9 +121,10 @@ checks both directions with equal and distinct column values.
 The same rule applies inside another worker. The inner formal takes
 precedence for its own column only; the other column can still refer
 to the enclosing worker's argument.
-When a shared reference is both captured and passed explicitly, the
-explicit reader gets a separate loan slot. Both slots refer to the same
-storage. This does not allow duplicate edits or transfers.
+In a logical call, when a shared reference or slice is both captured
+and passed explicitly, the explicit reader gets a separate loan slot.
+Both slots refer to the same storage. This does not allow duplicate
+edits or transfers. A place-only `invoke` still requires distinct slots.
 
 If the fragment imports `seller as q`, its literal `q.price()` needs a
 `price` export from `seller`. A private place named `q` does not supply a

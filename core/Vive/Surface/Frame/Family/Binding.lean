@@ -782,12 +782,14 @@ private def workerEdits (pending : Option Context) (tables : Family.Scope) (toke
   if tables.sites.isEmpty || !tokens.any (·.text == "fn") then return edits
   let mut live := []
   let mut nested := 0
+  let mut body := 0
   for i in [:tokens.size] do
     let t := tokens[i]!
     live := live.dropWhile fun (w : SelectedWorker) => i >= w.end_
     if i >= nested then
       if t.text == "static" && tokens[i+1]?.any (fun a => a.text matches "for" | "expand") then
-        nested := Logical.Rows.indented tokens t.column (Logical.Rows.stop tokens i tokens.size)
+        body := Logical.Rows.stop tokens i tokens.size
+        nested := Logical.Rows.indented tokens t.column body
       else if t.text == ":=" then
         if let some w := workerSelection? tables tokens i then live := w :: live
     if live.isEmpty || t.isDelimiter || t.text == ";" then continue
@@ -801,8 +803,11 @@ private def workerEdits (pending : Option Context) (tables : Family.Scope) (toke
       -- A whole argument may itself contain an interpolated call head.
       -- In that case replace its head and continuations together.
       if parts.any (fun p => p.2.width < t.text.length) &&
-          !whole.any (fun r => r.1.width >= r.1.offset + t.text.length) then
-        if let some name := workerName live i row t bound parts pending then edits := edits.insert i (some name)
+          !whole.any (fun r => r.1.width >= r.1.offset + t.width) then
+        -- A nested selector sees this row, but its body must still
+        -- be able to shadow every component not bound by the worker.
+        let context := if body <= i && i < nested then none else pending
+        if let some name := workerName live i row t bound parts context then edits := edits.insert i (some name)
         continue
     let some (ref,slot,read,_) := whole | continue
     if ref.offset != 0 then

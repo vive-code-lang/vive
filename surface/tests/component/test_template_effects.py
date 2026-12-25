@@ -126,6 +126,9 @@ pub fn probe():word
 """
         self.assertEqual(result(source), 5)
         self.assertEqual(result(source.replace("read_{k}()", "read_fee()")), 5)
+        private = source.replace("  expand Run(read_{k}())",
+                                 "  cell_{k} := 41\n  expand Run(cell_{k})")
+        self.assertEqual(result(private), 5)
 
     def test_selected_formal_keeps_the_other_static_component(self):
         source = """signature Measure(x:word)
@@ -146,6 +149,10 @@ family Build(name,x)
 instantiate Build(probe,outer)
 """
         self.assertEqual(result(source), 73)
+        nested = source.replace("fn fee_x()", "fn late_x():word => 2\nfn x_late():word => 9\nfn fee_x()")
+        nested = nested.replace("        expand Pick(x,K)",
+                                "        static expand K in [late]\n          expand Pick(x,K)")
+        self.assertEqual(result(nested), 29)
         capture = source.replace("total := 0", "x_fee := 41\n    total := 0")
         capture = capture.replace("{part}_{x}() *% 10 +% {x}_{part}()", "{x}_fee")
         with self.assertRaisesRegex(Diagnostic, "fragment needs an input for 'x_fee'"):
