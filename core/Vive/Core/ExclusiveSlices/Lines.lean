@@ -62,6 +62,16 @@ def physicalPermit? (count : Nat) (p : Effects.Permit) : Result (Option Effects.
     return none
   return some {p with slot := p.slot + count + 1}
 
+/-- A child or resident disappears into owner and index arguments. Check
+    the authored place while both the caller and the formal are visible. -/
+private def checkAdaptation (caller callee : Proc) (parent : String) (formal : Slot) : Result Unit := do
+  let slot := FieldProjection.declaredSlot? caller
+  let actual := (slot parent <|> do
+    let (root,fields) ← FieldProjection.path? parent
+    slot (FieldProjection.receiver (fun n => (slot n).isSome) root fields).1).bind (·.brand)
+  unless IR.FieldIdentity.compatible caller.origin actual formal.brand do
+    throw s!"frame mismatch calling '{callee.name}' at '{formal.name}'"
+
 /-- Expand a call between child workers after binding its lexical
     operands. The continuation and grants belong to the same call. -/
 def forward (get : String → Result Child) (root target : String) (caller callee : Proc)
@@ -70,13 +80,16 @@ def forward (get : String → Result Child) (root target : String) (caller calle
   let cs := children callee
   let args ← inv.binding.bind inv.target (ValueInputs.bindings caller) callee.args.length
   let lowered ← match cs, args with
-    | [_], actual :: tail => do
+    | [formal], actual :: tail => do
       let c ← get actual
+      checkAdaptation caller callee actual formal
       pure (root :: c.first :: c.count :: tail)
-    | [_,_], left :: right :: tail => do
+    | [first,second], left :: right :: tail => do
       let a ← get left
       let b ← get right
       if a.name == b.name then throw s!"cannot lend the same exclusive child '{left}' twice"
+      checkAdaptation caller callee left first
+      checkAdaptation caller callee right second
       pure (root :: a.first :: a.count :: b.first :: b.count :: tail)
     | _, _ => throw s!"exclusive children of '{inv.target}' must come from one split or a live child parameter"
   let effectLimit ← line.effectLimit.mapM fun ps => ps.filterMapM (physicalPermit? cs.length)
@@ -119,6 +132,7 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
     let (name,_) ← nameArg target
     let callee ← scope.resolveAt d.layoutSite line.issuedIn name
     let some worker := edits[(callee.name,kind)]? | throw "missing resident edit procedure"
+    if let item :: _ := callee.args then checkAdaptation d callee parent item
     let args ← if kind == .child then do
         let c ← get parent
         pure (n.root :: c.first :: c.count :: index :: tail)
@@ -164,10 +178,12 @@ where
     -- The authored target is resolved. The fresh worker can be a package alias.
     let some kind := pair | forward get n.root (calleeName target internal) d callee line
     let line := {line with issuers := #[]}
-    match kind, children callee, args with
+    let cs := children callee
+    match kind, cs, args with
     | .window, [_], parent :: rest@(_ :: _ :: _)
     | .split, [_,_], parent :: rest@(_ :: _)
     | .ranges, [_,_], parent :: rest@(_ :: _ :: _ :: _ :: _) =>
+      cs.forM (checkAdaptation d callee parent)
       let (form,inputs) := match spans.find? (·.name == parent) with
         | none => (PairForm.owner kind, parent :: rest)
         | some c => (PairForm.child kind, n.root :: c.first :: c.count :: rest)

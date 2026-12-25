@@ -158,6 +158,8 @@ structure State.Procedure where
   signature : Source.Signature
   file : Option String
   codes : Codes := {}
+  /-- Exposed words of frames declared in another file. -/
+  importedPlaces : Std.HashSet String := {}
 
 /-- A handler is lowered in its lexical scope. Its row indices stay
     relative until the procedure appends it after the ordinary exits. -/
@@ -332,6 +334,12 @@ def workerName (calls : Callables) (procedure : String) (kind : WorkerKind) (suf
 @[inline] def expect (s : String) := syntaxP (Surface.expectKeyword s)
 @[inline] def accept (s : String) := syntaxP (Surface.acceptKeyword s)
 def problem (t : Token) (msg : String) : Compile α := syntaxP (Surface.syntaxError t msg)
+
+/-- A copy or loan has no frame identity of its own. Check an imported
+    member before replacing it with a generated slot. Core checks the rest. -/
+def checkImportedPlace (site : Site) (callee formal place : String) : Compile Unit := do
+  if (← get).importedPlaces.contains place then
+    problem (site.token "") s!"frame mismatch calling '{callee}' at '{formal}'"
 
 def State.isScalar (st : State) (ty : String) : Bool :=
   st.shapes.isScalar ty

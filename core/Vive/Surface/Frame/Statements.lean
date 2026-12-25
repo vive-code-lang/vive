@@ -296,6 +296,12 @@ private def initial (path : String) (file : Option String) (declaration : Source
   let calls := calls.bindFrames signature.entry
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))
+  let origin := file.getD ""
+  let importedPlaces := signature.entry.foldl (init := {}) fun names field => match field with
+    | .group marker =>
+      if (calls.frame? marker).all (·.1.origin == origin) then names else
+        names.insertMany ((calls.framePlaces origin marker).map (·.name))
+    | _ => names
   let types := signature.withTypes fun typeOf =>
     Std.HashMap.ofList (formals.filterMap fun f => (typeOf f).map fun ty => (f.name,ty))
   let shapes := if calls.aliasScope.isNone then shapes else
@@ -316,7 +322,8 @@ private def initial (path : String) (file : Option String) (declaration : Source
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name
-    signature,file,types,scope,reserved,logical,shapes,calls,placeTypes,tables := env.tables,codes := env.codes
+    signature,file,types,scope,reserved,logical,shapes,calls,placeTypes,importedPlaces
+    tables := env.tables,codes := env.codes
     observed := if observe then some {} else none}
 
 /-- Lexical elaboration names each operand and continuation before Core

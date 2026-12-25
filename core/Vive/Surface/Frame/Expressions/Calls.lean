@@ -272,7 +272,9 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
     if mode == "&" then
       let refType := f.type.filter (← get).calls.reborrows
       let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
-      return ← (← resolvePlace n arg).borrow n expected
+      let place ← resolvePlace n arg
+      checkImportedPlace a.site t.text f.name place.root
+      return ← place.borrow n expected
     return ← resolveOperand (projectedToken n fields)
   if grant.isSome then return ← eval.value a grant
   let s ← get
@@ -576,6 +578,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         snap? := (← placeType v).filter (!calls.reborrows ·)
     let capture : Compile String := do
       let some ty := snap? | pure v
+      if (placePath arg).isSome then checkImportedPlace arg.site t.text f.name v
       let (op,kind) := calls.detachInput (← get).shapes ty
       let tmp ← freshSlot kind
       emit arg.site [op,tmp,v]
@@ -601,6 +604,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         closeOnExit a.site ["drop",value] (retained && !transfers f)
   reads := reads.separateCaptures s.calls callee s.types captures
   for ⟨_,formal,ty,op⟩ in reads.pending do
+    checkImportedPlace t.toSite t.text formal (names.get! formal)
     let dst ← freshSlot ty
     emit t.toSite [op,dst,names.get! formal]
     names := names.insert formal dst

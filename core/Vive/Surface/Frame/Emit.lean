@@ -471,6 +471,7 @@ def State.physicalBindings (s : State) : State :=
     {s with signature := s.signature.relabel SourceSlots.operandName
             logical := s.logical.operandNames, types := Source.operandTypes s.types
             newlyDeclared := s.newlyDeclared.map SourceSlots.operandName
+            importedPlaces := s.importedPlaces.fold (fun names n => names.insert (SourceSlots.operandName n)) {}
             bindings := s.bindings.insertMany (aliases.filter fun a => !s.cursor.fieldNames.contains a.1)
             slotLabels := aliases.map Prod.swap ++ s.slotLabels}
 

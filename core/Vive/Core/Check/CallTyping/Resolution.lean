@@ -55,7 +55,7 @@ private theorem choose (ok : callTarget p ms requested types = .ok (f,ts)) :
 
 private theorem one (ok : checkFrameArg (.ofProc d) original bs i w arg = .ok ()) :
     Frame d bs ((i,w),arg) ∧ (w.isSome → arg.ty.isWindow) := by
-  simp only [checkFrameArg,Caller.ofProc,pure_bind] at ok
+  simp only [checkFrameArg,IR.FieldIdentity.compatible,Caller.ofProc,pure_bind] at ok
   split at ok <;> try contradiction
   rename_i win
   refine ⟨?_,fun h => by simpa [h] using win⟩

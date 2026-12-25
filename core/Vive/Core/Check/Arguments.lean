@@ -156,9 +156,7 @@ def Check.checkFrameArg (d : Caller) (requested : Proc) (bindings : List (String
   if !formal.live && slot.ty.isWindow then
     unless slot.ty == formal.ty.subst bindings && window.isNone do
       throw "a view result needs its exact descriptor type"
-  let actual := slot.brand
-  let owned := fun (b : Option Vive.Core.IR.FieldIdentity) => b.all (·.owner == d.origin)
-  unless actual == formal.brand || owned actual && owned formal.brand do
+  unless IR.FieldIdentity.compatible d.origin slot.brand formal.brand do
     throw s!"frame mismatch calling '{requested.name}' at '{formal.name}'"
 
 /-- Visit the issued slots in declaration order. Both lists must end

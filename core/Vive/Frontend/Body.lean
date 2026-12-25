@@ -44,7 +44,9 @@ where
       | none => collect (a :: used) n rest fresh (a :: words)
       | some i =>
         let name := s!"shared input {i} of parallel {p.body.size} at {n}"
-        let slot := {name, ty := p.args[i]!.ty, live := true, byteSource := some (.input i), location := some ln.location}
+        let input := p.args[i]!
+        let slot := {name, ty := input.ty, live := true, brand := input.brand, byteSource := some (.input i),
+                     location := some ln.location}
         collect (a :: used) (n+1) rest (slot :: fresh) (name :: words)
 
 namespace Body

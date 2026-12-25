@@ -119,6 +119,20 @@ file and have clients call it with the whole frame. Rebuild the
 supplier and review any earlier charges or changes to private
 storage. See the [implicit loan examples](../../core/tests/integration/packages/import_types.py).
 
+Earlier compilers for this edition also missed the check when a call
+first copied or borrowed the place. For example, a file importing
+`Fee`, which exposes `n`, could pass `&n` or `n => saved` to an
+unrelated worker, or pass `n` in an arm of `invoke parallel`. An
+ordinary slice could also stand in for a supplier’s child slice.
+These calls now report `frame mismatch`. To pass a copy, write
+`own := n` and use `own`. A file outside the supplier cannot create
+its protected storage, so call a procedure that the supplier
+publishes. Passing the same imported frame to both arms of
+`parallel` for reading is now accepted. A package packed by an
+earlier compiler can still contain such a call. Rebuild suppliers
+from source, starting with their own dependencies. See the
+[ownership examples](../../core/tests/integration/source_forms/frame_places/ownership.py).
+
 When a signature supplies a frame member, **Go to Definition**
 opens the signature name in the caller’s header. A local with
 the same name has its own definition inside its block. See the

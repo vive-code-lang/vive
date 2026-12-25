@@ -50,6 +50,150 @@ def edit_origins(work):
     assert "'p' has a live read span or reference" in message, message
 
 
+def resident_frame_authority(work):
+    vendor = work / 'vendor.vive'
+    client = work / 'client.vive'
+    declarations = """pub frame Lease xs:mutslice<word>
+pub proc mark(%Lease,edit paid:word)
+  paid = 42
+pub frame Cell item:word
+pub proc charge(%Cell, edit paid:word)
+  paid = item +% 1
+pub proc settle(left:mutslice<word>, %Lease, edit paid:word)
+  paid = left[0] +% xs[0]
+"""
+    # Only the second resident of settle requires a frame identity.
+    calls = {
+        'window': 'invoke mark(data[..],edit cash)?',
+        'element': 'edit.call(charge, data, 0, cash)?',
+        'halves': 'split.call(settle, data, 1, cash)?',
+        'ranges': 'ranges.call(settle, data, 0, 1, 1, 2, cash)?',
+    }
+    entries = {}
+    for name, call in calls.items():
+        entries[name] = f"""pub fn {name}(seed:word):word
+  let data:buffer<word>
+  buffer.init data 2 ?
+  using data
+  first := seed
+  second := 7
+  buffer.put data first ?
+  buffer.put data second ?
+  cash := 0
+  {call}
+  return cash
+"""
+    # The defining module may supply ordinary storage for its own frames.
+    vendor.write_text(declarations + ''.join(entries.values()))
+    run_cases(vendor, window=[(5, 42)], element=[(5, 6)], halves=[(5, 12)], ranges=[(5, 12)])
+
+    vendor.write_text(declarations)
+    for name, entry in entries.items():
+        client.write_text('import vendor (mark, charge, settle)\n' + entry)
+        refused = subprocess.run([BIN/'vive', 'check', client], capture_output=True)
+        assert refused.returncode == 1 and b'frame mismatch' in refused.stderr, (calls[name], refused)
+
+    # Forwarding the genuine child must work without ownership of Lease.
+    relay = """import vendor (Lease, mark)
+pub proc relay(%Lease, edit paid:word)
+  invoke mark(%Lease, edit paid)?
+"""
+    client.write_text(relay)
+    subprocess.run([BIN/'vive', 'check', client], check=True)
+    client.write_text(relay.replace('proc relay(%Lease', 'fn relay(xs:mutslice<word>').replace('mark(%Lease', 'mark(xs'))
+    refused = subprocess.run([BIN/'vive', 'check', client], capture_output=True)
+    assert refused.returncode == 1 and b'frame mismatch' in refused.stderr, refused
+
+
+def copied_frame_authority(work):
+    """A generated copy or loan must not hide where its input came from."""
+    vendor = """pub frame Fee n:word
+  expose n
+pub proc keep(%Fee)
+  return
+pub frame Data data:bytes
+pub proc retain(%Data)
+  return
+"""
+    readers = """fn inspect(x:&word):word => word(x)
+fn identity(x:word):word => x
+fn total(x y:word):word => x +% y
+fn bump(edit x:word)
+  x +%= 1
+fn next(edit x:word):word
+  x +%= 1
+  return x
+"""
+    header = 'pub proc relay(%Fee, out?:word) ok(=,out) err(=) !{spawn}\n'
+    # The defining file can use an ordinary place in every form. Another file
+    # can compute with an exposed word, but cannot lend or relabel its place.
+    refused = {
+        'loan': '  out = inspect(&n)\n',
+        'alias': '  place p = n\n  out = inspect(&p)\n',
+        'staged': '  saved := 0\n  invoke bump(n => saved)?\n  out = saved\n',
+        'left arm': '  invoke parallel identity(n, a) | identity(1, b)?\n  out = a +% b\n',
+        'right arm': '  invoke parallel identity(1, a) | identity(n, b)?\n  out = a +% b\n',
+        'before an edit': '  y := 0\n  out = total(n, next(edit y))\n',
+        'local worker': '  read := fn(x:&word):word => word(x)\n  out = read(&n)\n',
+        'capture': '  read := fn():word => inspect(&n)\n  out = read()\n',
+        'nested capture': '  outer := fn():word\n    inner := fn():word => inspect(&n)\n    return inner()\n  out = outer()\n',
+        'captured alias': '  place p = n\n  read := fn():word => inspect(&p)\n  out = read()\n',
+    }
+    allowed = {
+        'computed': '  out = identity(n +% 0)\n',
+        'local copy': '  own := n\n  out = inspect(&own)\n',
+        'shadowed': '  out = 0\n  read := fn(n:word):word => inspect(&n)\n  out = read(4)\n',
+        'captured copy': '  read := fn():word\n    own := n\n    return inspect(&own)\n  out = read()\n',
+        'computed arm': '  invoke parallel identity(n +% 0, a) | identity(1, b)?\n  out = a +% b\n',
+    }
+    (work / 'vendor.vive').write_text(vendor)
+    client = work / 'client.vive'
+
+    def check(source, error=None):
+        client.write_text(source)
+        result = subprocess.run([BIN/'vive', 'check', client], capture_output=True, text=True)
+        assert result.returncode == (0 if error is None else 1) and (error or '') in result.stderr, (source, result)
+
+    for body in refused.values():
+        check('import vendor (Fee)\n' + readers + header + body, 'frame mismatch')
+        check(vendor + readers + header + body)
+    for body in allowed.values():
+        check('import vendor (Fee)\n' + readers + header + body)
+
+    # A protected spelling has a different physical name.
+    (work / 'words.vive').write_text('pub frame Fee else:word\n  expose else\n')
+    for body in ('  out = inspect(&`else`)\n', '  read := fn():word => inspect(&`else`)\n  out = read()\n'):
+        check('import words (Fee)\n' + readers + header + body, 'frame mismatch')
+
+    # Staging keeps an identity that the target requires.
+    check('import vendor (Fee, keep)\npub proc relay(%Fee)\n  saved := 0\n  invoke keep(n => saved)?\n')
+
+    # Naming the same member in one arm also keeps its slot and identity.
+    for imported, member in [('Fee', 'n'), ('Fee as Rate', 'n'), ('Fee', 'p')]:
+        frame = imported.split()[-1]
+        alias = '  place p = n\n' if member == 'p' else ''
+        for arms in (f'keep({member}) | noop()', f'noop() | keep({member})'):
+            check(f'import vendor ({imported}, keep)\nfn noop()\n  return\n'
+                  f'pub proc relay(%{frame}) !{{spawn}}\n{alias}  invoke parallel {arms}?\n')
+
+    # Both arms may read one incoming view under its own frame.
+    join = """proc raw in data:bytes ok = err =
+  return ok
+end
+pub proc relay in %Data ok = err = !{spawn}
+  parallel LEFT %Data | RIGHT %Data -> done bad bad bad bad
+done:
+  return ok
+bad:
+  return err
+end
+"""
+    for left, right in [('retain', 'retain'), ('retain', 'raw'), ('raw', 'retain'), ('raw', 'raw')]:
+        body = join.replace('LEFT', left).replace('RIGHT', right)
+        check('import vendor (Data, retain)\n' + body, None if left == right == 'retain' else 'frame mismatch')
+        check(vendor + body)
+
+
 def forwarded_values(work):
     path = work / 'forward.vive'
     path.write_text("""places: word
@@ -201,4 +345,5 @@ pub fn caller(val code) -> result
 
 
 if __name__ == '__main__':
-    run(edit_origins, forwarded_values, converted_calls, refusal_groups, returned_group_members, tuple_refusal, selector_shadowing)
+    run(edit_origins, resident_frame_authority, copied_frame_authority, forwarded_values, converted_calls,
+        refusal_groups, returned_group_members, tuple_refusal, selector_shadowing)

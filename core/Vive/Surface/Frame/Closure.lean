@@ -37,6 +37,9 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     else if h.inputGroups.widths.isEmpty then pure tokens
     else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h.inputGroups tokens true calls.placeVisible)
   let memberFields := Std.HashMap.ofList roles
+  let importedPlaces := if s.importedPlaces.isEmpty then {} else
+    captures.all.foldl (init := {}) fun names c =>
+      if s.importedPlaces.contains c.actual then names.insert c.name else names
   let child : State := {
     -- Nested captures use the same fixed roots as ordinary named places.
     bindings := roles.foldl (fun names (key,p) =>
@@ -49,7 +52,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     signature := sig, file := s.file, scope, types, outer, localCalls, projections
     editor?, blockValue? := editor?.map fun _ => .resident, capturePass := pass
     reserved := s.reserved.union outer, logical
-    tables := s.tables, codes := s.codes, shapes, placeTypes := s.placeTypes
+    tables := s.tables, codes := s.codes, shapes, placeTypes := s.placeTypes, importedPlaces
     cursor := {s.cursor with tokens, pos := 0, placeNames := lexical.union scope, fieldNames := memberFields,
                              placeVisible := calls.placeVisible}
   }

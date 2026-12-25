@@ -196,7 +196,10 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
   let actuals ← (c.frame.formals.zip args).mapM fun (f,x) => do
     if !f.live && x == "_" then
       return (f, ← Expressions.resultSlot site (c.frame.withTypes fun kind => (kind f).getD "word") (scratch := true))
-    return (f, ← workerArgument site (c.captureMode f) x f.type)
+    let value ← workerArgument site (c.captureMode f) x f.type
+    -- Core sees the original identity when the call keeps the same slot.
+    if value != x then checkImportedPlace site target f.name x
+    return (f, value)
   let some closure := (← get).localCalls[target]? | return (c.applied target, actuals)
   let hidden ← closure.actuals.mapM fun (x,mode) => do
     let f := mode.captured x (← placeType x)

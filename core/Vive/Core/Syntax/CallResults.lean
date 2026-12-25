@@ -34,7 +34,10 @@ def stageResults (p : Proc) (line : Line) (callee : String) (args edge : List St
   body := body.push (← emit (plan.map Prod.fst) suffix)
   for (word,_,dst) in writes do body := body.push (plain ["set",dst,word])
   if let some label := success then body := body.push (plain ["jump",label])
-  let slots := writes.map fun (name,_,_) => ({ name, ty := .word, location := some line.location } : Slot)
+  -- The private word stands for the written source, including its frame identity.
+  let slots := writes.map fun (name,src,_) =>
+    ({ name, ty := .word, brand := (FieldProjection.declaredSlot? p src).bind (·.brand),
+       location := some line.location } : Slot)
   return { p with body, locals := p.locals ++ slots }
 
 /-- Pass an input through a private word, then publish the result on success.
