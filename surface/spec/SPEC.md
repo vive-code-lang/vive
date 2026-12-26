@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.521 / contract 533.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `852a421ee70f72d1aae6288790294cab137095c6`.
+> **Paired edition 0.1-draft.522 / contract 534.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b414816dcc29b7b931e7a88bcd6f9bb81f103eb0`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -10670,14 +10670,15 @@ The research target is to solve equivalent tasks with at most half the tokens of
 
 Each Vive 1.x compiler and matching standard library MUST build every valid program from every earlier 1.x release unchanged. On the same supported target with the same application dependencies, grants and inputs, observable behavior MUST satisfy the earlier contract. This applies to Surface, handwritten Core and their supported host interfaces.
 
-The compiler reviewed for draft 521 declares version `1.0.0`.
+The compiler reviewed for draft 522 declares version `1.0.0`.
 At the time of review, this was an untagged development candidate
 awaiting release. It accepts `min_compiler = "1.0.0"` and refuses
 `min_compiler = "1.0.1"`, including in dependency manifests.
 
-This compiler reads and writes `.vpkg` format 10. An earlier
+This compiler reads and writes `.vpkg` format 11. An earlier
 archive may retain a place or width choice that changes a charge or
-conversion even under an unchanged approval.
+conversion, or a call that bypasses a frame’s owner, even under an
+unchanged approval.
 [Rebuild suppliers in dependency order](../../docs/migration.md#rebuild-packages-and-proofs)
 and keep the existing approvals while checking each client.
 

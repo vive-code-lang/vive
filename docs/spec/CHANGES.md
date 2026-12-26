@@ -6,6 +6,40 @@ To use a draft program with language 1, [update the source by hand](../migration
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 522 / contract 534 — Check frame ownership before a call copies or lends a place
+
+### Breaking change for places supplied from another file’s frame
+
+Under VC-002, VC-005, VC-012, VC-015 and S-FRAME-001, the caller must
+already have permission to supply the original place. Draft 521 missed
+that check when a call first copied or borrowed it. A file importing
+`Fee`, which exposes `n`, could pass `&n` or `n => saved` to an
+unrelated worker, or pass `n` in an arm of `invoke parallel`. A nested
+function could do the same with a captured member. An ordinary slice
+could also stand in for a supplier’s child slice in `invoke`,
+`edit.call`, `split.call` or `ranges.call`.
+
+These calls now report `frame mismatch`. To pass a copy, write
+`own := n` and use `own`. Arithmetic on `n` and assignment to it are
+unchanged. A file outside the supplier cannot create its protected
+storage, so call a procedure that the supplier publishes. The file
+that defines every frame involved can still pass ordinary places.
+
+Both arms of `parallel` can now read the same imported frame. Passing
+an imported member through `n => saved` also works when the worker
+takes that frame. Draft 521 refused both. See the
+[ownership examples](../../core/tests/integration/source_forms/frame_places/ownership.py).
+
+### Breaking change for format 10 packages
+
+The compiler reads and writes `.vpkg` format 11. A format 10 archive
+can contain one of these calls without recording the original places,
+so rebuilding only the buyer is not enough. This compiler rejects
+earlier archives before checking an approval. Rebuild suppliers from
+source in dependency order. The approval schema and C calling
+convention are unchanged. Follow the
+[package migration steps](../migration.md#rebuild-packages-and-proofs).
+
 ## Draft 521 / contract 533 — Require bound frames, correct inferred widths and rebuild suppliers
 
 ### Check the compiler release separately from the paired edition
@@ -118,20 +152,6 @@ or change that storage, publish a procedure in the defining
 file and have clients call it with the whole frame. Rebuild the
 supplier and review any earlier charges or changes to private
 storage. See the [implicit loan examples](../../core/tests/integration/packages/import_types.py).
-
-Earlier compilers for this edition also missed the check when a call
-first copied or borrowed the place. For example, a file importing
-`Fee`, which exposes `n`, could pass `&n` or `n => saved` to an
-unrelated worker, or pass `n` in an arm of `invoke parallel`. An
-ordinary slice could also stand in for a supplier’s child slice.
-These calls now report `frame mismatch`. To pass a copy, write
-`own := n` and use `own`. A file outside the supplier cannot create
-its protected storage, so call a procedure that the supplier
-publishes. Passing the same imported frame to both arms of
-`parallel` for reading is now accepted. A package packed by an
-earlier compiler can still contain such a call. Rebuild suppliers
-from source, starting with their own dependencies. See the
-[ownership examples](../../core/tests/integration/source_forms/frame_places/ownership.py).
 
 When a signature supplies a frame member, **Go to Definition**
 opens the signature name in the caller’s header. A local with
@@ -12625,3 +12645,5 @@ Interface review at `a525fb4f5744d0b7f41cf37dfe2db2ba0fa8ca9c`: Reviewed the pac
 Interface review at `11273447c79ab84f6bff055d5079e081e3060c29`: Reviewed the pre-1.0 Surface change that requires a bound declaration for an explicit frame operand or a range forwarding a whole group. Scalar value inputs supplied by a bound group now read in argument order, including in parallel calls. The source readers follow nested captures and indexed arguments to the selected places, types, exit permissions and lenders. Handwritten Core keeps its operand syntax. Changing a frame field identity across files requires the original caller to own every affected frame, with matching requested and selected parameter identities. A synthesized reference or view retains its lender’s field identity. A Surface range preserves the ordinary place and borrow rules for an aliased, indexed or projected argument. A writable physical parameter now preserves edits to selected storage on both exits. Cuts retain their own bounds and computed operands still supply values. An indexed handler counts each place when locating a range. Editor definitions and references use the resolved signature. The review covers visible product aliases, linked widths in disjoint match arms and how earlier calls could charge a different amount or take another exit. Internal changes share operand descriptions, preserve byte-window bindings in the proof reader, check frame updates against their evidence and derive worker facts from saved headers. This untagged compiler declares version 1.0.0 and checks the minimum in source manifests. Package format 10 requires rebuilding earlier supplier bodies and objects. The approval schema and C calling convention are unchanged. Also reviewed explicit loans in tree cursors, byte indexing and disjoint map edits, ordered tree proofs for the changed cursor, entry and split layouts, map membership, the paired SHA-1 schedule, their proof and inspection changes, and the migrated examples.
 
 Interface review at `852a421ee70f72d1aae6288790294cab137095c6`: Reviewed Surface lexical selection through nested workers and fragments. An alias keeps its original place. Forwarded operands, imported helpers, assembled names and result lenders keep their supplying scope even when spellings coincide. Logical calls reborrow a shared reference or slice passed both explicitly and by capture. Core correspondence follows the same slots. This corrects compiler behavior without changing the grammar, handwritten Core or the ABI. Rebuild affected callers and suppliers together.
+
+Interface review at `b414816dcc29b7b931e7a88bcd6f9bb81f103eb0`: Reviewed frame identity checks before generated copies, loans, captures and exclusive child slices, shared parallel views of one imported frame, and package format 11 for suppliers packed before these checks.

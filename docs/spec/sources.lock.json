@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "852a421ee70f72d1aae6288790294cab137095c6",
+  "reviewed_commit": "b414816dcc29b7b931e7a88bcd6f9bb81f103eb0",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed Surface lexical selection through nested workers and fragments. An alias keeps its original place. Forwarded operands, imported helpers, assembled names and result lenders keep their supplying scope even when spellings coincide. Logical calls reborrow a shared reference or slice passed both explicitly and by capture. Core correspondence follows the same slots. This corrects compiler behavior without changing the grammar, handwritten Core or the ABI. Rebuild affected callers and suppliers together.",
+  "review_reason": "Reviewed frame identity checks before generated copies, loans, captures and exclusive child slices, shared parallel views of one imported frame, and package format 11 for suppliers packed before these checks.",
   "paths": [
     ".github/workflows/",
     "Makefile",
