@@ -672,8 +672,14 @@ Build and run the client against the new headers and library.
 ## Rebuild packages and proofs
 
 Set `language = "1"` under `[package]` in each source manifest.
-Format 10 rejects all earlier `.vpkg` files before checking the
-client’s saved approval. A format 8 supplier can retain an incorrect
+Format 11 rejects all earlier `.vpkg` files before checking the
+client’s saved approval. A format 10 supplier can contain a call that
+bypassed a frame’s owner. Rebuilding it from source now reports
+`frame mismatch` at that call. Use an operation published by the
+frame’s supplier, or copy an exposed word with `own := n` and pass
+`own`. See the [ownership examples](../core/tests/integration/source_forms/frame_places/ownership.py).
+
+A format 8 supplier can retain an incorrect
 width in a generic tuple match, even behind a private worker. In
 [the linked predicate example](../core/tests/integration/source_forms/logical_calls/results.py),
 the corrected worker uses `u8` in either arm order. At 256 it charges
@@ -762,7 +768,7 @@ matches. [Make the width explicit](#keep-the-intended-arithmetic-width)
 when needed and repack the supplier. Once its behavior is correct,
 rebuild its consumers in dependency order, keeping their existing
 approvals. If a promise fails on the new archive, review the changed
-contract before deciding whether to replace the promise. Format 10
+contract before deciding whether to replace the promise. Format 11
 preserves the saved approval schema and the native calling convention.
 
 Before repacking, [review receiver and interface bindings](../core/design/packages.md#review-procedure-obligations).

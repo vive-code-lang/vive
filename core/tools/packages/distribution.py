@@ -13,7 +13,7 @@ import zlib
 from .contracts import worker_label
 from .images import declarations, shared_rows
 
-FORMAT = "vive-core-package-10"
+FORMAT = "vive-core-package-11"
 
 
 @dataclass(frozen=True, slots=True)

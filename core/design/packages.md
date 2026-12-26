@@ -5778,7 +5778,11 @@ come from that build. Editable sources and VIR go through admission.
 Admission and a saved approval cannot establish that a body or native
 object came from the build that supplied the interface.
 
-Format 10 requires rebuilding all earlier archives. A format 8 worker
+Format 11 requires rebuilding all earlier archives. A format 10
+worker can contain a call that passed ordinary storage where an
+imported frame was required, or lent an exposed frame member to an
+unrelated worker. The archive no longer records the original places,
+so a buyer cannot check that call again. A format 8 worker
 can retain an unintended integer specialization chosen by the order
 of disjoint tuple match arms. A shared method could also pass a
 shadowing local for a captured group member, including in nested
