@@ -210,13 +210,13 @@ theorem template {s : Callables} {ns : FileNames} (scope : s.scopeAt? site = som
   simp [scope,Callables.selectedMethod?,FileNames.definition,
     FileNames.methodBindings,Analysis.Associations.lookup_map,choice]
 
-/-- A qualified template call cannot become a receiver call when the
-    provider has no matching export, regardless of the caller's imports. -/
+/-- The authored import name wins even if a fragment uses a private
+    storage name. A missing export cannot enable a receiver call. -/
 theorem qualified {s : Callables} {t : Surface.Token}
     (member : qualifiedMember? t.text = some (key,op,args))
     (parts : key.splitOn "." = root :: fields)
     (owned : s.scopeAt? t.toSite = some scope)
-    (bound : scope.imports.contains root) :
+    (bound : scope.imports.contains ((t.privateSpelling? root).getD root)) :
     s.receiverTarget? (m := Except String) shapes t cursor typeOf indexedType = .ok none := by
   simp [Callables.receiverTarget?,Callables.moduleQualifier,member,parts,owned,bound]
   rfl
@@ -225,7 +225,7 @@ theorem qualified {s : Callables} {t : Surface.Token}
 theorem qualified_write {s : Callables} {t : Surface.Token}
     (parts : t.text.splitOn "." = [root,"write"])
     (owned : s.scopeAt? t.toSite = some scope)
-    (bound : scope.imports.contains root) :
+    (bound : scope.imports.contains ((t.privateSpelling? root).getD root)) :
     s.byteWriter? (m := Except String) t place typeOf = .ok none := by
   by_cases writer : t.text.endsWith ".write"
   all_goals simp [Callables.byteWriter?,Callables.moduleQualifier,writer,parts,owned,bound] <;> rfl
