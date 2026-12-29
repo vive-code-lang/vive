@@ -69,6 +69,19 @@ pub fn main():word => issue(0) * 1000000 + issue(255) * 1000 + issue(256)
 '''
 
 
+# A fresh singleton discard has no receiving type. In particular the
+# first arm must not establish a destination that specializes the second.
+SINGLE = '''fn rate<T:integer>(edit fee:word):T
+  fee = T.bit_width
+  return T(5)
+pub fn main(k:word):word
+  fee := 0
+  _ := match k == 0
+{arms}
+  return fee
+'''
+
+
 def cases(work):
     # Five labels, in order: positional tail, tail with a supplied lane,
     # named override, omitted default, explicit lane. Locals are 2, 9, 7.
@@ -93,6 +106,16 @@ def cases(work):
         yield 'width:pinned:' + peer, SEQUENCE.format(peer=peer, pin=f'<{peer}>'), [], number, None
         yield 'width:discarded:' + peer, SEQUENCE.format(peer=peer, pin=''), [], number, (
             'S_TYPE: Discarded result 2', 'Specify type arguments')
+
+    for width, fee in [('u8', 8), ('word', 64)]:
+        call = '    true => rate(edit fee)'
+        peer = f'    false => {width}(7)'
+        for order, arms in [('first', [call, peer]), ('last', [peer, call])]:
+            client = SINGLE.format(arms='\n'.join(arms))
+            yield f'single:{order}:{width}', client, ['0'], fee, (
+                'S_TYPE: Discarded result 1', 'Specify type arguments')
+            pinned = client.replace('rate(edit fee)', 'rate<u8>(edit fee)')
+            yield f'single:pinned:{order}:{width}', pinned, ['0'], 8, None
 
 
 def invoke(compiler, *args):
