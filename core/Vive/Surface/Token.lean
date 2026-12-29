@@ -194,6 +194,10 @@ def ColumnName.token (col : ColumnName) (site : Site) : Token :=
 /-- Exclusive end of a single-line spelling, in Unicode scalars. -/
 def Token.endColumn (t : Token) := t.column + t.width
 
+/-- A minus belongs to a signed list cell only when it touches the digits. -/
+@[inline] def Token.signsNumber (sign number : Token) : Bool :=
+  sign.text == "-" && sign.line == number.line && sign.endColumn == number.column && number.text.front.isDigit
+
 /-- Read the exclusive end in lexer coordinates without allocating a
     position for each test of an ordinary inter-token gap. -/
 @[inline] def Token.atEnd (t : Token) (read : Nat → Nat → α) : α :=

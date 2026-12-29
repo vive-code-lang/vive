@@ -264,6 +264,27 @@ pub fn caller(x:word):word
             self.source.write_text(f"pub fn caller(x:f32)\n  guard x in {terms}\n")
             self.assert_rejected([VIVE, "check", self.source], "expected word")
 
+    def test_appending_a_member_cannot_turn_a_negative_into_subtraction(self):
+        src = """pub fn caller(x:i8) -> plain extended difference:word
+  static five := i8(5)
+  static separate := i8(-2) in [five -2]
+  guard separate && i8(-2) in [5, -2, 9]
+  guard i8(3) in [5-2, 9] && i8(3) in [5 - 2, 9]
+  guard i8(0) in [-7, -2, -0, 9]
+  return x in [5 -2], x in [five, -2, 9], x in [(5 -2), 9]
+"""
+        fn = self.export(src, [c.c_int8])
+        for value, expected in [(5, (1, 1, 0)), (-2, (1, 1, 0)), (3, (0, 0, 1)), (9, (0, 1, 1))]:
+            self.assertEqual(observe(fn, value), expected)
+        self.check_framed()
+        for cells in ("5 -2, 9", "five -2, (9)", "9, 5 -0b10", "-5 -2, 9"):
+            for prefix in ("static matchFound := i8(3)", "guard x"):
+                with self.subTest(cells=cells, prefix=prefix):
+                    self.source.write_text("pub fn caller(x:i8)\n  static five := i8(5)\n"
+                                           f"  {prefix} in [{cells}]\n")
+                    self.assert_rejected([VIVE, "check", self.source], "ambiguous set member",
+                                         "comma", "parenthesize")
+
     def test_membership_preserves_integer_values(self):
         src = r"""domain Count = 1..=9
 pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word

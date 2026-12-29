@@ -18,12 +18,12 @@ private theorem members (read : Children g child) (forms : Supplies g shapes)
   induction all with
   | done stop =>
     cases stop with
-    | last val close =>
+    | last _ val close =>
       obtain ⟨a,item⟩ := read.chain 5 (by decide) scope val
       exact ⟨a.trans .advance,_,_,(item.bound forms).grant rule,.none,.literal close⟩
   | more one _ ih =>
     cases one with
-    | more val comma =>
+    | more _ val comma =>
       obtain ⟨a,item⟩ := read.chain 5 (by decide) scope val
       obtain ⟨b,_,_,first,rest,close⟩ := ih (scope.next a).advance
       exact ⟨(a.trans .advance).trans b,_,_,(item.bound forms).grant rule,

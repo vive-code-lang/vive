@@ -160,6 +160,24 @@ def Expr.grouped : Expr → Expr
 @[inline] def Token.negativeCell (t : Token) :=
   Vive.Surface.negativeCell t.text
 
+/-- Plain lists already have separators. In an expression list, accepting
+    `5 -2` as subtraction would silently change a plain list when a comma
+    is appended. Check each member, not nested arithmetic or signed bounds. -/
+def Cursor.memberSign (c : Cursor) :=
+  if c.tokenAt.text == "-" then c.pos+2 else c.pos+1
+
+def Cursor.ambiguousMember (c : Cursor) : Bool :=
+  let i := c.memberSign
+  let sign := c.tokenAt i
+  sign.text == "-" && c.tokenAt.text != "(" &&
+    (c.tokenAt (i-1)).atEnd (fun line col => sign.line != line || col < sign.column) &&
+    sign.signsNumber (c.tokenAt (i+1))
+
+def checkMemberStart : Parse Unit := do
+  let c ← get
+  if c.ambiguousMember then
+    syntaxError (c.tokenAt c.memberSign) "ambiguous set member: put a comma before the negative number or parenthesize the subtraction"
+
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
@@ -276,6 +294,7 @@ mutual
       let mut args := #[lhs]
       unless ← accept "]" do
         repeat
+          checkMemberStart
           args := args.push (← expression 5)
           if ← accept "]" then break
           expect ","

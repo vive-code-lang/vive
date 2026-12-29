@@ -121,6 +121,7 @@ theorem After.membership (term : Terminal base.tokens) (reads : Readers base)
     (tok lhs) : After base (Vive.Surface.Parser.membership tok lhs) := by
   have val := reads.value 5 (by decide)
   rw [Vive.Surface.Parser.membership]
+  unfold checkMemberStart
   resolve
 
 /-- An operator selected by the spelling of a live token consumes

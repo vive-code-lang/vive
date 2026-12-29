@@ -11,15 +11,12 @@ namespace Vive.Surface.Frame.Logical.SetList
 @[inline] def header (ts : Array Token) (i : Nat) : Bool :=
   i > 0 && ts[i]!.text == "[" && (ts[i-1]!.text matches "in" | "::")
 
-private def negative (sign number : Token) : Bool :=
-  sign.text == "-" && sign.line == number.line && sign.endColumn == number.column && number.text.front.isDigit
-
 def cell (ts : Array Token) (start i : Nat) : Bool :=
   let t := ts[i]!
   let prev := ts[i-1]!
-  let head := t.text.front.isDigit || Identifier.valid t.unquoted.text true || ts[i+1]?.any (negative t) ||
+  let head := t.text.front.isDigit || Identifier.valid t.unquoted.text true || ts[i+1]?.any t.signsNumber ||
     Family.groupCell t.text || Family.pathCell t.text true
-  negative prev t || (head && (i == start+1 || Column.separated ts i))
+  prev.signsNumber t || (head && (i == start+1 || Column.separated ts i))
 
 def close? (ts : Array Token) (start : Nat) : Option Nat :=
   let stop := Calls.through ts.size (cell ts start) (start+1)

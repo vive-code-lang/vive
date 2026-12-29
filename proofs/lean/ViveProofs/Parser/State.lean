@@ -61,7 +61,7 @@ theorem forward : Forward := by
     | ⟨expr, op, member, post, arg, atom⟩ => ⟨expr, op, member, post, arg, atom⟩
   all_goals intros
   all_goals try parser_motion [seqLeft_eq_bind, Vive.Surface.Parser.subscript, Vive.Surface.Parser.windowPrefix?,
-    Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
+    Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel, checkMemberStart]
   all_goals intros; split <;> parser_motion []
 
 end ViveProofs.Parser

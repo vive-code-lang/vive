@@ -12,9 +12,9 @@ open Pass.Recursion (loop)
 open scoped Pass.Recursion
 
 inductive Element (child : ExprRule) (xs : Array Expr) (s : Cursor) : ForInStep (Array Expr) → Cursor → Prop
-  | last (value : child 5 s x t) (end_ : (token t).text = "]") :
+  | last (clear : s.ambiguousMember = false) (value : child 5 s x t) (end_ : (token t).text = "]") :
       Element child xs s (.done (xs.push x)) (advance t)
-  | more (value : child 5 s x t) (comma : (token t).text = ",") :
+  | more (clear : s.ambiguousMember = false) (value : child 5 s x t) (comma : (token t).text = ",") :
       Element child xs s (.yield (xs.push x)) (advance t)
 
 inductive Elements (child : ExprRule) (lhs : Expr) (s : Cursor) : Array Expr → Cursor → Prop
@@ -27,8 +27,8 @@ private theorem elements_lift {child other : ExprRule} (f : Lifts (child 5) (oth
   have step xs : Lifts (Element child xs) (Element other xs) lo hi := by
     intro s x t h
     cases h with
-    | last val close => exact ((f val).after .advance).map fun v => .last v close
-    | more val comma => exact ((f val).after .advance).map fun v => .more v comma
+    | last clear val close => exact ((f val).after .advance).map fun v => .last clear v close
+    | more clear val comma => exact ((f val).after .advance).map fun v => .more clear v comma
   intro s xs t h
   cases h with
   | empty close => exact .known .advance (.empty close)
@@ -53,6 +53,11 @@ theorem member_lifts {child other : ExprRule} (f : Lifts (child 5) (other 5) lo 
   | range plain bound a dots b =>
     exact ((f a).after .advance).seq (f b) fun x y => .range plain bound x dots y
 
+private theorem reads_memberStart {x : Unit} :
+    Reads checkMemberStart s x t ↔ s.ambiguousMember = false ∧ s = t := by
+  cases x
+  simp [checkMemberStart, reads_ite, and_assoc]
+
 private theorem run (op lhs) :
     ∃ step : Array Expr → Parse (ForInStep (Array Expr)),
       (membership op lhs = (do
@@ -74,17 +79,17 @@ private theorem run (op lhs) :
     simp only [forIn_eq,bind_pure]
     exact rfl
   · intro xs s out t
-    simp only [reads_bind,reads_ite,reads_pure,
+    simp only [reads_bind,reads_memberStart,reads_ite,reads_pure,
       reads_expect,accept_bind,and_assoc,exists_and_left,exists_eq_left']
     simp [and_assoc,exists_and_left]
     constructor
-    · rintro ⟨_,_,value,⟨_,comma,rfl,rfl⟩ | ⟨stop,rfl,rfl⟩⟩
-      · exact .more value comma
-      · exact .last value stop
+    · rintro ⟨clear,_,_,value,⟨_,comma,rfl,rfl⟩ | ⟨stop,rfl,rfl⟩⟩
+      · exact .more clear value comma
+      · exact .last clear value stop
     · intro h
       cases h with
-      | more value comma => exact ⟨_,_,value,.inl ⟨by simp [comma],comma,rfl,rfl⟩⟩
-      | last value close => exact ⟨_,_,value,.inr ⟨close,rfl,rfl⟩⟩
+      | more clear value comma => exact ⟨clear,_,_,value,.inl ⟨by simp [comma],comma,rfl,rfl⟩⟩
+      | last clear value close => exact ⟨clear,_,_,value,.inr ⟨close,rfl,rfl⟩⟩
 
 private theorem unquoted : Vive.Core.ByteLiterals.quoted "[" = false := by decide
 
