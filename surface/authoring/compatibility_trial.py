@@ -1,0 +1,161 @@
+"""Run unchanged callers on draft 522 (578b8cbd47) and a guarded candidate."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+
+# A sorting label has three digits. The old printer hard-wires gate 6.
+# Adding the same default to the interface changes only the two tail calls.
+ORIGINAL = '''pub fn dispatch(zone:word, lane:word=4):word => zone * 100 + lane * 10 + 6
+pub record Label zone:word lane:word=4 derive copy forget
+pub fn serial(tag:Label):word => tag.zone * 100 + tag.lane * 10 + 6
+'''
+EXTENDED = '''pub fn dispatch(zone:word, lane:word=4, gate:word=6):word => zone * 100 + lane * 10 + gate
+pub record Label zone:word lane:word=4 gate:word=6 derive copy forget
+pub fn serial(tag:Label):word => tag.zone * 100 + tag.lane * 10 + tag.gate
+'''
+ROUTING = '''import "depot.vive" (dispatch as route)
+record Order zone lane:word derive copy forget
+pub fn main(zone lane gate:word):word
+  order := Order(zone, lane)
+  a := route(.., 8)
+  b := route(..order, 8)
+  c := route(..order, lane: 8)
+  d := route(..)
+  e := route(zone, 4)
+'''
+PRINTING = '''import "depot.vive" (Label as Ticket, serial)
+record Area zone:word derive copy forget
+record Order zone lane:word derive copy forget
+pub fn main(zone lane gate:word):word
+  area := Area(zone)
+  order := Order(zone, lane)
+  a := serial(Ticket(..area, 8))
+  b := serial(Ticket(..order, 8))
+  c := serial(Ticket(..order, lane: 8))
+  d := serial(Ticket(..area))
+  e := serial(Ticket(zone, 4))
+'''
+PACK = '''  return (((a * 1000 + b) * 1000 + c) * 1000 + d) * 1000 + e
+'''
+
+# Each bit distinguishes a signed member, the preceding member, their
+# difference, and the new member. Backend agreement alone is insufficient.
+MEMBERS = '''fn allowed(n:i16):word => word(n in [{cells}])
+pub fn main():word => allowed(-4) + 2 * allowed(15) + 4 * allowed(11) + 8 * allowed(19)
+'''
+CHANNELS = '''fn pixel(red {name} blue:word):word => red * 100 + view * 10 + blue
+pub fn main():word => pixel(3, 7, 2)
+'''
+MODE = '''places: word
+fn pixel(red, view blue:word):word => red * 100 + blue
+pub fn main():word => pixel(3, 2)
+'''
+
+# On draft 522, changing only a discarded sample in an inactive arm can
+# change both the wrapped successor of 255 and whether 256 is accepted.
+SEQUENCE = '''fn advance<T:integer>(n:word) -> next:word prior:T
+  value := T(n)
+  return word(value +% 1), value
+fn issue(n:word):word
+  on fail return 999
+  number _ := match n
+    0 => 42, {peer}(0)
+    _ => advance{pin}(n)
+  return number
+pub fn main():word => issue(0) * 1000000 + issue(255) * 1000 + issue(256)
+'''
+
+
+def cases(work):
+    # Five labels, in order: positional tail, tail with a supplied lane,
+    # named override, omitted default, explicit lane. Locals are 2, 9, 7.
+    for edition, depot, labels in [('original', ORIGINAL, 286_286_286_246_246),
+                                   ('extended', EXTENDED, 248_298_286_246_246)]:
+        (work / 'depot.vive').write_text(depot)
+        for kind, client in [('call', ROUTING), ('constructor', PRINTING)]:
+            yield f'{kind}:{edition}', client + PACK, ['2', '9', '7'], labels, None
+
+    for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
+                              ('difference', '(15 -4), 19', 12)]:
+        yield 'members:' + name, MEMBERS.format(cells=cells), [], mask, None
+    yield 'members:mixed', MEMBERS.format(cells='15 -4, 19'), [], 12, (
+        'S_SYNTAX', 'ambiguous set member', 'comma', 'parenthesize')
+
+    yield 'view:quoted', CHANNELS.format(name='`view`'), [], 372, None
+    yield 'view:mode', MODE, [], 302, None
+    yield 'view:ambiguous', CHANNELS.format(name='view'), [], 372, (
+        'S_SYNTAX', "ambiguous 'view' in input group", '`view`', 'comma')
+
+    for peer, number in [('u8', 42_000_999), ('u16', 42_256_257)]:
+        yield 'width:pinned:' + peer, SEQUENCE.format(peer=peer, pin=f'<{peer}>'), [], number, None
+        yield 'width:discarded:' + peer, SEQUENCE.format(peer=peer, pin=''), [], number, (
+            'S_TYPE: Discarded result 2', 'Specify type arguments')
+
+
+def invoke(compiler, *args):
+    try:
+        run = subprocess.run([compiler, *args], capture_output=True, text=True, errors='replace', timeout=30)
+    except OSError as exc:
+        return dict(exit=None, error=exc.strerror)
+    except subprocess.TimeoutExpired as exc:
+        return dict(exit=None, error='timeout', stdout=(exc.stdout or b'').decode(errors='replace'),
+                    stderr=(exc.stderr or b'').decode(errors='replace'))
+    return dict(exit=run.returncode, stdout=run.stdout, stderr=run.stderr)
+
+
+def observe(compiler, source, inputs, expected, rejection):
+    # Admission precedes execution. An unexpectedly accepted program still
+    # produces both observations, even when it should have been rejected.
+    run = invoke(compiler, 'opt', 'probe', source, 'main', '--', *inputs)
+    for key in ('stdout', 'stderr'):
+        if key in run:
+            run[key] = run[key].replace(str(source.parent), '.')
+    if run.get('stdout', '').strip():
+        try:
+            data = json.loads(run['stdout'])
+        except json.JSONDecodeError:
+            pass  # Retain malformed output verbatim.
+        else:
+            if isinstance(data, dict):
+                del run['stdout']
+                for key in ('reference', 'native', 'match', 'firstMismatch', 'firstDifference'):
+                    if key in data:
+                        run[key] = data[key]
+                if not {'reference', 'native', 'match'} <= data.keys():
+                    run['unexpected_report'] = data
+    if rejection:
+        passed = (run['exit'] == 1 and 'stdout' in run and not run['stdout'].strip()
+                  and all(part in run['stderr'] for part in rejection))
+        return dict(expected_diagnostic=rejection, passed=passed, **run)
+    want = dict(status='ok', result=expected)
+    passed = (run['exit'] == 0 and run.get('match') is True
+              and run.get('reference') == run.get('native') == want)
+    return dict(expected=want, passed=passed, **run)
+
+
+def trial(before, vive, work):
+    versions = {name: invoke(exe, '--version') for name, exe in [('before', before), ('candidate', vive)]}
+    passed = all(v['exit'] == 0 and v['stdout'].strip() for v in versions.values())
+    results = {}
+    source = work / 'caller.vive'
+    for name, client, inputs, expected, rejection in cases(work):
+        source.write_text(client)
+        old = observe(before, source, inputs, expected, None)
+        new = observe(vive, source, inputs, expected, rejection)
+        results[name] = dict(inputs=inputs, before=old, candidate=new)
+        passed = passed and old['passed'] and new['passed']
+    return dict(versions=versions, results=results, passed=passed)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--before', required=True, help='installed draft 522 launcher')
+    parser.add_argument('--vive', default='vive', help='candidate launcher')
+    args = parser.parse_args()
+    with TemporaryDirectory() as directory:
+        report = trial(args.before, args.vive, Path(directory))
+    print(json.dumps(report, indent=2))
+    raise SystemExit(int(not report['passed']))
