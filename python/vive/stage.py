@@ -107,6 +107,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
         report = _emit_file(source, output, symbols)
     else:
         report = emit(source, output, cache_key=cache_key, reuse_from=reuse_from, seed_from=seed_from)
+        inputs.append(_api._ROOT / "compiler-release")
         inputs.extend((tools / "packages").glob("*.py"))
     inputs.extend(_source_inputs(report["sources"]))
 

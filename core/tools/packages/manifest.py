@@ -23,9 +23,10 @@ def manifest_path(path):
 
 @cache
 def compiler_release():
-    installed = SDK_ROOT / "version"
+    # min_compiler compares numeric compiler releases, not Python distributions.
+    installed = SDK_ROOT / "compiler-release"
     if installed.is_file():
-        return installed.read_text().strip().partition("+")[0].removesuffix(".dev0")
+        return installed.read_text().strip()
     return tomllib.loads((SDK_ROOT / "lakefile.toml").read_text())["version"]
 
 

@@ -37,11 +37,23 @@ the environment active.
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install --no-index --find-links=wheels vive-compiler
+python -m pip install --no-index --pre --find-links=wheels vive-compiler
 python -m vive --version
 ```
 
-The version includes the Git commit used to build the wheel. The installed
+A preview such as `1.0.0.dev523+g...` identifies the draft and Git
+revision. It does not satisfy `vive-compiler==1.0.0`. Use a fresh
+environment: a wheel from an earlier preview labelled `1.0.0+g...`
+sorts above every development release. If you must replace one in place,
+install the selected wheel path with `--no-index --force-reinstall`.
+
+`min_compiler` compares the numeric compiler interface version, not the
+Python package version. Keep `min_compiler = "1.0.0"` for that interface.
+Review `vive deps DIR` before renewing an SDK pin with `vive lock DIR`.
+Run `vive check DIR --locked`, `vive build DIR --locked` and
+`vive test DIR --locked` against the same selection.
+
+The installed
 `vive` command and `python -m vive` accept the same arguments. Use
 `python -m vive package --help` for the [package commands](../core/design/packages.md).
 When scripting repeated commands, use `python -I -m vive`. Isolated mode
@@ -908,12 +920,15 @@ Clang, a C++20 compiler, CMake 3.19+ and Ninja.
 scratch=$(mktemp -d)
 python3 -m pip wheel --no-deps ./python -w "$scratch/wheels"
 python3 -m venv "$scratch/test"
-"$scratch/test/bin/python" -m pip install --no-index --find-links="$scratch/wheels" vive-compiler
+"$scratch/test/bin/python" -m pip install --no-index --pre --find-links="$scratch/wheels" vive-compiler
 CC=clang "$scratch/test/bin/python" -I python/smoke.py
 CC=clang CXX=clang++ "$scratch/test/bin/python" -I scripts/check_agent_guide.py --installed
 ```
 
-The [smoke test](smoke.py) builds a package twice and calls it with borrowed
+The [smoke test](smoke.py) checks the preview identity, runs a locked
+project and verifies that changing the selected SDK modules blocks
+checking, building and testing until the lock is renewed.
+It also builds a package twice and calls it with borrowed
 bytes. It runs the [unchanged map caller](../core/tests/integration/compatibility/1.0/map.vive)
 with the bundled standard library, then packs it with a byte-order client.
 It removes the sources and replays the archive with a fresh cache, including

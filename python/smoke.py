@@ -4,10 +4,12 @@ from importlib.metadata import version
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import traceback
 import zlib
 
@@ -18,6 +20,84 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "core/tests/integration"
 CC = os.environ.get("CC", "clang")
 Word = C.c_uint64
+
+
+def check_wheel():
+    release = tomllib.loads((ROOT / "core/lakefile.toml").read_text())["version"]
+    edition = json.loads((ROOT / "docs/spec/compatibility.json").read_text())["edition"]
+    revision = (vive.runtime.parent / "revision").read_text().strip()
+    assert re.fullmatch("[0-9a-f]{40}", revision), revision
+    installed = version("vive-compiler")
+    draft = edition.rsplit(".", 1)[1]
+    optimized = installed == f"{release}.dev{draft}+g{revision}"
+    if not optimized:
+        prefix = f"{release}.dev0+g{revision}.wip"
+        assert re.fullmatch(re.escape(prefix) + "[0-9a-f]{32}", installed), installed
+    return release, revision, optimized
+
+
+def check_locked(work, release, revision):
+    project = work / "calculator"
+    project.mkdir()
+    manifest = project / "vive.toml"
+    spec = f'''[package]
+language = "1"
+min_compiler = "{release}"
+name = "calculator"
+version = "1"
+[dependencies]
+std = {{ modules = ["ascii"] }}
+[bin]
+answer = "answer"
+[test]
+decimal = "decimal"
+'''
+    manifest.write_text(spec)
+    (project / "lib.vive").write_text('''import std.ascii (ascii_decimal)
+pub fn answer():word => ascii_decimal("42", 255)
+pub fn decimal()
+  guard answer() == 42
+''')
+    env = dict(os.environ, XDG_CACHE_HOME=str(project / "cache"), VIVE_PACKAGE_CORE=str(work / "missing compiler"))
+
+    def command(action, *options, error=None):
+        proc = subprocess.run([sys.executable, "-I", "-m", "vive", action, project, *options],
+                              cwd=work, env=env, capture_output=True, text=True)
+        if error:
+            assert proc.returncode == 1 and error in proc.stderr, proc
+        else:
+            assert proc.returncode == 0, proc
+        return proc
+
+    selected = json.loads(command("deps").stdout)
+    std, root = selected
+    assert std["sdk"] and std["revision"] == revision and std["features"] == ["ascii"]
+    assert root["dependencies"] == [std["package"]]
+    command("lock")
+    lock = project / "vive.lock"
+    assert json.loads(lock.read_text()) == selected
+    command("check", "--locked")
+    product = json.loads(command("build", "--locked").stdout)["output"]
+    assert subprocess.run([product]).returncode == 42
+    assert "decimal: exit 0" in command("test", "--locked").stderr
+
+    prefix, patch = release.rsplit(".", 1)
+    future = f"{prefix}.{int(patch) + 1}"
+    manifest.write_text(spec.replace(release, future))
+    command("check", "--locked", error=f"requires Vive {future} or later, found {release}.")
+    manifest.write_text(spec.replace(release, version("vive-compiler")))
+    command("check", "--locked", error="min_compiler must name a 1.x release")
+
+    # The same source and warm cache cannot bypass a changed selection.
+    manifest.write_text(spec.replace('["ascii"]', '["ascii", "utf8"]'))
+    changed = json.loads(command("deps").stdout)
+    assert changed[0]["features"] == ["ascii", "utf8"]
+    for action in ("check", "build", "test"):
+        command(action, "--locked", error="vive.lock disagrees with the selected package graph")
+    assert json.loads(lock.read_text()) == selected
+    command("lock")
+    assert json.loads(lock.read_text()) == changed
+    command("check", "--locked")
 
 
 def sdk_package(work):
@@ -95,11 +175,13 @@ number = "vive_sample"
                     *(staged / unit for unit in report["units"]), "-o", result], check=True)
     value = Word()
     assert C.CDLL(str(result)).vive_sample(C.byref(value)) and value.value == 12
-    return run, ".dev" not in dist.name
+    return run
 
 
 def exercise(work):
-    relocated, release = sdk_package(work)
+    release, revision, optimized = check_wheel()
+    check_locked(work, release, revision)
+    relocated = sdk_package(work)
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
     # An editor can launch the wheel without activating its Python environment.
@@ -151,8 +233,8 @@ def exercise(work):
     options = ["--kind", "shared", "--cc", CC, "--cflag=-ffp-contract=off",
                "--cache", work / "cache", "--cache-key", "worker", "-o", moved]
     report = json.loads(relocated("build", *options, project=trial))
-    assert report.get("cache_hit", False) == release
-    if release:
+    assert report.get("cache_hit", False) == optimized
+    if optimized:
         assert moved.read_bytes() == product.read_bytes()
         (work / "vive/runtime/vive_core.h").touch()
         assert json.loads(relocated("build", *options, project=trial))["objects"]

@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -47,7 +48,7 @@ def compiler(flags, link, dev):
             # Prefer Lean's static GMP, libuv and C++ libraries to optional
             # system packages. libc and the loader come from the host together.
             link = [f"-L{lean / 'lib'}", f"-fuse-ld={lean / 'bin/ld.lld'}", *link]
-    # Local wheels link the same objects as the checkout's tools. Release
+    # Local wheels link the same objects as the checkout's tools. Hosted
     # wheels keep their size-optimized objects in a separate Lake build.
     build = ".lake/build" if dev else ".lake/wheel"
     compile_flags = [] if dev else ["-Os", "-ffunction-sections", "-fdata-sections", *flags]
@@ -67,12 +68,23 @@ def compiler(flags, link, dev):
     return CORE / build / "bin/compiler", lean
 
 
+def wheel_version(base, revision, dev):
+    # Keep local builds below every hosted draft, even at the same commit.
+    if dev:
+        return f"{base}.dev0+g{revision}.wip{uuid.uuid4().hex}"
+    edition = json.loads((ROOT / "docs/spec/compatibility.json").read_text())["edition"]
+    draft = re.fullmatch(r"[0-9]+\.[0-9]+-draft\.([1-9][0-9]*)", edition)
+    if not draft:
+        raise ValueError(f"expected a draft edition for a preview wheel, found {edition!r}")
+    return f"{base}.dev{draft[1]}+g{revision}"
+
+
 def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
     spec = tomllib.loads((HERE / "pyproject.toml").read_text())["project"]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     base = tomllib.loads((CORE / "lakefile.toml").read_text())["version"]
     dev = (config_settings or {}).get("dev") == "true"
-    version = f"{base}.dev0+g{revision}.wip{uuid.uuid4().hex}" if dev else f"{base}+g{revision}"
+    version = wheel_version(base, revision, dev)
     host, flags, link = target()
     binary, lean = compiler(flags, link, dev)
     tag = "py3-none-" + host
@@ -87,6 +99,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         w.write(HERE / "vive/Vive.cmake", "vive/Vive.cmake")
         w.write(binary, "vive/libexec/vive/bin/compiler")
         w.writestr("vive/revision", revision + "\n")
+        w.writestr("vive/compiler-release", base + "\n")
         w.writestr("vive/version", version + "\n")
         w.writestr("vive/surface/__init__.py", "")
         for module in ("authored_source", "context", "core_api", "core_declarations", "core_interface",
