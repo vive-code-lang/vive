@@ -51,6 +51,8 @@ jobs:
           python -m unittest -v \
             scalars.Scalars.test_appending_a_member_cannot_turn_a_negative_into_subtraction \
             scalars.Scalars.test_membership_preserves_integer_values \
+            scalars.Scalars.test_match_retains_the_owner_of_each_surviving_loan \
+            places.Places.test_stored_function_passes_copied_members_by_group \
             scalars.Scalars.test_static_extrema_preserve_each_pair \
             scalars.Scalars.test_quotes_distinguish_constructors_from_word_operations \
             scalars.Scalars.test_boolean_peer_selects_the_worker_before_widening \
