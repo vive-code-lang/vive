@@ -65,7 +65,7 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `89395ec095837caf24a1ce9cc77ec1ecc8e6f2fe`, draft 523 / contract 535; reviewed source `d295bec9c8`. | **STAGED, NOT PUBLISHED**: [draft 502447145 and verified hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). [35 tests and focused proof builds](https://github.com/vive-code-lang/vive/actions/runs/52516899914), [41 CPU clients each on Linux x86-64 and macOS arm64](https://github.com/vive-code-lang/vive/actions/runs/52516873760), Linux ARM64 installation smoke, paired readers and 16 Chromium cases passed. |
+| Preview | `89395ec095837caf24a1ce9cc77ec1ecc8e6f2fe`, draft 523 / contract 535; reviewed source `d295bec9c8`. | **WITHDRAWN** after [independent review](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8199990447). Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). [35 tests and focused proof builds](https://github.com/vive-code-lang/vive/actions/runs/52516899914), [41 CPU clients each on Linux x86-64 and macOS arm64](https://github.com/vive-code-lang/vive/actions/runs/52516873760), Linux ARM64 installation smoke, paired readers and 16 Chromium cases passed but did not cover the review failures. |
 | Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) use the candidate's hosted Linux x86-64 wheel installed offline. | **VERIFIED locally**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Implementation worktree: `/home/shahzad/~~/vive-current`. The original `/home/shahzad/~~/vive` at `c2e0c89101` and `/home/shahzad/~~/vive-count-four` at `725f6afbb8` were both clean. | **VERIFIED** by `git status --porcelain` and `git rev-parse --short HEAD` in each checkout. Preserve the historical checkouts. |
@@ -168,7 +168,10 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 6. In flight
 
-The experimental preview is waiting for joint Core and SDK review.
+The preview is on hold. A fresh `_ := match ...` can use a peer's width
+to select an effectful worker. Also check widening after a retained field
+fixes a worker, imported reads in primitive operations and signed operands
+after a prefix operator. Review the SDK separately.
 The [historical placement replay](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8175365656)
 used the original revision pair but not the requested EPYC 7763.
 No local compiler job or frozen model cohort needs resuming. Separate
@@ -179,8 +182,8 @@ reviewer or a recorded deferral when the decision owner is unavailable.
 
 ## 7. First action and roadmap
 
-**First action: check [#520](https://github.com/vive-code-lang/vive/issues/520)
-for explicit Core and SDK compatibility and publication decisions.**
+**First action: resolve the [#520](https://github.com/vive-code-lang/vive/issues/520)
+findings and obtain independent review on the replacement pin.**
 Before publishing, recheck the draft target and all four asset hashes.
 After approval and publication, verify the tag and repeat the
 [release checks](docs/spec/CPU.md#release-checks) on fresh downloads.
@@ -224,9 +227,11 @@ the bounded classifier is not a termination or native refinement theorem.
    failed on 13 paths. The candidate drops the visitor return; retain the
    actual entry-argument tape, zero and truncation mutations, exact loan
    bounds and no-retry-after-join checks. See the [port note](surface/tests/libraries/scoped-traversal-bridge/README.md#choosing-a-public-admission-point).
-4. For [#76](https://github.com/vive-code-lang/vive/issues/76), the joint
-   evaluation owners need independent task and grader custodians. Freeze
-   the private roster and qualify meters before generation. The 22 scalar
+4. For [#76](https://github.com/vive-code-lang/vive/issues/76), six independent
+   authors prepared [24 private briefs](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8199991118).
+   Metadata validation is not grader qualification or a measured attempt.
+   Check the paired handwritten controls and blind graders on the replacement
+   compiler. Qualify both meters and freeze the study before generation. The 22 scalar
    responses passed all 88 same-response counter comparisons, but none is
    original stdout from the pinned Opus configuration. GLM still needs
    confirmed same-request cold, cached and interrupted observations.
@@ -332,9 +337,12 @@ python3 -B surface/tests/editing/diagnostic-islands/compare.py --extra-functions
 
 ## 12. Decisions requiring owners
 
-Joint release approval must name the exact candidate. Use the
-[corrected evaluation pin and exclusions](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8186924179),
-not the provisional build in the [original request](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8173817645).
+[Owner direction](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8199708257)
+authorizes independent Astra 6.3 maximum-effort review. Joint-owner
+consultation is optional for an experimental preview. Record the decision
+against the exact candidate. This does not authorize a permanent syntax lock.
+Retain the [public study exclusions](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8186924179);
+neither withdrawn compiler nor its measurements qualify a replacement.
 The [public comparisons](surface/authoring/README.md#what-the-public-controls-distinguish)
 are not held-out results. Independent grader custody, terminal cancellation
 accounting and a separate study freeze remain mandatory.
