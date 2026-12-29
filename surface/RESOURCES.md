@@ -42,22 +42,34 @@ A close obligation belongs to a specific handle. Access can depend on storage sh
 
 ## Resource-library contract
 
-Declare the resource and its terminal operation in the library that owns the protocol. In the map client, `resource Map using close;` names the finalizer for modeled Surface traps. `put(edit map:Map, …)` allows an update and leaves custody with the caller. `find(view map:Map, …)` can lend a word for the success arm. `close(take map:Map)` consumes the map on both ordinary exits. A finalizer must consume the owner and return a result free of owned values on both exits. An operation that returns another owner is an explicit transfer. [Opaque owner rule](spec/SPEC.md#s-owner-001) · [Resident loan rules](spec/SPEC.md#s-loan-001) · [Core library guide](../core/std/resource.md)
+Declare each resource and its terminal operations in the library that owns
+the protocol. A resource declaration alone installs no finalizer. Register
+a supported disposable owner with `using` or account for it explicitly.
+An operation returning another owner transfers responsibility; it does not
+finish the duty. [Opaque owners](spec/SPEC.md#s-owner-001) -
+[Resident loans](spec/SPEC.md#s-loan-001) -
+[Core library guide](../core/std/resource.md)
 
-For a fallible transition, give the caller a value that carries exactly the authority it can exercise. In the [buffered writer](tests/resources/buffered-writer/uncertainty/source.vive), `flush_outcome` takes a `Dirty` owner holding bytes `[17,33]`. Its `WriteState` result determines the next call.
+In the [buffered writer](tests/match-return-arms/writer.vive),
+`flush_outcome` takes a `Dirty` owner. Its `WriteState` result determines
+which operation is legal. The [client](tests/modules/owning-call-arguments/client.vive)
+branches on the result instead of trying to infer progress from the error code.
 
 | Result | What the caller knows | Next action |
 | --- | --- | --- |
-| `Cleaned(Clean)` | Both bytes were written. The application queue is empty. | Close the clean writer. |
-| `DirtyLeft(Dirty,Code)` | The provider knows exactly which suffix remains. In the one-byte case it has written `17`. | Retry `33`. If retry refuses, the caller receives the dirty owner for explicit discard. |
-| `NoReceipt(Uncertain,Code)` | The provider has stopped using the caller's storage. The caller lacks a receipt for the write. | Seek confirmation through `resolve` or release local tracking. Only a confirmed completion gives back a clean writer. |
+| `Cleaned(Clean)` | The application queue is empty. | `close_clean` consumes the clean writer. |
+| `DirtyLeft(Dirty,Code)` | The provider knows which suffix remains. | Retry the known suffix or use `discard_dirty`. |
+| `NoReceipt(Uncertain,Code)` | Progress is unknown. | Resolve before retrying or use `release_unknown` to release local tracking. |
+
+The following histories come from the earlier synchronous research fixture,
+not an implicit cleanup rule or an OS guarantee.
 
 Two cases return the same `Unknown(0)` after release. One leaves the file empty and one leaves `[17,33]`. Replaying the bytes would duplicate the write in the second case. The independent file observer records the sink bytes and each actual write request. These histories use synchronous, configured outcomes. [Expected histories](tests/resources/buffered-writer/uncertainty/CASES.json) · [Recorded qualification and limits](tests/resources/buffered-writer/uncertainty/README.md) · [Write progress research](../docs/research/write-progress-and-terminal-custody.md)
 
 ## Common checking rules
 
 - A successful acquisition creates a duty before the next fallible operation. On each continuing path, account for every live owner. A return can finish the duty, transfer it to a callee or carry a pending owner back to the caller. Only the active sum arm and initialized fields carry duties. A partially built collection also needs to account for any staged element.
-- For a disposable owner, `using h := acquire()` registers cleanup once acquisition succeeds. Use `using on fail h := acquire()` to register cleanup only on refusal. On success, finish or transfer that owner explicitly. Scope exits close live registrations in reverse order. [Lexical cleanup](spec/SPEC.md#s-owner-012)
+- For a disposable owner, `using h := acquire()` registers cleanup once acquisition succeeds. `using on fail h := acquire()` covers propagation, not an explicit `fail` or a fault. Account for the owner on other paths. Scope exits close live registrations in reverse order. [Control and cleanup table](spec/SPEC.md#release-owners-on-refusal)
 - If closing can fail, choose which error to keep and who owns any retry handle. An ordinary call propagates refusal. If it succeeds with a `Result<T,E>`, match the stored `Ok` or `Err`. In the [two-lease example](spec/examples/scoped-duty-matches.vive), both procedures close the inner lease first. `run_keep` preserves the earlier error. `run_replace` lets a close error replace it. Even when keeping the earlier error, the [cleanup result must satisfy its declared type](tests/component/test_failure_scope_loader.py).
 - End a child's loan before editing, consuming or releasing its parent. Duties belong to individual bindings. An inner binding, such as a loop index, can reuse an owner’s name without changing the outer duty. At a branch join or loop back edge, the checker compares the duties that each continuing path leaves live. A fresh owner acquired inside a loop can be settled within that iteration. [Loans and backing](spec/SPEC.md#vc-005) · [Iteration examples](tests/resources/iteration-local-owners/README.md)
 - Preserve the phase and identity of a transferred owner. A cancellation request can change the legal next operation even when the handle occupies the same word. The Core read library represents a pending request as `ReadJob<CancelRequested>` and requires a join to finish the worker. [Read cancellation and the earlier frame counterexample](../core/design/protocol-obligations/README.md)
