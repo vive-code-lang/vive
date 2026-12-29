@@ -12680,3 +12680,5 @@ Interface review at `852a421ee70f72d1aae6288790294cab137095c6`: Reviewed Surface
 Interface review at `b414816dcc29b7b931e7a88bcd6f9bb81f103eb0`: Reviewed frame identity checks before generated copies, loans, captures and exclusive child slices, shared parallel views of one imported frame, and package format 11 for suppliers packed before these checks.
 
 Interface review at `860de6ab613f3392cc3ae1100d092b5c8881c2ba`: Review VC-002 through VC-005, VC-012 and VC-018 for list and mode ambiguity, discarded worker evidence, cleanup, lexical identity and semantic sites. Include package discovery, checked migration, installed preview selection and their public controls. No native ABI change or production syntax lock.
+
+Interface review at `d9f2ea485693ec8084b4039de0684a1fa8ed4fd4`: Review VC-002, VC-005, VC-012 and VC-018: preserve the imported identity of lexical borrows, distinguish receiver copies and moved values, pin discarded conversions and qualify preview archives and source proofs.
