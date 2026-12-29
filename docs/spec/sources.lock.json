@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "d9f2ea485693ec8084b4039de0684a1fa8ed4fd4",
+  "reviewed_commit": "b4fadd80ad310715eaabf9f2df613ffe4e42edad",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Review VC-002, VC-005, VC-012 and VC-018: preserve the imported identity of lexical borrows, distinguish receiver copies and moved values, pin discarded conversions and qualify preview archives and source proofs.",
+  "review_reason": "Review VC-018 discovery paths and package edit handoff tests under aliased temporary directories. Resolve the shared test root to the same physical location as the loader; unchanged compiler and expectations.",
   "paths": [
     ".github/workflows/",
     "Makefile",
