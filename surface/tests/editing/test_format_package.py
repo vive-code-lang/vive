@@ -1,4 +1,5 @@
 """Exercise spacing in a checked package with both file and package imports."""
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -42,7 +43,7 @@ class PackagePreview(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name) / 'app'
+        self.root = Path(tmp.name).resolve(strict=True) / 'app'
         self.leaf = self.root / 'leaf'
         self.leaf.mkdir(parents=True)
         self.manifest = self.root / 'vive.toml'
@@ -288,6 +289,17 @@ pub fn probe(x:word):word
         self.source.write_bytes(b'pub import std.ascii_digits ( ascii_decimal_suffix )\n')
         self.assertEqual(format_preview.preview(self.source, self.root),
                          b'pub import std.ascii_digits (ascii_decimal_suffix)\n')
+
+    def test_private_scratch_can_use_an_indirect_temp_directory(self):
+        scratch = self.root.parent / 'scratch'
+        scratch.mkdir()
+        alias = self.root.parent / 'tmp'
+        alias.symlink_to(scratch, target_is_directory=True)
+        with patch.dict(os.environ, TMPDIR=str(alias)):
+            result = self.command()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, EXPECTED)
+        self.assertEqual(self.source.read_bytes(), ORIGINAL)
 
     def test_invalid_imported_body_blocks_output(self):
         self.sibling.write_text('pub fn pair(a b:word):word => missing\n')

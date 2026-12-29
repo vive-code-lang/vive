@@ -84,7 +84,7 @@ def _package_preview(path, package, work):
 
 def preview(path, package=None):
     with TemporaryDirectory(prefix='vive-format-') as directory:
-        work = Path(directory)
+        work = Path(directory).resolve(strict=True)
         if package is not None:
             return _package_preview(path, package, work)
         original = path.read_bytes()
