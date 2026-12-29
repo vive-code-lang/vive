@@ -363,10 +363,21 @@ private structure SuppliedInputs where
   owners : Array TemporaryOwner
   cuts : WorkerCaptures
 
-private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Callable)
-    (args : Array Expr) (hints : Std.HashMap String String)
-    (separate : Bool) (complete := false)
+private inductive InputForm where
+  | expression | frame | primitive
+
+/-- A primitive's synthetic word parameters order reads in the caller.
+    They do not pass the place to another procedure, even when a later
+    operand requires a snapshot. Loans and transfers still use places. -/
+private def InputForm.requiresOrigin (form : InputForm) (f : Source.Formal) (snapshot : Bool) : Bool :=
+  match form with
+  | .primitive => !f.byValue || f.type != some "word"
+  | .expression | .frame => snapshot || f.brand.isNone
+
+private def Evaluator.captureInputs (eval : Evaluator) (form : InputForm) (t : Token) (callee : Callable)
+    (args : Array Expr) (hints : Std.HashMap String String) (separate : Bool)
     (captures? : Option WorkerCaptures := none) : Compile SuppliedInputs := do
+  let complete := form matches .frame
   let enclosing := (← get).closing
   let mut inputs : InputOwners := {since := (← get).lastClose}
   let mut residents : Residents := {}
@@ -578,7 +589,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         snap? := (← placeType v).filter (!calls.reborrows ·)
     -- An ordinary input has no frame identity. Report the written
     -- argument even if no snapshot is needed and Core sees the slot.
-    if !(← get).importedPlaces.isEmpty && (snap?.isSome || f.brand.isNone) && (placePath arg).isSome then
+    if !(← get).importedPlaces.isEmpty && form.requiresOrigin f snap?.isSome && (placePath arg).isSome then
       checkImportedPlace (fun _ => arg.site) t.tagName callee f.name v
     let capture : Compile String := do
       let some ty := snap? | pure v
@@ -733,7 +744,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   -- before allocating vacant result storage and substituting loan origins.
   let declared := (← get).newlyDeclared
   let ⟨places,windows,residents,owners,cuts⟩ ← inline <| Observe.group <|
-    eval.captureInputs t callee args hints separate (captures? := captures?)
+    eval.captureInputs .expression t callee args hints separate captures?
   let mut names := places
   let callee ← inferResultStorage residents t callee names dests expected
   let formals := callee.frame.formals
@@ -1048,7 +1059,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     let .place n := arg | problem target s!"{frameKey field} requires a place"
     outputs := outputs.push (frameKey field,n)
   let hints ← inputHints target c inputs (fun _ => c.vacantHints outputs.toList nameType) true
-  let p ← Observe.group <| eval.captureInputs target c inputs hints separate true cuts?
+  let p ← Observe.group <| eval.captureInputs .frame target c inputs hints separate cuts?
   let names := outputs.foldl (fun m (k,v) => m.insert k v) p.names
   return .prepared c {p with names}
 
@@ -1182,7 +1193,7 @@ private def Evaluator.primitive (eval : Evaluator) (start name : Token) : Compil
     | .inr p =>
       let c := p.signature
       let offered := p.values.map fun (f,_,e) => c.frameInput s.inputViews start.toSite f (.input e)
-      let given ← Observe.group <| eval.captureInputs name c offered.toArray {} true
+      let given ← Observe.group <| eval.captureInputs .primitive name c offered.toArray {} true
       -- Only the computed inputs are physical. Destinations and selectors
       -- in the rest of the primitive row still use their written scope.
       let names ← given.frameRow c {}

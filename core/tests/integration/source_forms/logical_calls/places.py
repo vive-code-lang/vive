@@ -1975,6 +1975,33 @@ pub proc caller(%G.Input,answer?:word) ok(=,answer) err(=)
                                .replace("rows[0],%G", "rows[0],`true`,right"))
         self.check_framed("sourceProgram")
 
+    def test_primitive_word_reads_of_an_imported_frame_member(self):
+        (self.work / "fees.vive").write_text("""pub frame Fee n:word
+  expose n
+""")
+        source = """import "fees.vive" (Fee)
+fn add(val x y:word):word => x +% y
+fn bump(edit amount:word):word
+  amount +%= 1
+  return amount
+fn inspect(src:&word):word => word(src)
+pub proc caller(%Fee, out?:word) ok(=,out) err(=)
+"""
+        for rhs in ("3", "1 +% 2"):
+            self.source.write_text(source + f"  add(out, n, {rhs})\n")
+            self.check_framed("sourceProgram")
+
+        # The procedure of the same name and calls nested in the primitive
+        # must still check the actual member against their own parameters.
+        for statement, formal in (
+            ("out = add(n, 1 +% 2)", "x"),
+            ("invoke add(n, 1 +% 2, out)?", "x"),
+            ("add(out, n, bump(edit n))", "amount"),
+            ("add(out, n, inspect(&n))", "src"),
+        ):
+            self.source.write_text(source + f"  {statement}\n")
+            self.assert_rejected([VIVE, "check", self.source], "S_FRAME_ORIGIN", "Fee.n", f"parameter '{formal}'")
+
     def test_stored_function_passes_copied_members_by_group(self):
         (self.work / "lib.vive").write_text("""pub frame Pair left:word right:word
   expose left right
