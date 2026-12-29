@@ -4231,10 +4231,9 @@ between a Boolean and a value of type `range<3,7,u8>`, give it
 a common type. For example, declare `v:u8 := match key` or
 write `u8(3)` in a third arm. A bare `3` supplies no width.
 If an imported fragment uses the built-in `min`, defining your own
-`min` leaves that operation intact. Pass `min` as a syntax argument
-to let the fragment call your procedure. A visible constructor also
-takes precedence over a word operation. With `import bits (Choice as min)`,
-`min(7)` constructs a `Choice`. A local function named `Choice`
+`min` leaves that operation intact. Quote the declaration name to
+call it. With `import bits (Choice as min)`, `` `min`(7) `` constructs
+a `Choice`, while `min(7, 9)` still computes 7. A local function named `Choice`
 cannot replace a constructor written in a fragment's body, even if
 the caller and the fragment share a file.
 For a `u8` field and two words `x` and `y`,
