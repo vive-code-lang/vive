@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../../match-return-arms/writer.vive" as w (Code, WriteState)
+import "../public-envelope-returns/policy.vive" as p
+
+pub domain Byte = 0..=255
+pub domain Guard = 0..=1
+pub domain Score = 0..=63
+domain Tiny = 0
+
+# WriteState has no implicit disposer. Give the relay result a name
+# before evaluating a later argument that can refuse.
+fn guarded(take held:WriteState, gate:Guard):Code
+  on fail
+    invoke p.discard(held) either
+    fail
+  match try p.finish(move held, p.Guard(Tiny(gate)), false)
+    ok(code) => return code
+    err => fail
+
+fn send(take report:WriteState, stage:p.Guard, gate:Guard):Code
+  return guarded(p.relay(move report, stage), gate)
+
+fn write(a b:Byte, post:bool, gate:Guard):Code
+  stage:p.Guard := 0
+  if post
+    stage = 1
+  match try w.open_writer()
+    err(code) => return Code(code)
+    ok(clean) =>
+      match try w.queue(move clean, word(a), word(b))
+        err(empty, code) =>
+          invoke w.close_clean(empty, ignored) either
+          return Code(code)
+        ok(dirty) =>
+          report := w.flush_outcome(move dirty)
+          return send(move report, stage, gate)
+
+pub fn run(a b:Byte, post:bool, gate:Guard):Score
+  code := write(a, b, post, gate)
+  return Score(code)
+
+pub fn surface_export(a b post gate:word):word
+  return word(run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate)))

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../../match-return-arms/writer.vive" as w (Code, WriteState)
+import "../public-envelope-returns/policy.vive" as p
+import "../../../spec/examples/support/fields.vive" (mark)
+
+pub domain Guard = 0..=1
+pub domain Score = 0..=63
+domain Tiny = 0
+
+fn step(tag:word, gate:Guard):Guard
+  mark(tag)
+  checked := Tiny(gate)
+  return 0
+
+fn traced_relay(take held:WriteState, inner:Guard):WriteState
+  on fail
+    invoke p.discard(held) either
+    fail
+  checked := step(20, inner)
+  return move held
+
+fn ordered(left:Guard, take held:WriteState, right:Guard):Code
+  on fail
+    invoke p.discard(held) either
+    fail
+  mark(40)
+  on fail fail
+  return p.finish(move held, 0, false)
+
+fn prepare(left:Guard, take held:WriteState, right:Guard):Code
+  on fail
+    invoke p.discard(held) either
+    fail
+  match try ordered(left, move held, step(30, right))
+    ok(code) => return code
+    err => fail
+
+fn send(take report:WriteState, left inner right:Guard):Code
+  on fail
+    invoke p.discard(report) either
+    fail
+  first := step(10, left)
+  on fail fail
+  return prepare(first, traced_relay(move report, inner), right)
+
+pub fn trace_run(left inner right:Guard):Score
+  match try w.open_writer()
+    err(code) => return Score(code)
+    ok(clean) =>
+      match try w.queue(move clean, 17, 33)
+        err(empty, code) =>
+          invoke w.close_clean(empty, ignored) either
+          return Score(code)
+        ok(dirty) =>
+          report := w.flush_outcome(move dirty)
+          return Score(send(move report, left, inner, right))
+
+pub fn surface_export(left inner right:word):word
+  return word(trace_run(Guard(left), Guard(inner), Guard(right)))
