@@ -10,7 +10,7 @@ import unittest
 
 from core.tools.packages.build import compiler_binary
 from core.tools.packages.compiler import package_compiler
-from surface.tools.package_review import review, snapshot
+from core.tools.packages.comparison import review, snapshot
 from surface.tools.format_preview import preview
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -95,6 +95,19 @@ class PackageReview(unittest.TestCase):
         self.assertEqual(after['places'][:2], ['base', 'base'])
         self.assertNotEqual(after['success'], after['refusal'])
 
+    def test_added_default_exposes_positional_rebinding(self):
+        for root, extra in ((self.old, ''), (self.new, ', fee:word=7')):
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="prices"\nversion="1"\n')
+            (root / 'lib.vive').write_text(f'fn total(base:word, units:word=2{extra}):word => base * units\n'
+                                           'pub fn price(base:word):word => total(.., 5)\n')
+        change, = review(self.old, self.new, explain_calls=True)['changed_direct_calls']
+
+        def overridden(side):
+            call, = change[side]
+            return [a['formal'] for a in call['arguments'] if a.get('literal') == '5']
+
+        self.assertEqual(overridden('before'), ['units'])
+        self.assertEqual(overridden('after'), ['fee'])
     def test_intermediate_width_is_visible_across_an_unchanged_public_frame(self):
         for root, width in ((self.old, 'u8'), (self.new, 'u16')):
             (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="width"\nversion="1"\n')

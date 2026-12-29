@@ -9,7 +9,7 @@ from core.tools.packages.build import compiler_binary
 from core.tools.packages.compiler import package_compiler
 from core.tools.packages.manifest import resolve
 from scripts.spec_grammar import SOURCE, pieces
-from surface.tools.package_review import compare, review, snapshot
+from core.tools.packages.comparison import compare, review, snapshot
 from surface.tools.source_file import open_regular
 
 
