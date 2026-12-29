@@ -48,7 +48,8 @@ jobs:
         run: |
           python core/tests/integration/packages/interop_discovery.py
           python -m unittest -v surface.tests.editing.test_package_show \
-            surface.tests.editing.test_package_review surface.tests.editing.test_format_package
+            surface.tests.editing.test_package_review surface.tests.editing.test_package_layouts \
+            surface.tests.editing.test_format_package
       - name: Check signed sets, spelling, input groups and inferred workers
         working-directory: core/tests/integration/source_forms/logical_calls
         run: |

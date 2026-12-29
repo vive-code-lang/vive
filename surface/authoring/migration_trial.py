@@ -93,6 +93,22 @@ bind price<u16> steep
     rechecked = invoke('--proposal', proposal, '--apply', status=1)
     require(rechecked['status'] == 'changed' and source.read_text() == dispatch, rechecked)
 
+    # The generic code and type tuple are identical. Substituting the
+    # new Cell layout changes price() from 2 to 4.
+    layout = ('record Cell n:u16 derive copy forget\n'
+              'fn width<T>():word => sizeof<T>()\n'
+              'pub fn price():word => width<Cell>()\n')
+    source.write_text(layout)
+    start = layout.index('u16')
+    edits.write_text(json.dumps([dict(file='lib.vive', start=start, stop=start + 3, before='u16', text='u32')]))
+    resized = invoke('--edits', edits, '--preview', status=1)
+    delta = resized['comparison']
+    require(resized['status'] == 'changed' and delta['changed_workers'] == ['prices@1/lib.vive::price'], resized)
+    require(not delta['changed_contracts'] and not delta['changed_steps'] and source.read_text() == layout, resized)
+    proposal.write_text(json.dumps(dict(resized, status='preview')))
+    blocked = invoke('--proposal', proposal, '--apply', status=1)
+    require(blocked['status'] == 'changed' and source.read_text() == layout, blocked)
+
     # A suspected sign must not be silently rewritten into either meaning.
     ambiguous = 'pub fn contains(x:i8):bool => x in [5 -2, 9]\n'
     source.write_text(ambiguous)
@@ -101,7 +117,7 @@ bind price<u16> steep
     return dict(status='passed', source=report['source'], target=report['target'],
                 previous=report['previous'], compiler=report['compiler'],
                 changed_workers=changed['comparison']['changed_workers'],
-                remapped_workers=comparison['changed_workers'])
+                remapped_workers=comparison['changed_workers'], layout_workers=delta['changed_workers'])
 
 
 if __name__ == '__main__':
