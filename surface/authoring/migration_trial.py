@@ -63,6 +63,30 @@ def run(vive, previous, root):
     assert invoke('--proposal', proposal, '--apply')['status'] == 'applied'
     assert source.read_text() == body.replace(span['before'], span['text'])
 
+    # The private bodies and the public generic signature are unchanged.
+    # Swapping their registrations changes price<u8>(0) from 2 to 3.
+    dispatch = """pub fn price<T>(x:word):word => x
+fn cheap(x:word):word => 2
+fn steep(x:word):word => 3
+bind price<u8> cheap
+bind price<u16> steep
+"""
+    source.write_text(dispatch)
+    swaps = []
+    for old, new in [('cheap', 'steep'), ('steep', 'cheap')]:
+        at = dispatch.rindex(old)
+        swaps.append(dict(file='lib.vive', start=at, stop=at + len(old), before=old, text=new))
+    edits.write_text(json.dumps(swaps))
+    remapped = invoke('--edits', edits, status=1)
+    comparison = remapped['comparison']
+    assert remapped['status'] == 'changed' and not comparison['changed_contracts'], remapped
+    assert 'prices@1/lib.vive::price' in comparison['changed_workers'], remapped
+    assert source.read_text() == dispatch
+    # Recheck even a proposal marked as successful by an older tool.
+    proposal.write_text(json.dumps(dict(remapped, status='preview')))
+    assert invoke('--proposal', proposal, '--apply', status=1)['status'] == 'changed'
+    assert source.read_text() == dispatch
+
     # A suspected sign must not be silently rewritten into either meaning.
     ambiguous = 'pub fn contains(x:i8):bool => x in [5 -2, 9]\n'
     source.write_text(ambiguous)
@@ -70,7 +94,8 @@ def run(vive, previous, root):
     assert 'ambiguous set member' in problem['message'] and source.read_text() == ambiguous, problem
     return dict(status='passed', source=report['source'], target=report['target'],
                 previous=report['previous'], compiler=report['compiler'],
-                changed_workers=changed['comparison']['changed_workers'])
+                changed_workers=changed['comparison']['changed_workers'],
+                remapped_workers=comparison['changed_workers'])
 
 
 if __name__ == '__main__':

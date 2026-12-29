@@ -280,6 +280,9 @@ class Images:
         if entry and entry not in graph.calls:
             raise ValueError(f"unknown procedure {entry}")
         roots = [entry] if entry else [m["signature"]["name"] for m in self.header(packages[-1])["members"]]
+        return dict(package=packages[-1].identity, roots=roots, nodes=self.call_nodes(packages, graph, roots))
+
+    def call_nodes(self, packages, graph, roots):
         needed = graph.reachable(roots)
         nodes = {}
         for pkg in packages:
@@ -294,7 +297,7 @@ class Images:
                                    params=decl["params"], inputs=inputs, sourceSlots=aliases,
                                    calls=list(dict.fromkeys(graph.calls[name])),
                                    targets=list(dict.fromkeys(graph.methods.get(name, ()))))
-        return dict(package=packages[-1].identity, roots=roots, nodes=nodes)
+        return nodes
 
     def link_inputs(self, packages, needed):
         unit = declarations([self.header(p) for p in packages])

@@ -8,13 +8,24 @@ import sys
 import tempfile
 import unittest
 
+from core.tools.packages import migrate
 from core.tools.packages.build import compiler_binary
 from core.tools.packages.compiler import package_compiler
-from core.tools.packages.comparison import review, snapshot
+from core.tools.packages.comparison import compare, review, snapshot
 from surface.tools.format_preview import preview
 
 ROOT = Path(__file__).resolve().parents[3]
 MIXED = ROOT / 'core/tests/integration/packages/mixed'
+
+
+def _prices(root, provider, client):
+    prices = root / 'prices'
+    prices.mkdir()
+    (prices / 'vive.toml').write_text('[package]\nlanguage="1"\nname="prices"\nversion="1"\n')
+    (prices / 'lib.vive').write_text(provider)
+    (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="shop"\nversion="1"\n'
+                                    '[dependencies]\nprices="prices"\n')
+    (root / 'lib.vive').write_text(client)
 
 
 class PackageReview(unittest.TestCase):
@@ -77,6 +88,66 @@ class PackageReview(unittest.TestCase):
         self.assertCountEqual(builds['warm']['reused'], [reader])
         self.assertCountEqual(builds['warm']['checked'] + [reader], builds['clean']['checked'])
         self.assertIn(reader, initial['checked'])
+
+    def test_private_dispatch_swap_and_reorder(self):
+        provider = ('pub fn price<T>(x:word):word => x\n'
+                    'fn cheap(x:word):word => 2\n'
+                    'fn steep(x:word):word => 3\n')
+        client = ('import prices (price)\n'
+                  'fn quote<T>(x:word):word => price<T>(x)\n'
+                  'pub fn buy(x:word):word => quote<u8>(x)\n')
+        first = 'bind price<u8> cheap\n'
+        second = 'bind price<u16> steep\n'
+        _prices(self.old, provider + first + second, client)
+        # Keep the target list in order while changing which type selects each worker.
+        _prices(self.new, provider + 'bind price<u16> cheap\nbind price<u8> steep\n', client)
+        binary = compiler_binary()
+        before = migrate.checked(self.old / 'prices', binary, self.work / 'before')
+        after = migrate.checked(self.new / 'prices', binary, self.work / 'after')
+        change = compare(before, after)
+        self.assertEqual(change['changed_workers'], ['prices@1/lib.vive::price'])
+        for field in ('changed_contracts', 'changed_effects', 'changed_direct_calls', 'changed_steps'):
+            self.assertFalse(change[field], field)
+
+        report = review(self.old, self.new)
+        self.assertIn('shop@1/lib.vive::quote', report['affected_callers'])
+        self.assertIn('shop@1/lib.vive::buy', report['affected_callers'])
+        self.assertEqual(self.driver('run', 'shop', '--entry', 'buy', '--inputs', '7')['result'], 3)
+
+        # Reordering whole registrations preserves both selections.
+        (self.new / 'prices/lib.vive').write_text(provider + second + first)
+        same = review(self.old, self.new)
+        self.assertFalse(same['changed_workers'])
+        self.assertFalse(same['affected_callers'])
+        self.assertEqual(self.driver('run', 'shop', '--entry', 'buy', '--inputs', '7')['result'], 2)
+
+    def test_receiver_registrations_on_imported_method_without_local_calls(self):
+        method = 'pub method price<P,T>(out?:word) ok = out err =\n'
+        for root, target in ((self.old, 'cheap'), (self.new, 'steep')):
+            _prices(root, method, 'import prices (price)\n'
+                    'pub record Coin\n'
+                    'fn cheap<T>():word => 2\n'
+                    'fn steep<T>():word => 3\n'
+                    f'bind price<Coin,_> {target}\n')
+        report = review(self.old, self.new)
+        self.assertFalse(report['changed_contracts'])
+        self.assertEqual(report['changed_workers'], ['prices@1/lib.vive::price'])
+
+    def test_reexported_family_tracks_private_target(self):
+        for root, target in ((self.old, 'cheap'), (self.new, 'steep')):
+            _prices(root, 'pub interface Rate\n'
+                    '  fn amount(self:&Self):word\n'
+                    'pub record Offer<T> item:T\n'
+                    'fn cheap<T>(x:&Offer<T>):word => 2\n'
+                    'fn steep<T>(x:&Offer<T>):word => 3\n'
+                    'impl<T> Rate for Offer<T>\n'
+                    f'  amount = {target}\n', 'pub import prices (Rate, Offer)\n')
+        report = review(self.old, self.new)
+        self.assertFalse(report['changed_contracts'])
+        # The reexport reaches only the selected implementation. The old
+        # target leaves the graph and the replacement enters it.
+        self.assertCountEqual(report['changed_workers'], [
+            'prices@1/lib.vive::Rate_amount', 'prices@1/lib.vive::cheap', 'prices@1/lib.vive::steep'])
 
     def test_forwarding_override_changes_binding_without_changing_interface(self):
         for root in (self.old, self.new):

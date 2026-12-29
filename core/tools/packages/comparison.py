@@ -10,6 +10,7 @@ from .build import compiler_binary
 from .compiler import package_compiler
 from .manifest import encode, public_names
 from .bindings import Workers
+from .images import bounded_worker
 from .review import checked_package, checked_steps, verify
 
 
@@ -41,6 +42,37 @@ def _direct_calls(body, bindings):
         yield dict(site, slots=slots, places=places)
 
 
+def _review_nodes(project, exports):
+    # A package can reexport a generic or register a policy on an imported
+    # method without ever calling it. Include those operations and their targets.
+    images, packages = project.images, project.packages
+    own = images.header(packages[-1])
+    roots = set(exports.values())
+    roots.update(m['signature']['name'] for m in own['members'])
+    roots.update(name for name, _ in own['methods'])
+    for pkg in packages:
+        for group in images.header(pkg)['slices']:
+            if group['source']['name'] in roots:
+                roots.add(bounded_worker(group))
+    return images.call_nodes(packages, project.call_index, roots)
+
+
+def _dispatch_rows(project, nodes):
+    """Keep checked selectors paired with their implementations, including private ones."""
+    rows = defaultdict(set)
+    for pkg in project.packages:
+        for name, bindings in project.images.header(pkg)['methods']:
+            if name not in nodes:
+                continue
+            # Core checks agreement on shared keys. Contributions can repeat
+            # across archives, and their order does not select an implementation.
+            table = rows[name]
+            table.add(encode(('default', bindings['hasDefault'])))
+            for kind in ('targets', 'receivers', 'families'):
+                table.update(encode((kind, key, target)) for key, target in bindings.get(kind, ()))
+    return rows
+
+
 def snapshot(root, features, binary, compiler, work, *, explain_calls=False, explain_steps=False):
     with checked_package(root, features, binary, compiler, work) as (session, project, inputs, receipts):
         packages = project.packages
@@ -48,7 +80,8 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
         images = project.images
         contracts = session.contract(packages, images, None)
         exports = dict(public_names(package.identity, images.logical_interfaces(packages), 'core'))
-        nodes = images.call_graph(packages, None)['nodes']
+        nodes = _review_nodes(project, exports)
+        dispatch = _dispatch_rows(project, nodes)
         workers, effects = {}, {}
         bindings = Workers(project) if explain_calls else None
         direct_calls = {} if explain_calls else None
@@ -58,6 +91,9 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
                 name = member['signature']['name']
                 effects[name] = member['effects']
                 digest = hashlib.sha256(encode(member).encode())
+                if rows := dispatch.get(name):
+                    for row in sorted(rows):
+                        digest.update(row.encode())
                 if key:
                     body = images.encoded_body(key)
                     digest.update(body.encode())
