@@ -364,7 +364,9 @@ logical-results = logical-result, { ",", logical-result } ;
 logical-body-results = logical-results | "if", logical-condition, "then", logical-results, "else", logical-results ;
 (* Set members must reduce to integer constants. *)
 logical-set-member = logical-bound ;
-(* A flat list uses whitespace between successive cells. *)
+(* A complete flat list uses whitespace between successive cells.
+   In an expression list, a member must not start with a cell, a gap
+   and a minus attached to digits. Write [5, -2, 9] or [(5 - 2), 9]. *)
 plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
           | catalog-name, "::", "[", CORE-NAME, CORE-NAME, { CORE-NAME }, "]" ;

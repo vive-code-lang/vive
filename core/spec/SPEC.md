@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.522 / contract 534.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b414816dcc29b7b931e7a88bcd6f9bb81f103eb0`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `860de6ab613f3392cc3ae1100d092b5c8881c2ba`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -5971,6 +5971,14 @@ File and package diagnostics translate linked symbols to source names.
 For a slot type mismatch, this includes an entry type that a peer imports
 under another name. Ordinary words in the message keep their spelling.
 
+A frame authority violation has code `S_FRAME_ORIGIN`, rule
+`S-FRAME-001` and category `semantic`. Preserve the actual argument
+location and the callee and supplying frame declarations when known.
+A Core row without a token column stays a row. The editor highlights
+that row in UTF-16 coordinates instead of inventing a first-column
+argument, and links declarations only when the documents are available.
+A more specific code such as `S_EFFECT` survives admission.
+
 The editor resolves a located diagnostic against indexed and open files. It chooses the longest known file name followed by a valid source address, including names with colons, spaces or digits. An open file supplies the URI, text and version used for its diagnostic. [Diagnostic publication](../../proofs/lean/ViveProofs/Diagnostics/Editor/Report.lean)
 
 Native [debug information](../design/debugging.md) maps selected instructions to their authored file and line through specialization. `--debug` retains worker frames except for explicit tail transfers. `--debug-info` permits inlining. Combined instructions can share a source site, eliminated instructions may have no address, and columns and variable types can refer to generated C. Public export names and ABI remain unchanged.
@@ -6197,10 +6205,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b414816dcc29b7b931e7a88bcd6f9bb81f103eb0/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/860de6ab613f3392cc3ae1100d092b5c8881c2ba/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show b414816dcc29b7b931e7a88bcd6f9bb81f103eb0:core/Vive/Core/Check.lean
+git show 860de6ab613f3392cc3ae1100d092b5c8881c2ba:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

@@ -2,9 +2,40 @@
 
 Use this record to upgrade from a pinned edition. Find the edition and contract revision at the top of your [Surface](../../surface/spec/SPEC.md) or [Core](../../core/spec/SPEC.md) reference, then review the newer entries for the shared rules your program uses. Each entry describes the interfaces and evidence at that revision. For the current target policy and executable clients, follow the [CPU release checks](CPU.md#release-checks).
 
-To use a draft program with language 1, [update the source by hand](../migration.md). References to automatic conversion in earlier entries describe a draft-only workflow.
+[Update a draft program](../migration.md). The checked preview supports only the stated draft pair. Earlier converters do not establish compatibility with language 1.
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
+
+## Draft 523 / contract 535 - Make source choices explicit before v1
+
+### Breaking source changes
+
+Under VC-002, VC-003, VC-012, S-LEX-001 and S-FRAME-001:
+
+- Indent statements with spaces. In a comma-separated set, use
+  `[5, -2, 9]` for three values or `[(5 -2), 9]` for subtraction.
+- Quote a mode word used as a name before another input in an unfinished
+  group. Use a comma before a new `view` group. Check arity and modes.
+- A discarded column cannot select a generic worker from a peer arm.
+  Pin the affected call or assign in each arm of a statement match.
+  Recheck edits and refusal at the chosen widths.
+
+[Migration and checked comparisons](../migration.md) -
+[Caller observations](../../surface/authoring/compatibility_trial.py)
+
+### Existing semantics and tool contracts
+
+VC-003 through VC-005 distinguish propagated refusal, explicit `fail`
+and faults. Ordinary `using` registrations and propagation-only handlers
+differ. A resource declaration does not register a disposer. A JSON loan
+result is a snapshot, not a live capability. Unquoted expression
+intrinsics keep their meaning; quote the colliding declaration to call it.
+
+Under VC-018, report frame authority failures as `S_FRAME_ORIGIN`, with
+available declaration sites. Use checked `show` for call edges and effects;
+`--declared` is a file-local repair query only. Successful package edit
+proposals carry revision evidence and require rechecking before publication.
+This draft does not lock language 1 or change the native ABI.
 
 ## Draft 522 / contract 534 — Check frame ownership before a call copies or lends a place
 
@@ -12647,3 +12678,5 @@ Interface review at `11273447c79ab84f6bff055d5079e081e3060c29`: Reviewed the pre
 Interface review at `852a421ee70f72d1aae6288790294cab137095c6`: Reviewed Surface lexical selection through nested workers and fragments. An alias keeps its original place. Forwarded operands, imported helpers, assembled names and result lenders keep their supplying scope even when spellings coincide. Logical calls reborrow a shared reference or slice passed both explicitly and by capture. Core correspondence follows the same slots. This corrects compiler behavior without changing the grammar, handwritten Core or the ABI. Rebuild affected callers and suppliers together.
 
 Interface review at `b414816dcc29b7b931e7a88bcd6f9bb81f103eb0`: Reviewed frame identity checks before generated copies, loans, captures and exclusive child slices, shared parallel views of one imported frame, and package format 11 for suppliers packed before these checks.
+
+Interface review at `860de6ab613f3392cc3ae1100d092b5c8881c2ba`: Review VC-002 through VC-005, VC-012 and VC-018 for list and mode ambiguity, discarded worker evidence, cleanup, lexical identity and semantic sites. Include package discovery, checked migration, installed preview selection and their public controls. No native ABI change or production syntax lock.

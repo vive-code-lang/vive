@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.522 / contract 534<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b414816dcc29b7b931e7a88bcd6f9bb81f103eb0">b414816</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.523 / contract 535<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/860de6ab613f3392cc3ae1100d092b5c8881c2ba">860de6a</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -259,7 +259,7 @@ pub proc advance:Pair
   a, b = b, u8(n)
 </code></pre>
 <p>Here <code>=</code> includes all live inputs. An empty mask such as <code>ok()</code> or <code>err()</code> leaves no slots live. A simultaneous assignment evaluates each expression in its destination type before publishing the row. With <code>a = 11</code> and <code>b = 12</code>, passing 5 writes 12 and 5. Passing 256 refuses and leaves the original values intact. Use <code>move source</code> to consume an owner during evaluation. An indented body succeeds at its end. Use <code>return</code> to succeed earlier or <code>fail</code> to refuse. Assign the required slots before taking an exit. Both exits close scoped resources. <a href="../../core/tests/integration/source_forms/logical_calls/declarations.py">Shared masks and staged writes</a></p>
-<p>A suffix <code>?</code> marks a vacant typed slot in a mask header. For example, <code>(val x:word, low? high?:word) ok(=, low, high) err(=, low)</code> starts with two vacant words. Writing <code>low = 7</code> then <code>fail</code> returns the first and leaves the second vacant. A type and leading <code>val</code>, <code>view</code> or <code>edit</code> apply to every name in a group. Exit masks and named frame states determine custody. Only a role header accepts <code>take</code>. In any indented header, use <code>view</code> for read-only access. To lead a shared type group with a literal mode name or <code>read</code>, quote the name in backticks. A comma ends that group. A name alone, including <code>val</code>, reserves a vacant slot whose type can be supplied on the exit. In <code>ok(err)</code> the slot is named <code>err</code>.</p>
+<p>A suffix <code>?</code> marks a vacant typed slot in a mask header. For example, <code>(val x:word, low? high?:word) ok(=, low, high) err(=, low)</code> starts with two vacant words. Writing <code>low = 7</code> then <code>fail</code> returns the first and leaves the second vacant. A type and leading <code>val</code>, <code>view</code> or <code>edit</code> apply to every name in a group. Exit masks and named frame states determine custody. Only a role header accepts <code>take</code>. In any indented header, use <code>view</code> for read-only access. Quote a mode name or <code>read</code> in backticks before another input name, even inside a shared type group. A comma ends that group. A name alone, including <code>val</code>, reserves a vacant slot whose type can be supplied on the exit. In <code>ok(err)</code> the slot is named <code>err</code>.</p>
 <p>The <a href="../BUILDING.md#call-the-frontend-from-a-tool"><code>api</code> query</a> of a physical module includes the frame of each public
 <code>proc</code> and <code>method</code>. A method's declared inputs and both exits contribute
 to the module fingerprint. Types named only on an exit also enter the
@@ -695,9 +695,13 @@ For example, the newline separates the two input groups here.</p>
 <p>A leading <code>view</code> in a logical input group requests ordinary read access
 for each place. This also overrides a mode inherited from <code>signature edit:</code>.
 The type stays the same. For example, <code>view g:Group</code> and <code>g:Group</code> each
-declare one input. <code>view:Group</code> names a place, and <code>g view x:Group</code>
-names three. To declare two inputs named <code>view</code> and <code>g</code> in that order,
-write <code>view:Group, g:Group</code>.</p>
+declare one input. <code>view:Group</code> names a place. A mode word followed by an
+input name MUST start a group, including in an indented mask header.
+A comma or a completed type ends a group. In an unfinished group,
+<code>g view x:Group</code> is ambiguous and rejected. Write <code>g `view` x:Group</code>
+for three names, or <code>g:Group, view x:Group</code> for two. Quote <code>read</code> to use
+it as a name in this position; it is not a mode. Field selections and
+result lists do not introduce input modes.</p>
 <p>An input group with <code>=integer</code> MUST contain one name. For example,
 <code>fn choose(object, mode=1)</code> keeps <code>object</code> required under <code>places: word</code>.
 Both <code>object mode=1</code> and <code>object mode:word=1</code> are invalid. For two
@@ -950,7 +954,7 @@ fn add_sample(..Weighted)
   total += value * weight
 </code></pre>
 <p>A static loop can declare <code>signature Pair{i}(edit row{i}:mutbytes, size{i}:word)</code> for each index. A procedure can then take <code>..Pair0, ..Pair1</code> in order. <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Input groups and both exits</a> · <a href="../../proofs/lean/ViveProofs/Parser/Headers/InputGroups.lean">Substitution proof</a></p>
-<p>A logical procedure or named signature can list its input groups directly after its name. In <code>fn grow edit cap val shift</code>, <code>cap</code> names the caller's edited place and <code>shift</code> names a detached value. A mode begins a new group. A type annotation, field selection or named splice completes a group. For example, <code>fn inspect ..Bounds row(first last) limit</code> takes the inputs of <code>Bounds</code>, the record <code>row</code> whose fields it selects, and an ordinary <code>limit</code>. A comma can end a group explicitly, including when an ordinary input follows untyped edited names. Grouped names before a type annotation share that type. Procedures with empty frames can use <code>()</code>. The reader normalizes both header forms before expanding named inputs, so they share the same type defaults, ownership on both exits and caller ABI.</p>
+<p>A logical procedure or named signature can list its input groups directly after its name. In <code>fn grow edit cap val shift</code>, <code>cap</code> names the caller's edited place and <code>shift</code> names a detached value. In this direct form, <code>edit</code>, <code>take</code> and <code>val</code> can begin a new group without a comma. Write a comma before <code>view</code> when the previous group is unfinished, or quote it to name an input. A type annotation, field selection or named splice completes a group. For example, <code>fn inspect ..Bounds row(first last) limit</code> takes the inputs of <code>Bounds</code>, the record <code>row</code> whose fields it selects, and an ordinary <code>limit</code>. A comma can end a group explicitly, including when an ordinary input follows untyped edited names. Grouped names before a type annotation share that type. Procedures with empty frames can use <code>()</code>. The reader normalizes both header forms before expanding named inputs, so they share the same type defaults, ownership on both exits and caller ABI.</p>
 <p>Both exits accept groups of names sharing a type. After <code>-&gt;</code>, an annotation
 applies to every name in the group. After <code>!</code>, it applies to the last name
 and all earlier names without a declared type. In
@@ -1891,6 +1895,12 @@ supplies the first input. <a href="../../proofs/lean/ViveProofs/Parser/Arguments
 <code>(..0)</code> initializes one value of the expected type. In a call to
 <code>fn sum(n:word, k:word=3)</code>, <code>sum((..0))</code> leaves the default of <code>k</code>
 in effect. The range in <code>sum(..0)</code> supplies zero at both positions.</p>
+<p>Trailing positional operands bind from the end of the signature.
+With <code>total(price units:word)</code>, <code>total(.., 5)</code> supplies <code>units</code>.
+Adding <code>fee:word=7</code> at the end moves the <code>5</code> to <code>fee</code>, even if the
+caller still checks. Use <code>total(.., units: 5)</code> to keep that binding.
+Review the expanded call after changing a dependency. A literal equal
+to a default does not prove the caller omitted the argument.</p>
 <p>The range <code>..source</code> supplies matching fields of that record,
 including named projections of nested fields. A qualified input
 uses its published path. For an input named <code>price.base</code>,
@@ -2148,7 +2158,8 @@ For a child returning a pair, <code>_ last = await child</code> consumes its
 observation and writes the second result to <code>last</code>.
 Tuple expressions still run in order, including those at discarded positions.
 In <code>_ middle _ := match tag</code> or <code>_ middle _ = match tag</code>, all
-<a href="#match-values">yielding arms</a> determine the discarded slots' types.
+<a href="#match-values">yielding arms</a> determine common storage for discarded slots.
+A discard MUST NOT select a worker using type information from another arm.
 If one arm supplies a scalar value and another selects between scalar
 loans, use both referent types when resolving a common width. An assignment selects the outer writable places before
 an arm can shadow their names. A discard cannot be read and grants no
@@ -2570,7 +2581,11 @@ result is <code>bool</code>. To select bits, convert it first, as in
   or static bindings can use spaces. Keep each minus sign next to
   its digits. A typed static binding stays one member in a generated
   procedure. After <code>static k := word(2)</code>, <code>[k -2]</code> contains 2 and −2.
-  Write <code>[(k - 2)]</code> for the single member 0.
+  Write <code>[(k - 2)]</code> for the single member 0. An expression list MUST NOT
+  start a member with a plain cell followed by a gap and a minus attached
+  to digits. For example, adding <code>, 9</code> to <code>[5 -2]</code> gives an invalid
+  list, not a subtraction. Write <code>[5, -2, 9]</code> for three members or
+  <code>[(5 - 2), 9]</code> for two. <code>5-2</code> and <code>5 - 2</code> remain subtraction.
   <a href="../../core/tests/integration/source_forms/logical_calls/families.py">Generated set example</a>
   Use commas for expressions. For example, <code>x in [u8(255) +% 1, 7]</code>
   tests for zero or seven. Each expression uses the same integer widths
@@ -2654,8 +2669,15 @@ duplicate tag at its label and a missing tag at the start of the match.
 <p>A <code>static for</code> body can start with <code>return match tag</code>. Each arm can use
 the current row.</p>
 <p>Use <code>a b := match tag</code> to bind two results or <code>a b = match tag</code> to
-update two known places. In either form, a discarded <code>_</code> result has the
-same inferred type and evaluation order as a new local in that position.
+update two known places. In either form, a discarded <code>_</code> result still
+needs common storage and is evaluated in order. With multiple yielding
+arms, worker types MUST be determined without consulting discarded
+positions in other arms. The worker's inputs, explicit type arguments,
+retained results, receiving places and independent defaults can supply
+the same types. Otherwise the compiler rejects the match. Pin the
+affected call, not just its peer, or assign separately in each arm of
+a statement match. A discarded result can still affect conversion,
+refusal, edits or dispatch. This rule applies even to a pure worker.
 Each yielding arm supplies both values in order
 or forwards a single call with both results. For example, an arm can
 end in <code>yield move item, count</code>. A shared annotation in <code>a b:T := match tag</code>
@@ -2682,7 +2704,7 @@ If the third arm instead starts with <code>.(n)</code> and no typed peer
 or destination supplies a numeric type, name it, for example
 <code>u8(n)</code>. Give explicit type arguments and compatible peers to
 select wider workers. See the <a href="../../core/tests/integration/source_forms/logical_calls/results.py">linked result example</a>.</p>
-<p>In a match that infers a tuple, each record or array position first contributes its independently determined fields. These can fix type arguments shared with other results of a forwarded call. A type parameter in a written type argument, operand or receiving place belongs to the enclosing declaration even if a worker parameter has the same name. Each scalar occurrence of a fixed argument can widen independently. Linked scalar positions can also determine a field left open by the arms, before literals take their default types. When their supplied domains conflict, the receiving positions must agree on a fallback type. Otherwise specify a worker type argument. In an assignment, a record or array in a discarded position can also contribute field types. A declared scalar can supply a missing conversion type even when a discarded field contains an untyped literal. Resolving that conversion preserves the types supplied by other fields of the product. A slice, view or container such as a buffer can likewise determine its element type. Records, arrays, slices, views and containers need a common type at each result position, including loans to them and positions discarded with <code>_</code>. Use explicit type arguments when the common fields are underdetermined. If different arms need different types for a discarded result, put each assignment inside a statement match. <a href="../../core/tests/integration/source_forms/logical_calls/results.py">Tuple and field example</a></p>
+<p>In a match that infers a tuple, each record or array position first contributes its independently determined fields. These can fix type arguments shared with other results of a forwarded call. A type parameter in a written type argument, operand or receiving place belongs to the enclosing declaration even if a worker parameter has the same name. Each scalar occurrence of a fixed argument can widen independently. Linked scalar positions can also determine a field left open by the arms, before literals take their default types. When their supplied domains conflict, the receiving positions must agree on a fallback type. Otherwise specify a worker type argument. A discarded record or array must have a common storage type. Its fields cannot select a worker in another arm. A declared scalar can supply a missing conversion type even when a discarded field contains an untyped literal. Resolving that conversion preserves the types supplied by other fields of the product. A slice, view or container such as a buffer can likewise determine its element type. Records, arrays, slices, views and containers need a common type at each result position, including loans to them and positions discarded with <code>_</code>. Use explicit type arguments when the common fields are underdetermined. If different arms need different types for a discarded result, put each assignment inside a statement match. <a href="../../core/tests/integration/source_forms/logical_calls/results.py">Tuple and field example</a></p>
 <p>A field or indexed element contributes its stored type even when the arm
 constructs the record or array. This also applies inside a conditional
 in a tuple, in either arm order.
@@ -2700,7 +2722,12 @@ the lookup of <code>rates[i]</code> refuses.
 <a href="../../core/tests/integration/source_forms/logical_calls/results.py">Tuple example</a></p>
 <p>A guard can test several predicates in order, as in <code>guard start &lt;= end, end &lt;= src.len else short</code>. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, <code>2 | 5 | 6 =&gt; return 1</code> selects one result for three color-space identifiers, and <code>"Blob" | "Boolean" =&gt; return 1</code> classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.</p>
 <p>Conditions in <code>if</code>, <code>while</code>, <code>until</code>, <code>where</code> and <code>guard</code> require <code>bool</code>, as do operands of <code>!</code>, <code>&amp;&amp;</code> and <code>||</code>. A shared <code>&amp;bool</code> supplies its value when the operand is evaluated. A scalar receiver reads an explicit loan expression at the same point as a named loan, <a href="../../core/tests/integration/source_forms/logical_calls/native_values.py">before any later operand edits its origin</a>. Write <code>n != 0</code> or <code>n == 0</code> to test an integer. Each reached operand is evaluated once. A predicate or a choice between two Booleans infers <code>bool</code> in an untyped local. A structural integer that admits 0 and 1 can receive a Boolean as 0 for false or 1 for true. This applies to predicates, places and a call’s sole fresh result on success. To use a Boolean in a nominal integer domain, write a conversion such as <code>Code(ready)</code> or <code>Code(x &gt; 0)</code>. <code>if !ready()</code> negates the returned Boolean and propagates refusal. <code>if !try ready()</code> tests for refusal.</p>
-<p><code>guard i &lt; limit</code> takes the procedure’s refusal exit when the test fails. <code>guard i &lt; limit else exhausted</code> sends failure to a local label. <code>guard i &lt; limit -&gt; inside, exhausted</code> names both successors. Checked assignment publishes its destination after the right-hand side succeeds, including when the destination occurs in the expression.</p>
+<p><code>guard i &lt; limit</code> propagates refusal when the test fails. An active
+<a href="#release-owners-on-refusal">refusal handler</a> can recover into success.
+<code>guard i &lt; limit else exhausted</code> sends failure to a local label.
+<code>guard i &lt; limit -&gt; inside, exhausted</code> names both successors. Checked
+assignment publishes its destination after the right-hand side succeeds,
+including when the destination occurs in the expression.</p>
 <h3 id="select-word-arithmetic-and-floating-precision">Select word arithmetic and floating precision</h3>
 <p>In call position, <code>word</code>, <code>u8</code>, <code>i8</code>, <code>u16</code>, <code>i16</code>, <code>u32</code>, <code>i32</code>,
 <code>u64</code>, <code>i64</code>, <code>f32</code> and <code>f64</code> denote built-in conversions. An unqualified
@@ -3819,6 +3846,45 @@ To pass a directly anchored position with its view to another call, bind
 <code>view := &amp;item</code> or <code>view:word[] := [n]</code> and use <code>view</code> in both calls.
 A second <code>&amp;item</code> is a different descriptor.</p>
 <h3 id="release-owners-on-refusal">Release owners on refusal</h3>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Event in a logical procedure</th>
+<th>Where control goes</th>
+<th>What happens to cleanup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>False bare <code>guard</code> or ordinary propagated refusal</td>
+<td>The active <code>on fail</code> chain, then the refusal exit unless a handler transfers control</td>
+<td>Runs applicable <code>using on fail</code> and ordinary registrations as scopes are left</td>
+</tr>
+<tr>
+<td>Refusal evaluating an earlier argument</td>
+<td>Propagates before the callee starts; later operands do not run</td>
+<td>Earlier edits remain; the enclosing propagation rules apply</td>
+</tr>
+<tr>
+<td>Callee refusal caught by <code>match try</code></td>
+<td>The <code>err</code> arm receives the declared refusal values</td>
+<td>The caller has not propagated merely by entering the arm</td>
+</tr>
+<tr>
+<td>Explicit <code>fail</code>, including an inline <code>or fail</code></td>
+<td>Directly to the procedure's refusal exit</td>
+<td>Skips <code>on fail</code> and <code>using on fail</code>; closes ordinary registrations</td>
+</tr>
+<tr>
+<td>Worker fault</td>
+<td>Unwinds frames without passing through a refusal handler</td>
+<td>Closes ordinary registrations, not refusal-only handlers</td>
+</tr>
+</tbody>
+</table></div>
+<p>Ordinary <code>using</code> registrations close in reverse order on every scope
+exit, including success. Neither propagation nor cleanup rolls back
+writes. See <a href="../../core/tests/integration/source_forms/propagate.py">the Reference and native observations</a>.</p>
 <p>A direct call can inherit the absence of refusal through local helpers
 and through a dependency whose checked interface excludes refusal. The checker can then admit a live output across the
 call. This requires a fixed implementation and a complete set of operands.
@@ -4868,9 +4934,9 @@ the same definitions through a compiled archive.
 field spelling as an immutable byte literal. The argument must be a named
 record place followed by one or more visible fields. For example,
 <code>nameof(row.stats.mean)</code> supplies <code>"mean"</code> after checking the whole path
-against the declared types. No value is read. An explicit callable or
-record constructor named <code>nameof</code> takes precedence. A static loop can
-supply the field name in an authored order.</p>
+against the declared types. No value is read. To call a procedure or
+constructor of that name, quote it: <code>`nameof`(value)</code>. A static
+loop can supply the field name in an authored order.</p>
 <pre><code class="language-text">record Limits&lt;T&gt; low:T high:T derive copy forget
 codes Label lookup label_id
   low high
@@ -5092,8 +5158,9 @@ is 15 and <code>f32.nan.high</code> is <code>0x7fc0</code>. The same
 list members use the visible type aliases and domains. In an imported
 fragment, literal type names belong to the defining file. A type
 supplied as an argument belongs to the caller, including inside an
-application such as <code>Alias&lt;T&gt;</code>. A visible constructor or procedure
-takes precedence over a built-in of the same name. Declaration and
+application such as <code>Alias&lt;T&gt;</code>. An unquoted intrinsic expression keeps
+its built-in meaning even when a procedure or constructor has the same
+name. Quote the declaration's name to call it instead. Declaration and
 assembly expansion can use built-in types. Runtime places and unbound
 type parameters cannot supply static values.</p>
 <p>After row substitution, a qualified code member such as <code>Op::Copy</code>
@@ -5403,6 +5470,11 @@ bindings.</p>
 </section><section class="chapter"><h2 id="source-text-and-grammar">Source text and grammar</h2>
 <p><a id="s-lex-001"></a>
 <strong>S-LEX-001 - Tokens.</strong> Source must be valid UTF-8. An unquoted identifier starts with an ASCII letter or underscore, followed by ASCII letters, digits or underscores. Case is significant. Line breaks end statements and indentation groups them into blocks. A bare semicolon is a syntax error. <code>#</code> and <code>//</code> comments end at the next newline. <code>/*</code> comments end at the next <code>*/</code> and do not nest. Comments separate tokens even in an import or a header. They preserve line breaks and character columns. Keep a top-level declaration in column 1 by placing a leading comment on its own line. Markers inside quotes or literal assembly instructions are data. The lexer chooses the longest token.</p>
+<p>Use spaces for indentation. A tab in the leading margin is a syntax
+error. Tabs inside comments or quoted data and tabs separating tokens
+after the margin are not indentation. Source positions count Unicode
+scalar values, not bytes or terminal cells. Editor adapters convert
+these positions to the negotiated protocol coordinates.</p>
 <p>In Surface, quote each hyphenated identifier in full with backticks
 at its declaration and every use. This rule also applies to names
 emitted by templates. For example, declare <code>pub type `Lane-2` = u8</code>
@@ -5832,7 +5904,9 @@ logical-results = logical-result, { &quot;,&quot;, logical-result } ;
 logical-body-results = logical-results | &quot;if&quot;, logical-condition, &quot;then&quot;, logical-results, &quot;else&quot;, logical-results ;
 (* Set members must reduce to integer constants. *)
 logical-set-member = logical-bound ;
-(* A flat list uses whitespace between successive cells. *)
+(* A complete flat list uses whitespace between successive cells.
+   In an expression list, a member must not start with a cell, a gap
+   and a minus attached to digits. Write [5, -2, 9] or [(5 - 2), 9]. *)
 plain-set-member = INT | IDENT | &quot;-&quot;, INT ;
 plain-set = &quot;[&quot;, plain-set-member, plain-set-member, { plain-set-member }, &quot;]&quot;
           | catalog-name, &quot;::&quot;, &quot;[&quot;, CORE-NAME, CORE-NAME, { CORE-NAME }, &quot;]&quot; ;
@@ -7286,14 +7360,14 @@ pub fn redeem_match(n:word):word
 <strong>S-OWNER-007 - Duties tied to a view.</strong> The duty and its associated view must refer to the same backing. A caller cannot substitute another view with identical contents or the same nominal type. Any move, return or final operation must preserve the checked association until the duty is settled. <a href="../tests/operations/retire/README.md">A private permit</a> · <a href="#vc-005">Loan origins</a></p>
 <p><a id="s-owner-001"></a></p>
 <h4 id="declaring-cleanup-for-an-owner">Declaring cleanup for an owner</h4>
-<p><strong>S-OWNER-001 - Finalization.</strong> The defining module determines which operation can dispose of a nominal resource. An implicit drop requires a disposer for every live field of a product and every possible alternative of a variant. An operation that can return an owned retry value or pending duty requires explicit handling of that exit. It cannot serve as an unconditional drop. See <a href="#keeping-a-host-allocation-alive">native disposers</a> and <a href="../../core/spec/SPEC.html#disposal-and-fault-cleanup">Core fault cleanup</a>.</p>
+<p><strong>S-OWNER-001 - Finalization.</strong> A nominal resource declaration alone does not install a finalizer. The defining module determines which operation can dispose of the resource. An implicit drop requires a disposer for every live field of a product and every possible alternative of a variant. An operation that can return an owned retry value or pending duty requires explicit handling of that exit. It cannot serve as an unconditional drop. See <a href="#keeping-a-host-allocation-alive">native disposers</a> and <a href="../../core/spec/SPEC.html#disposal-and-fault-cleanup">Core fault cleanup</a>.</p>
 <p><a id="candidate-scope-cleanup"></a>
 <a id="s-owner-012"></a>
 <a id="s-owner-013"></a>
 <a id="s-owner-014"></a>
 <a id="s-owner-015"></a>
 <a id="s-owner-016"></a>
-<strong>S-OWNER-012 through S-OWNER-016 - Lexical cleanup.</strong> <code>using</code> registers disposal when initialization succeeds. <code>using on fail</code> registers disposal only on the refusal path. A scope exit closes the affected registrations in reverse order. An escaping fault closes plain registrations in each suspended caller before releasing its other retained owners. A loop transfer leaves only the scopes between the current statement and its target. End conflicting loans before releasing their backing. <a href="#scoped-disposal">Scoped disposal</a> · <a href="#release-owners-on-refusal">Refusal handlers</a></p>
+<strong>S-OWNER-012 through S-OWNER-016 - Lexical cleanup.</strong> <code>using</code> registers disposal when initialization succeeds. <code>using on fail</code> registers a propagation handler, not an unconditional drop on every refusal exit. A scope exit closes the affected registrations in reverse order. An escaping fault closes plain registrations in each suspended caller before releasing its other retained owners. A loop transfer leaves only the scopes between the current statement and its target. End conflicting loans before releasing their backing. <a href="#scoped-disposal">Scoped disposal</a> - <a href="#release-owners-on-refusal">Control and cleanup table</a></p>
 <p>When cleanup can itself fail, handle its outcomes explicitly. Choose which error to return and who owns any retry value. The <a href="examples/scoped-duty-matches.vive">two-lease example</a> shows both choices. <code>run_keep</code> preserves an earlier error. <code>run_replace</code> lets a later close error replace it. Both close the inner lease first. The <a href="examples/ordinary-duty-matches.vive">recursive version</a> can refuse with every lease live, after one close, or after the last close. The <a href="examples/resource-record-site.vive">record example</a> keeps an independent copy across a match and closes the lease even if a selected field refuses.</p>
 <p>Each procedure removes its earlier handler with <code>on fail fail</code> before transferring the handle to <a href="examples/support/leases.vive">the worker that closes it</a>. A later refusal must leave that handle alone. Normal cleanup checks the provider’s payload. The handler for an already propagating refusal ignores both status and payload, then resumes the refusal. The <a href="../tests/component/test_resource_record_sites.py">replay</a> checks returned values with finite provider replies and checks close order and physical handle counts with a native C provider.</p>
 <p><a id="inspecting-and-emitting-a-private-operation"></a></p>
@@ -8953,7 +9027,7 @@ The method's <code>@`else`</code> grant names that input in the generated
 worker and the saved Core procedure. Named calls use the method's labels.</p>
 <p>In a logical procedure, <code>using task:Read := fn</code> declares a stored
 function and registers <code>using task</code> after construction. The variant
-<code>using on fail task:Read := fn</code> registers cleanup only on refusal.
+<code>using on fail task:Read := fn</code> registers cleanup on propagation, not on explicit <code>fail</code>.
 The callable and its captures must permit disposal and remain live
 on every exit that runs the cleanup.
 An indented function body belongs to the stored callable. Later
@@ -9625,7 +9699,7 @@ standard output anchors imports in the working directory.</p>
 <p>In an editor diagnostic, a file name can contain colons, spaces or digits. The server uses the longest known path with a valid source address after it and publishes a diagnostic for an open file against its current text and version. <a href="../../proofs/lean/ViveProofs/Diagnostics/Editor/Choice.lean">Document choice</a></p>
 <p>Native <a href="../../core/design/debugging.md">debug information</a> maps selected instructions to their authored file and line through specialization. <code>--debug</code> retains worker frames except for explicit tail transfers. <code>--debug-info</code> permits inlining. Combined instructions can share a source site, eliminated instructions may have no address, and columns and variable types can refer to generated C. Public export names and ABI remain unchanged.</p>
 <p>The <a href="../../editors/vive/README.md">language server</a> resolves visible symbols through checked declarations. With <code>--project DIR</code> it uses the package's modules, features, selected implementations and archived contracts. Unsaved editor contents take precedence over disk. A versioned edit proposal does not write the file or buffer. An archive can supply a signature without a navigable definition.</p>
-<p>Diagnostics identify an originating source span, rule/contract ID, relevant prior declaration/transition and a stable error category. Surface token errors use the lexical source site, including its column before static blocks are dedented. Generated Core errors are mapped back to the Surface operation and preserved as diagnostic detail. A suggestion is not an automatic semantic change. Structured edits must preserve comments, names, visibility and the canonical source meaning.</p>
+<p>Report the originating source span and the most specific known category. Use a row when no trustworthy token position is available. Preserve relevant declaration sites when known. A frame authority mismatch is <code>S_FRAME_ORIGIN</code>, rule <code>S-FRAME-001</code>, category <code>semantic</code>, not a syntax error. Its related rows identify the requested parameter and the supplying frame when available. A Core rejection with no more specific code uses <code>S_CORE_REJECTED</code> on the wire. Surface token errors use the lexical source site, including its column before static blocks are dedented. Generated Core errors are mapped back to the Surface operation and preserved as diagnostic detail. A suggestion is not an automatic semantic change. Structured edits must preserve comments, names, visibility and the canonical source meaning.</p>
 <p>A Reference fault reports the recorded file and line and the procedure’s source name. Import qualification and generic specialization retain the lexical name for this message. The issuing frame also identifies the selected worker symbol. <a href="../../proofs/lean/ViveProofs/Diagnostics/Specialization/Restored.lean">Source of the name</a></p>
 <p>Adapter selection for an exclusive slice or resident edit reports a missing procedure at the requesting instruction or binding. A signature diagnostic uses the declaration site, and a rejected operation uses its own site. <a href="../../proofs/lean/ViveProofs/Diagnostics/SliceIssues/Origin.lean">Selection diagnostics</a></p>
 <p>The CLI must distinguish syntax, type and admission errors, unsupported capabilities, Reference limits, runtime outcomes and host failures. Use <code>./surface/vive</code> for standalone Surface modules and <code>./vive</code> for project directories. The <a href="../BUILDING.md">build guide</a> lists the commands for each source form.</p>
@@ -9669,8 +9743,11 @@ supply such a case as input, even inside another product or variant.</p>
 <p>For an input <code>&amp;T</code> or <code>T[]</code>, Reference borrows a snapshot of one value or
 an array of values, respectively. Each <code>T</code> must meet the same construction,
 copying and forgetting requirements as a by-value input. The borrowed
-storage lives for the call. A fresh reference or slice cannot be published
-as a JSON result.</p>
+storage lives for the call. On success or refusal, Reference can report a
+fresh loan as a snapshot taken before releasing that storage. A reference
+gives its value, a slice gives an array and a byte or typed window gives
+a <code>hex:</code> string including any padding. No pointer, lifetime, or authority
+to edit the original storage crosses the JSON boundary.</p>
 <p>A <code>view&lt;T&gt;</code> or <code>mutview&lt;T&gt;</code> input uses a <code>hex:</code> byte region with the
 checked C layout of publicly constructible, copyable and forgettable <code>T</code>.
 A partial final element fails binding. The element count is the byte
@@ -10435,5 +10512,5 @@ and keep the existing approvals while checking each client.</p>
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: b414816dcc29b7b931e7a88bcd6f9bb81f103eb0 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 860de6ab613f3392cc3ae1100d092b5c8881c2ba -->
 </body></html>
