@@ -275,8 +275,8 @@ private def insertedNumeral? (sites : Array RowOrigin) (ts : Array Token) (i : N
   unless literal do
     guard (t.text == "(" || ts[i+1]!.text == "(")
     let prev := ts[i-1]!.text
-    guard (prev == "[" || ((prev == ")" || prev == "]" || prev.front.isDigit || placeWord prev) &&
-      Column.separated ts i))
+    guard (prev == "[" || prev == "," ||
+      ((prev == ")" || prev == "]" || prev.front.isDigit || placeWord prev) && Column.separated ts i))
   let row ← sites[t.sourceLine-1]?
   let inside := fun (k : Token) => Replacement.read row.changes row.cache (k.sourceColumn-1)
     false fun _ _ offset => t.sourceColumn + offset == k.sourceColumn

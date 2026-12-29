@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
+import Vive.Surface.Frame.Logical.SetList
 import Vive.Surface.Intrinsic.Values
 import Vive.Surface.IntegerOp
 import Vive.Surface.Syntax.Lists
@@ -168,10 +169,11 @@ def Cursor.memberSign (c : Cursor) :=
 
 def Cursor.ambiguousMember (c : Cursor) : Bool :=
   let i := c.memberSign
-  let sign := c.tokenAt i
-  sign.text == "-" && c.tokenAt.text != "(" &&
-    (c.tokenAt (i-1)).atEnd (fun line col => sign.line != line || col < sign.column) &&
-    sign.signsNumber (c.tokenAt (i+1))
+  if h : i+1 < c.tokens.size then
+    c.tokens[i].signsNumber c.tokens[i+1] && Column.separated c.tokens i &&
+      -- Unquoted expression prefixes are not names here.
+      !(c.tokenAt.text matches "if" | "await") && Frame.Logical.SetList.cellHead c.tokens c.pos
+  else false
 
 def checkMemberStart : Parse Unit := do
   let c ← get

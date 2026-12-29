@@ -285,6 +285,26 @@ pub fn caller(x:word):word
                     self.assert_rejected([VIVE, "check", self.source], "ambiguous set member",
                                          "comma", "parenthesize")
 
+    def test_signed_set_members_require_a_plain_first_cell(self):
+        src = """family Sets()
+  static bottom := i8(-128)
+  pub fn caller(x:i8) -> complement negated difference:word
+    static picked := i8(4) in [if -2 == -2 then 4 else 6, 9]
+    guard picked && i8(-2) in [bottom -2]
+    guard i8(3) in 5 -2..=7 -2
+    return x in [~ -2, 9], x in [9, - ~ -2], x in [- 5 -2, 9]
+instantiate Sets()
+"""
+        fn = self.export(src, [c.c_int8])
+        for value, expected in [(1, (1, 0, 0)), (-1, (0, 1, 0)), (-7, (0, 0, 1)),
+                                (-2, (0, 0, 0)), (9, (1, 1, 1))]:
+            self.assertEqual(observe(fn, value), expected)
+        self.check_framed("sourceProgram")
+        for members in ("bottom -2, 9", "9, bottom -2", "9,bottom -2"):
+            with self.subTest(members=members):
+                self.source.write_text(src.replace("[bottom -2]", f"[{members}]"))
+                self.assert_rejected([VIVE, "check", self.source], "ambiguous set member")
+
     def test_membership_preserves_integer_values(self):
         src = r"""domain Count = 1..=9
 pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
