@@ -10,6 +10,7 @@ from .build import compiler_binary
 from .compiler import package_compiler
 from .manifest import encode, public_names
 from .bindings import Workers
+from .layouts import WorkerLayouts
 from .review import checked_package, checked_steps, verify
 
 
@@ -68,6 +69,7 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
         # Effects and call edges use the checked worker, even for an aliased slice.
         exports = {label: principals.get(name, name) for label, name in names}
         nodes = images.call_nodes(packages, project.call_index, roots)
+        layouts = WorkerLayouts(project, nodes)
         dispatch = _dispatch_rows(project, nodes)
         workers, effects = {}, {}
         bindings = Workers(project) if explain_calls else None
@@ -81,10 +83,11 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
                 if rows := dispatch.get(name):
                     for row in sorted(rows):
                         digest.update(row.encode())
+                checked = None
                 if key:
                     body = images.encoded_body(key)
                     digest.update(body.encode())
-                    if explain_calls or explain_steps:
+                    if explain_calls or explain_steps or layouts.needs_body(body):
                         checked = json.loads(body)
                     if explain_steps:
                         steps[name] = checked_steps(checked)
@@ -92,6 +95,7 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
                         calls = list(_direct_calls(checked, bindings))
                         if calls:
                             direct_calls[name] = calls
+                layouts.update(digest, member, checked)
                 workers[name] = digest.digest()
         providers = {p.identity: p.providers for p in packages if p.providers}
         return Snapshot(package.identity, contracts, providers, exports, effects, nodes, workers, inputs,

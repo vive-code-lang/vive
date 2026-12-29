@@ -28,7 +28,11 @@ The two compilers check the same selected dependencies and library
 sources. The preview compares checked public contracts, providers,
 worker bodies, effects, bindings, slots and both exits. Swapping the
 private workers bound to `price<u8>` and `price<u16>` changes `price`
-even if both worker bodies stay the same. A difference returns status 1
+even if both worker bodies stay the same. If `width<T>()` returns
+`sizeof<T>()`, changing the only field of a private `Cell` from `u16`
+to `u32` also changes a caller of `width<Cell>()`. Inspect
+`changed_workers` even when `changed_steps` is empty.
+A difference returns status 1
 and blocks application; rejection or stale inputs return
 2. A successful comparison does not qualify a new SDK, prove native
 behavior or test a foreign implementation. Run the original clients on

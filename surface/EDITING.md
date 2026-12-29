@@ -294,6 +294,9 @@ execution trace or a proof that unchanged slots have the same values.
 Check `changed_providers` even if the public contract stayed fixed.
 `changed_workers` compares origins, checked bodies, call edges and the
 worker selected for each bound type tuple, including private targets.
+It follows checked record layouts through fields and type arguments.
+Changing a private `Cell` can change the result of `width<Cell>()`
+even when the open worker's instructions have not changed.
 `affected_callers` walks the previous and proposed graphs,
 including dispatch alternatives. Names use the declaring file and source
 name; a move can appear on both sides. This is a review list, not an exact
