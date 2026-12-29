@@ -87,6 +87,75 @@ The report identifies the tested compiler. Inspect both Reference and
 native results against the independent expectations. These cases cover
 specific source paths, not every expansion or the entire release suite.
 
+### Compare public controls
+
+From the repository root, use the [authoring dependencies](requirements.txt),
+Clang and absolute paths to installed compilers. Each client writes a JSON
+report. Preserve failures, the exact compiler revisions and the report
+alongside the process exit status.
+
+```sh
+python3 surface/authoring/compatibility_trial.py --before "$draft522" --vive "$compiler"
+python3 surface/authoring/migration_trial.py --previous-sdk "$old_sdk" --vive "$compiler"
+python3 surface/authoring/authoring_trial.py --vive "$compiler"
+python3 surface/authoring/blood_trial.py --blood "$blood" --vive "$compiler"
+```
+
+The first client keeps the callers fixed while changing providers, mode
+names, set members and inferred widths. The second checks the
+[upgrade workflow](../../docs/migration.md#preview-a-checked-upgrade),
+including a changed worker behind an unchanged public signature.
+
+The authoring client compares explicit and compact files with structured
+body edits. It counts the task, guide, queries, scaffold, unsuccessful
+attempt, replacement and verification separately from final source size.
+The [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26)
+comparison covers batching, typed refusal, a big-endian field and a budgeted
+prefix. Count definitions separately from the driver and repair traffic.
+These are public scripted controls, not samples of agent behavior, provider
+usage or substitutes for held-out evaluation.
+
+### What the public controls distinguish
+
+The Linux x86-64 development build for draft 523 passed 26 observations
+in each arm against Blood 0.0.26 (`9278c48e`). The first Vive debit
+attempt had not handled refusal. The corrected control checks it rather
+than dropping that case. Across the four tasks, definitions alone cost
+301 tokens for Blood, 238 for explicit Vive and 185 for compact Vive
+with either `cl100k_base` or `o200k_base`. Those counts exclude drivers,
+manifests, compiler feedback and repair.
+
+The [scripted comparison](authoring_trial.py) tells a different story.
+One run of both tasks, each generated and repaired, counted the following
+visible request and response tokens. Timing fields can change the totals.
+
+| Authoring path | `cl100k_base` | `o200k_base` |
+| --- | ---: | ---: |
+| Explicit source | 4357 | 4354 |
+| Compact source | 4384 | 4380 |
+| Structured edit | 6041 | 6076 |
+
+Use explicit arguments when position matters. A smaller final file
+did not recover the cost of extra context here. Choose a checked edit
+for its stale-input and validation guarantees, not an assumed token saving.
+Neither comparison measures model reasoning or a production workload.
+
+### Replay a provider interruption
+
+```sh
+python3 surface/authoring/replay_trial.py --vive "$compiler" --failure "$out/failure.json"
+python3 surface/authoring/replay_trial.py --vive "$compiler" --record "$out/run.json" --case short-interrupt --order right-first
+python3 surface/authoring/replay_trial.py --vive "$compiler" --replay "$out/run.json"
+```
+
+The provider observes both delivery orders for each of 14 scenarios.
+Replay compares the new observation with the saved one and the independent
+model. It does not reproduce OS thread scheduling, process death or signals.
+The recovery observer separately enforces one allocation request of eight
+bytes, at most eight explicit copy bytes and zero copies on allocation
+denial. This includes explicit `memcpy` and `memmove` in the export and
+included headers, not scalar stores, optimizer copies or library internals.
+
 ## Compare pre-lock spellings
 
 With the [authoring dependencies](requirements.txt) and a Linux Vive wheel,
