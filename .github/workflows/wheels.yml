@@ -18,6 +18,12 @@ on:
 permissions:
   contents: read
 
+# Only supersede this contributor's intermediate pushes. A manually selected
+# release revision must finish even if the branch moves.
+concurrency:
+  group: vive-wheels-${{ github.ref }}-${{ github.actor }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 jobs:
   wheel:
     strategy:
