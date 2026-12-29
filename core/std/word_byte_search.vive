@@ -9,7 +9,7 @@ namespace word_byte
   arithmetic wrapping
 
   # Ignore padded lanes even when the requested octet is zero.
-  fn scan_edge words view first count wanted reverse -> at
+  fn scan_edge words `view` first count wanted reverse -> at
     guard count > 0
     static ones := word.max / u8.bit_mask
     value := word_byte_window_prefix(words view first count)
@@ -44,7 +44,7 @@ namespace word_byte
     fail
 
   # Return the index relative to the window or refuse when the byte is absent.
-  pub fn window_find words view wanted reverse -> at
+  pub fn window_find words `view` wanted reverse -> at
     guard wanted < 256
     size := word_byte_window_len(..)
     index := if reverse == 0 then 0 else size - 1
@@ -53,7 +53,7 @@ namespace word_byte
     return search(..)
 
   # Both callers checked the octet and tried their first candidate.
-  fn search words view wanted reverse -> at
+  fn search words `view` wanted reverse -> at
     head middle tail := word_byte_window_words(..)
     using middle
     back := head + (middle.len << 3)
@@ -68,7 +68,7 @@ namespace word_byte
 
   # Search from the selected end. The first occurrence of each byte
   # bounds where the first pair can start.
-  pub fn window_find_pair words view first second reverse -> at
+  pub fn window_find_pair words `view` first second reverse -> at
     guard first < 256, second < 256
     size := word_byte_window_len(..)
     guard size >= 2

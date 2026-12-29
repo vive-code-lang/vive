@@ -8,7 +8,7 @@ places text pattern:&Utf8String view:Utf8Str@text needle:Utf8Str@pattern
 
 arithmetic wrapping
 
-signature Pair text view pattern needle
+signature Pair text `view` pattern needle
 
 # Index into a view in search order. Reverse search uses the same factorization
 # and matcher over the reversed byte sequence, without allocating a reversal.
@@ -159,7 +159,7 @@ namespace utf8_str
   # Test the two edge alignments of a short literal using one checked word.
   # Eight-byte literals occupy the whole word and test only the nearer edge.
 
-  pub fn short_edge text view width key reverse -> index
+  pub fn short_edge text `view` width key reverse -> index
     size := utf8_str_len(text, view)
     guard 0 < width, width <= size
     extra := word(width < 8 && width < size)

@@ -11,7 +11,7 @@ places: word
 places iter:Utf8Split@text&pat
 places text pat:&Utf8String view:Utf8Str@text needle:Utf8Str@pat
 
-signature Inputs text view pat needle
+signature Inputs text `view` pat needle
 
 fn open_split ..Inputs backward policy limit -> iter
   size := utf8_str_len(text, view)

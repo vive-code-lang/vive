@@ -49,7 +49,7 @@ namespace utf8
   pub fn str_find_byte ..Text wanted reverse -> at
     return utf8_string_find_byte(text, first, stop - first, wanted, reverse)
 
-  pub fn str_find_pair text view first second reverse -> at
+  pub fn str_find_pair text `view` first second reverse -> at
     return utf8_string_find_octets(text, view.first, view.stop - view.first, first, second, 2, reverse)
 
   pub fn str_byte ..Text index -> value

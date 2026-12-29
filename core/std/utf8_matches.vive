@@ -12,7 +12,7 @@ places iter:Utf8Matches@text&pat
 places text pat:&Utf8String view:Utf8Str@text needle:Utf8Str@pat
 
 static for op reverse in [matches 0, rmatches 1]
-  pub fn utf8_str_{op} text view pat needle -> iter
+  pub fn utf8_str_{op} text `view` pat needle -> iter
     size := utf8_str_len(text, view)
     width, key := utf8_str_pattern_key(pat, needle)
     using on fail hay := utf8_str_get(text, view, 0, size)
