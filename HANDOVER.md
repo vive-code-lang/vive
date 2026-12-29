@@ -65,10 +65,10 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `89395ec095837caf24a1ce9cc77ec1ecc8e6f2fe`, draft 523 / contract 535; reviewed source `d295bec9c8`. | **WITHDRAWN** after [independent review](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8199990447). Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). [35 tests and focused proof builds](https://github.com/vive-code-lang/vive/actions/runs/52516899914), [41 CPU clients each on Linux x86-64 and macOS arm64](https://github.com/vive-code-lang/vive/actions/runs/52516873760), Linux ARM64 installation smoke, paired readers and 16 Chromium cases passed but did not cover the review failures. |
-| Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) use the candidate's hosted Linux x86-64 wheel installed offline. | **VERIFIED locally**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
+| Preview | `d6a05ba0b15a9e897e92ddc98f5921910e184779`, draft 523 / contract 535; reviewed source `d7788e2f0b`. | **WITHDRAWN** after [four independent holds](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8202981515). Its wheel run was cancelled, not passed. The earlier [withdrawn build](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8199990447) `89395ec095` had passed both CPU reports but missed the review defects. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
+| Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) on the earlier `89395ec095` Linux x86-64 wheel installed offline. | **VERIFIED locally on that revision only**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
-| Local checkouts | Implementation worktree: `/home/shahzad/~~/vive-current`. The original `/home/shahzad/~~/vive` at `c2e0c89101` and `/home/shahzad/~~/vive-count-four` at `725f6afbb8` were both clean. | **VERIFIED** by `git status --porcelain` and `git rev-parse --short HEAD` in each checkout. Preserve the historical checkouts. |
+| Local checkouts | Release repairs use the dedicated `vive-repair28` worktree. The original `vive` at `c2e0c89101` and `vive-count-four` at `725f6afbb8` are historical controls. | Preserve other worktrees and unowned changes. Verify the intended branch and upstream before landing. |
 | Shared signed Core frame | Published for successful scalar shared `compare_value`. Checks actual Reference return, all physical caller slots and unchanged memory. Shared branch has only a local theorem. | **VERIFIED** publication and source. **CLAIMED** from the [producing receipt](docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame), not rerun: exit 0, 177 Surface, 295 Reference and 590 native observations. No native theorem. |
 | Core loop motion | `ec4cb5ee22` distinguishes eight anticipation/permission controls and does not move any fallible operation. | **VERIFIED**: focused runner exit 0, including guarded and peeled workers, 13 Reference, 52 untouched native and 13 instrumented histories, plus four Reference and eight native division decisions. [Receipt](docs/research/math-corpus-coverage/experiments.md#distinguish-anticipation-from-permission). |
 | Surface diagnostics | `70c9b228d8` reuses one parse per observation; all eligible admissions still run. | **VERIFIED**: original regression and scaled comparison both exited 0. Across 12 timed pairs on a 24-function module the complete reports matched, including the blocked caller. [Timing boundary and samples](docs/research/math-corpus-coverage/experiments.md#reuse-a-parsed-module-without-reusing-diagnostics). The separate arithmetic-guidance cohort was not rerun. |
@@ -92,9 +92,9 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
   explicit signed members, mode names, discarded worker selection and
   indentation. Keep automatic fixes limited to compiler-identified sites.
 - Checked and declared-only `vive show`, offline `vive guide`, typed frame
-  diagnostics and `vive migrate` previews ship in the candidate.
+  diagnostics and `vive migrate` previews are implemented.
   The [archive check](scripts/check_preview_wheels.py) passed for all three
-  wheels. The [paired comparison](https://github.com/vive-code-lang/vive/actions/runs/52529718140)
+  `89395ec095` wheels. The [paired comparison](https://github.com/vive-code-lang/vive/actions/runs/52529718140)
   with draft 522 passed migration, compatibility, authoring, 35 build cases
   and 154 runtime cases on each release host. Review the [timing outliers](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8187462012)
   separately from the aggregate results.
@@ -168,13 +168,16 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 6. In flight
 
-The preview is on hold. A fresh `_ := match ...` can use a peer's width
-to select an effectful worker. Also check widening after a retained field
-fixes a worker, imported reads in primitive operations and signed operands
-after a prefix operator. Review the SDK separately.
+The [second review](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8202981515)
+found two more cases of peer-dependent specialization: a typed discard
+and an open worker nested under a provisional `if` result. Check both
+arm orders, pinned workers and retained grouped initializers. For the
+SDK, check separate same-name declarations, reexported caller and effect
+graphs, private layouts and migration under optimized Python. Require
+new independent decisions on the exact replacement.
 The [historical placement replay](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8175365656)
 used the original revision pair but not the requested EPYC 7763.
-No local compiler job or frozen model cohort needs resuming. Separate
+No model cohort is frozen. Separate
 workstream threads on the project board cover the November 24 evidence
 transfer and issues #25, #75 and #76. Consult the issue comments as well as
 the board before starting or repeating an experiment. Request an identified
@@ -229,9 +232,12 @@ the bounded classifier is not a termination or native refinement theorem.
    bounds and no-retry-after-join checks. See the [port note](surface/tests/libraries/scoped-traversal-bridge/README.md#choosing-a-public-admission-point).
 4. For [#76](https://github.com/vive-code-lang/vive/issues/76), six independent
    authors prepared [24 private briefs](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8199991118).
-   Metadata validation is not grader qualification or a measured attempt.
-   Check the paired handwritten controls and blind graders on the replacement
-   compiler. Qualify both meters and freeze the study before generation. The 22 scalar
+   The [earlier preflight](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8202253697)
+   exercised 48 handwritten controls, 48 mutants and 24 broken starters.
+   A later design audit flagged read-only authority and the distinction
+   between a modeled provider and real native effects. Resolve both,
+   recheck every grader on the replacement build, then qualify both
+   meters and freeze the study before generation. The 22 scalar
    responses passed all 88 same-response counter comparisons, but none is
    original stdout from the pinned Opus configuration. GLM still needs
    confirmed same-request cold, cached and interrupted observations.
