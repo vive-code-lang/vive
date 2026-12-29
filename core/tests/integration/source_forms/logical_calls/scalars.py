@@ -838,7 +838,10 @@ pub fn caller(n:word):word
         self.source.write_text(mixed)
         self.assert_rejected([VIVE, "check", self.source], "Bind the owners")
         ignored = mixed.replace("price tax :=", "_ tax :=").replace("word(price) * 10 + tax", "tax")
-        fn = self.export(ignored, [WORD], outputs=1)
+        self.source.write_text(ignored)
+        self.assert_rejected([VIVE, "check", self.source], "S_TYPE: Discarded result 1", "Specify type arguments")
+        pinned = ignored.replace("issue(.(n + 18))", "issue(u8(n + 18))")
+        fn = self.export(pinned, [WORD], outputs=1)
         assert [observe(fn, n)[0] for n in range(3)] == [3, 4, 5]
         self.check_framed("sourceOwnership", "selectedExecution")
 
