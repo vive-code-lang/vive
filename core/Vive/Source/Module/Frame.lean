@@ -60,20 +60,26 @@ def bindWorkers (text : String) (calls : Surface.Frame.Callables) : Surface.Fram
     bound := bound.hide worker calls.typeOrigins[ty]!.head!
   return bound
 
-def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
-    (bindings : HeaderBindings := {}) (locate : Line → Line := id)
-    (imported : Surface.Frame.Codes := {}) : Except String FrameSource := do
+def headerContext (file : Option String) (exportedOnly : Bool) (bindings : HeaderBindings)
+    (locate : Line → Line := id) (imported : Surface.Frame.Codes := {}) : Headers.Context :=
   let typeName? := bindings.typeName? <|> Surface.Frame.Dimension.pending? bindings.types
-  let ctx : Headers.Context := {bindings with file,exportedOnly,locate,imported,typeName?}
-  let out ← Rows.foldM source ctx.step {} ctx.initial
+  {bindings with file,exportedOnly,locate,imported,typeName?}
+
+def Headers.Context.finish (ctx : Headers.Context) (source : String) (out : Headers.State) : FrameSource :=
   let s := out.scope
   let calls := bindWorkers source s.calls
   let frames := Std.HashMap.ofList (s.frames.rev.map fun f =>
     let key := ctx.types.getD f.name f.name
     (key,{f with key}))
   let scope : FrameInterface := {calls := {calls with frames},shapes := s.shapes,tables := s.tables,codes := s.codes}
-  return {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,scope,privateTables := s.privateTables,
-          privateCases := s.privateCases,implementations := s.implementations,procedures := s.procedures}
+  {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,scope,privateTables := s.privateTables,
+   privateCases := s.privateCases,implementations := s.implementations,procedures := s.procedures}
+
+def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
+    (bindings : HeaderBindings := {}) (locate : Line → Line := id)
+    (imported : Surface.Frame.Codes := {}) : Except String FrameSource := do
+  let ctx := headerContext file exportedOnly bindings locate imported
+  return ctx.finish source (← Rows.foldM source ctx.step {} ctx.initial)
 
 def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool)
     (bindings : HeaderBindings) (expanded : Except String (Option Surface.Frame.Expansion))
