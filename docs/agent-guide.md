@@ -1,14 +1,15 @@
 # Writing Vive
 
-Design and test **both** exits. Match the compiler revision. Named blocks are complete files.
-
-Storage §§5–9 · Native bindings §16 · Diagnostics §17
+Test both exits. Match revisions. Named blocks are complete files.
 
 ## 1. Choose a source form and run it
 
-Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive check FILE_OR_DIR`. The `vive-compiler` wheel needs no Lean. Full proofs require a checkout.
+Start with `vive guide [TOPIC] [--json]` offline. Wheels need no Lean.
+In a checkout: Python 3.11+, Clang, `lake`, `./dev build`, `./vive check FILE_OR_DIR`.
 
-Use `fn` for typed code, `proc` for physical slots and continuations. Export with `pub`. Add `vive.toml` for packages.
+Export typed `fn` or physical `proc` with `pub`. Prefer typed, comma-separated
+input groups and named overrides after `..`. Quote mode names. A new
+trailing input can rebind positional overrides.
 
 ### Start with one file
 
@@ -57,11 +58,11 @@ boundaries = "test_score"
 ./vive build demo
 ```
 
-Tests exit 0. `./vive run demo --bin scores` **exits 16**. Public binary and test entries take no inputs. Return nothing (exit 0) or a word 0..255. Refusal or a larger value exits 1.
+Tests exit 0; `./vive run demo --bin scores` exits 16. Entries take no inputs. Return nothing (0) or 0..255. Refusal or larger values exit 1.
 
 ### Write indented blocks
 
-Declare in column 1. Indent bodies. Newlines in parentheses separate tokens. Comment lines with `#` or `//`, blocks with `/* ... */`. Omit braces, semicolons, `end` and the colon after `if`.
+Declare in column 1. Indent with spaces. Parenthesized newlines separate tokens. Comments: `#`, `//`, `/* ... */`. No braces, semicolons, `end` or `if` colon.
 
 Beside `units.vive` (§13), `import units as u` and call `u.twice(x)`. Use distinct aliases. Type public boundaries.
 
@@ -332,7 +333,7 @@ pub fn ticks(k:word):word
 - Align `else` with `if`. Inline, use `if active then dst[i] |= mask`. A false test skips index and value. Omit `then` before transfers like `if test return a, b`.
 - Write `return` even on the last line. `return f(x)` drops partial results on refusal.
 - Statement matches run the first matching arm. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched integers and bytes fall through. `-2 | -1` groups literals. `(1 | 4)` matches 5. Quoted byte strings match exactly, including zeroes.
-- Value matches are exhaustive. Integers and bytes need `_`. `a b := match tag` infers types. `_` shares field and element types. Assign inside arms to discard different types. `a b:word := match tag` copies one word. Typed arms set arithmetic width. `rows[i] = match tag` evaluates `i` first. Blocks use `yield value`. `yield fail` refuses. `return` exits.
+- Value matches are exhaustive. Integers and bytes need `_`. `a b := match tag` infers types. `_` needs common storage but cannot select a worker from another arm. Pin the call or assign inside arms. `a b:word := match tag` copies one word. Typed arms set arithmetic width. `rows[i] = match tag` evaluates `i` first. Blocks use `yield value`. `yield fail` refuses. `return` exits.
 - `x in a..b` excludes `b`, `x in a..=b` includes it. List constants as `x in [2 5 9]`. Separate expressions with commas as in `x in [1 << 4, 31]`. `x in "ABC"` tests for byte values 65–67. These tests also work in static conditions. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. `..=n` includes n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - Exit `while true` with `break`.
@@ -794,9 +795,9 @@ pub fn inspect(serial value:word): word
 | Later refusal | `on fail return fallback`, `on fail drop(v)`, or an indented `on fail` body |
 | End now | `drop v` or `drop(a, b)` in order. No scheduled drop. |
 
-**Keep `using` places live at ordinary exits.** Exits and faults close live registrations in reverse order. Return operands run first. `using on fail` runs only on refusal. Faults also release remaining owners.
+Keep `using` places live at exits. Return operands run before reverse cleanup. Faults also release remaining owners.
 
-A refused expression or failed `guard valid` reaches the nearest handler. Falling through propagates again. **`fail` skips refusal handlers**, including `using on fail`. `fault()` unwinds separately.
+Refused expressions and false guards reach the nearest handler. Falling through propagates. **`fail` and `or fail` skip handlers**, including `using on fail`. Faults unwind separately.
 
 ### Handle a refused transfer
 
@@ -1977,19 +1978,19 @@ python3 scripts/check_agent_guide.py --extract "$D"
 ./vive package signature "$D/ratio" --entry rate.bounded
 ```
 
-`signatures` lists input paths, defaults and exits even for unfinished bodies. `templates` lists expansions. `inspect` tests edits and shows each slot’s `sourceName`. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
+`signatures` exposes inputs, defaults and exits before bodies check. `templates` lists expansions. `inspect` reports `sourceName`; here `sameBody` is true. In `tick`, 0 continues after `reset`; 1 returns. `vive show NAME --project DIR --callers` explains bindings. `--declared` is unchecked.
 
 For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive holes`). Fills check together in memory. Packages take `--project DIR`.
 
-`./vive opt probe packet.vive checksum -- hex:00024f4b` compares Reference and native C (`CC`). Expect `match: true` and result 154. Arrays, public `repr C` records, references and slices use JSON. Wrap reference and slice results (§6).
+`./vive opt probe packet.vive checksum -- hex:00024f4b` compares Reference and C (`CC`): `match: true`, result 154. JSON returns loan snapshots, not pointers.
 
 `./vive run mailbox.vive exchange 2 3 --deny-allocation 1` refuses the second nonempty allocation or growth. `--max-elements N` budgets Reference allocations, `--fuel N` instructions. Fuel exhaustion is an interpreter error.
 
 ### Verify behavior
 
-Test through imports with empty inputs, bounds, offsets, duplicate keys and unequal bytes. Force acquisition, edit and cleanup failures. Inspect state before retrying. Exercise headers and providers with `./vive test DIR --sanitize address,undefined`.
+Test empty, boundary and duplicate inputs through imports. Force acquisition and cleanup failures. Check edits before retrying. Run `./vive test DIR --sanitize address,undefined`.
 
-Count allocations, copies and passes on real inputs. Inspect `./vive loops FILE ROOT`. Read `status`, `claims`, `assumptions` and `firstUnsupported` in `./dev coverage FILE NAME`. Trace `workerSafety` failures to faults or foreign calls. Framing cannot prove the algorithm correct.
+Count allocations and copies. Inspect `./vive loops FILE ROOT`. Read `status`, `claims`, `assumptions`, `firstUnsupported` in `./dev coverage FILE NAME`. Check `workerSafety` for faults and foreign calls. Framing does not prove correctness.
 
 ### Maintain this file
 
