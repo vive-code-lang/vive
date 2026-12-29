@@ -1,0 +1,66 @@
+name: Vive source coverage
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang
+      LEAN_NUM_THREADS: '3'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.0.1
+        with:
+          python-version: '3.12'
+      - name: Install the checkout's Lean toolchain
+        run: |
+          version=$(cut -d: -f2 core/lean-toolchain)
+          name="lean-${version#v}-linux"
+          curl -fsSL --retry 3 "https://github.com/leanprover/lean4/releases/download/$version/$name.tar.zst" |
+            zstd -dc | tar xf - -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name/bin" >> "$GITHUB_PATH"
+          echo "Source revision: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build native, source and proof readers
+        working-directory: core
+        run: lake build vive nativeC surfaceCompiler viveCoverage
+      - name: Check signed sets, spelling, input groups and inferred workers
+        working-directory: core/tests/integration/source_forms/logical_calls
+        run: |
+          python -m unittest -v \
+            scalars.Scalars.test_appending_a_member_cannot_turn_a_negative_into_subtraction \
+            scalars.Scalars.test_membership_preserves_integer_values \
+            scalars.Scalars.test_static_extrema_preserve_each_pair \
+            scalars.Scalars.test_quotes_distinguish_constructors_from_word_operations \
+            scalars.Scalars.test_boolean_peer_selects_the_worker_before_widening \
+            families.Families.test_tabs_cannot_change_block_structure \
+            families.Families.test_generated_set_keeps_a_negative_member_separate \
+            arguments.Arguments.test_forwarded_defaults \
+            declarations.Declarations.test_view_name_and_mode_in_inherited_signatures \
+            declarations.Declarations.test_ambiguous_input_modes \
+            declarations.Declarations.test_contextual_view_names \
+            declarations.Declarations.test_edit_defaults \
+            declarations.Declarations.test_modes_in_shared_frame_states \
+            windows.Windows.test_discarded_windows_share_their_element_type
+          python -m unittest -v results.Results -k discard -k fresh_match_width \
+            -k match_resolves_shared -k linked_product -k partial_product -k single_yield
+      - name: Check parser and diagnostic correspondence
+        if: ${{ !cancelled() }}
+        working-directory: proofs/lean
+        run: |
+          lake build +ViveProofs.Parser.Logical.Syntax +ViveProofs.Parser.Total.Atoms \
+            +ViveProofs.CoreSyntax.Comments.Inventory +ViveProofs.Parser.Headers.Groups \
+            +ViveProofs.Parser.Headers.Normalize +ViveProofs.Parser.Frames.Slots \
+            +ViveProofs.CoreSyntax.Headers.Plan +ViveProofs.Diagnostics.Editor.Projects.Refresh.Range \
+            +ViveProofs.Diagnostics.Editor.Navigation.Receiver +ViveProofs.Diagnostics.Editor.Broadcast.Document \
+            +ViveProofs.Diagnostics.Editor.Position.Displayed +ViveProofs.Diagnostics.Editor.Position.Report \
+            +ViveProofs.Diagnostics.Editor.Payload +ViveProofs.Diagnostics.Editor.Addresses \
+            +ViveProofs.Diagnostics.Editor.Report
