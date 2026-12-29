@@ -125,15 +125,31 @@ than dropping that case. Across the four tasks, definitions alone cost
 with either `cl100k_base` or `o200k_base`. Those counts exclude drivers,
 manifests, compiler feedback and repair.
 
-The [scripted comparison](authoring_trial.py) tells a different story.
-One run of both tasks, each generated and repaired, counted the following
-visible request and response tokens. Timing fields can change the totals.
+The [installed Linux candidate](https://github.com/vive-code-lang/vive/actions/runs/52516873760)
+at `89395ec095` reproduced those counts and all 26 observations per arm.
+For the batching repair alone, counting the broken and corrected file
+cost 182 tokens in Blood (including its namespace), 156 in explicit Vive
+and 126 in compact Vive under either tokenizer. Starting from the same
+broken compact file, `vive edit` used 189 tokens with `cl100k_base` and
+187 with `o200k_base` for inspection, the new body, both commands and
+replies. It also rejected
+a stale write without changing the repaired file. The stale probe is
+excluded from both totals.
 
-| Authoring path | `cl100k_base` | `o200k_base` |
-| --- | ---: | ---: |
-| Explicit source | 4357 | 4354 |
-| Compact source | 4384 | 4380 |
-| Structured edit | 6041 | 6076 |
+The separate [scripted comparison](authoring_trial.py) counts visible
+requests and replies for generation and repair of both `update` and
+`override`. Each cell sums four interactions. The [installed runs](https://github.com/vive-code-lang/vive/actions/runs/52529718140)
+used the same candidate and `tiktoken` 0.12.0. Timing fields can change
+the totals between runs.
+
+| Run | Tokenizer | Explicit source | Compact source | Structured edit |
+| --- | --- | ---: | ---: | ---: |
+| Development | `cl100k_base` | 4357 | 4384 | 6041 |
+| Development | `o200k_base` | 4354 | 4380 | 6076 |
+| Linux x86-64 | `cl100k_base` | 4252 | 4278 | 5936 |
+| Linux x86-64 | `o200k_base` | 4247 | 4274 | 5970 |
+| macOS ARM64 | `cl100k_base` | 4301 | 4326 | 5987 |
+| macOS ARM64 | `o200k_base` | 4299 | 4324 | 6025 |
 
 Use explicit arguments when position matters. A smaller final file
 did not recover the cost of extra context here. Choose a checked edit

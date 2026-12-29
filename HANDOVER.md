@@ -332,10 +332,12 @@ python3 -B surface/tests/editing/diagnostic-islands/compare.py --extra-functions
 
 ## 12. Decisions requiring owners
 
-Joint release approval must name the exact candidate. The
-[private evaluation request](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8173817645)
-requires independent grader custody and terminal cancellation accounting.
-A public scripted comparison or a passing offline accountant cannot grant it.
+Joint release approval must name the exact candidate. Use the
+[corrected evaluation pin and exclusions](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8186924179),
+not the provisional build in the [original request](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8173817645).
+The [public comparisons](surface/authoring/README.md#what-the-public-controls-distinguish)
+are not held-out results. Independent grader custody, terminal cancellation
+accounting and a separate study freeze remain mandatory.
 The bounded research deliveries need no additional user decision. The
 historical raw transfer and project acceptance gates are distinct. Recheck:
 Jeff/Core owns writable Plan admission (`#75`); the DefraDB owners approve
