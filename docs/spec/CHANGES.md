@@ -12684,3 +12684,5 @@ Interface review at `860de6ab613f3392cc3ae1100d092b5c8881c2ba`: Review VC-002 th
 Interface review at `d9f2ea485693ec8084b4039de0684a1fa8ed4fd4`: Review VC-002, VC-005, VC-012 and VC-018: preserve the imported identity of lexical borrows, distinguish receiver copies and moved values, pin discarded conversions and qualify preview archives and source proofs.
 
 Interface review at `b4fadd80ad310715eaabf9f2df613ffe4e42edad`: Review VC-018 discovery paths and package edit handoff tests under aliased temporary directories. Resolve the shared test root to the same physical location as the loader; unchanged compiler and expectations.
+
+Interface review at `d295bec9c899c47f214f0ab653cae8d15fb0af1a`: Review VC-018 package previews: resolve private migration and formatting workspaces on aliased temporary volumes while retaining direct user inputs and relative dependencies.

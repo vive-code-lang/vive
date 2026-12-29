@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "b4fadd80ad310715eaabf9f2df613ffe4e42edad",
+  "reviewed_commit": "d295bec9c899c47f214f0ab653cae8d15fb0af1a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Review VC-018 discovery paths and package edit handoff tests under aliased temporary directories. Resolve the shared test root to the same physical location as the loader; unchanged compiler and expectations.",
+  "review_reason": "Review VC-018 package previews: resolve private migration and formatting workspaces on aliased temporary volumes while retaining direct user inputs and relative dependencies.",
   "paths": [
     ".github/workflows/",
     "Makefile",
