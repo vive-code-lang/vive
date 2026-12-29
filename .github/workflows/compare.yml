@@ -137,10 +137,14 @@ jobs:
       - name: Compare native program runtime
         if: inputs.study == 'both' || inputs.study == 'native'
         run: |
+          audit=(--worker-code)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            audit+=(--placement stdlib-utf8-owned-ascii)
+          fi
           python -m benchmarks.paired \
             --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
             --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
-            --out "$RESULTS/native" '*'
+            --out "$RESULTS/native" "${audit[@]}" '*'
       - name: Compare fixed workloads at matched function offsets
         if: inputs.study == 'placement'
         run: |
