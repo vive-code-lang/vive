@@ -164,7 +164,9 @@ class CheckedPackages:
             if (self.images.store.expected("admission", pkg.key) != row["generation"]
                     or not sources_current(pkg, row)):
                 return False
-        for i, row in saved["receipts"]:
+        # Review and publication need the same verified file set on a cache hit.
+        self.receipts = saved["receipts"]
+        for i, row in self.receipts:
             self.publish(self.packages[i], row)
         return True
 

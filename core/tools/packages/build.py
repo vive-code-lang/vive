@@ -19,7 +19,7 @@ if not __package__:
     __package__ = "tools.packages"
 
 from .. import input_parser
-from .admission import admit, installed_wheel, source_request, wheel_identity
+from .admission import admit, installed_wheel, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import declaration_name, defining_types, procedure_key, public_interface, signature_key, signatures
@@ -77,16 +77,10 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], planned=[], optimized=[], objects=[], imported_bodies={},
                  linked=False, plan_rebuilt=False, plan_workers=0, packages=[p.identity for p in packages])
     session = Session(store, work, compiler, compiler_id, wheel, stats)
-    if args.action == "inspect" and args.edits:
-        if root.binary:
-            raise ValueError("--edits needs a source package")
-        # The reader admits the root and its overlay against the same dependency images.
-        deps = session.admit(packages[:-1], located=True)
-        request = source_request(root, deps.packages, deps, full=True)
-        request["edits"] = str(args.edits.resolve())
-        request["allowLocalRenaming"] = args.allow_local_renaming
-        request["explain"] = args.explain
-        return session.query("inspect-edits", request), None
+    if args.action == "inspect" and (args.edits or args.proposal):
+        from .replacements import inspect_edits
+
+        return inspect_edits(args, packages, session)
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     project = session.admit(packages, located=located)
     images = project.images
@@ -382,6 +376,9 @@ def compile_project(args, packages, binary, compiler, outputs):
             continue
         finally:
             store.close()
+    # Publication must never run inside the cache transaction's retry loop.
+    if args.action == "inspect" and (args.edits or args.proposal):
+        product()
     if args.action in ("emit", "build"):
         result.update(seed_report)
         if not trial:
@@ -413,9 +410,13 @@ def parse_args(args):
     target = p.add_mutually_exclusive_group()
     target.add_argument("--entry", help="select a member for Reference execution or inspection")
     p.add_argument("--allow-local-renaming", action="store_true",
-                   help="compare private local slots by position when inspecting --edits")
+                   help="compare private local slots by position; repeat with --proposal if used for --edits")
     p.add_argument("--explain", action="store_true", help="explain unsuccessful trials by index with --edits")
     target.add_argument("--edits", type=Path, help="inspect proposed source replacements in a JSON file")
+    target.add_argument("--proposal", type=Path, metavar="REPORT", action="append",
+                        help="recheck and preview the selection in a saved --edits report")
+    p.add_argument("--apply", action="store_true",
+                   help="write a rechecked --proposal (per-file replacement, not a multi-file transaction)")
     target.add_argument("--bin", help="select a native program by name")
     target.add_argument("--test", help="select one native test by name")
     p.add_argument("--inputs", nargs="*", default=[])
@@ -447,12 +448,18 @@ def parse_args(args):
     program_args = argv[separator+1:]
     if program_args and (ns.action not in ("run", "test") or ns.entry):
         p.error("arguments after -- require a native run or test")
-    if ns.allow_local_renaming and not ns.edits:
-        p.error("--allow-local-renaming requires --edits")
+    if ns.proposal:
+        if len(ns.proposal) != 1:
+            p.error("select exactly one --proposal report")
+        ns.proposal = ns.proposal[0]
+    if ns.apply and (not ns.proposal or "--apply" not in argv[:separator]):
+        p.error("writing requires --proposal REPORT --apply")
+    if ns.allow_local_renaming and not (ns.edits or ns.proposal):
+        p.error("--allow-local-renaming requires --edits or --proposal")
     if ns.explain and not ns.edits:
         p.error("--explain requires --edits")
-    if ns.edits and ns.action != "inspect":
-        p.error("--edits requires package inspect")
+    if (ns.edits or ns.proposal) and ns.action != "inspect":
+        p.error("--edits and --proposal require package inspect")
     if ns.test and ns.action != "test":
         p.error("--test requires package test")
     if ns.bin and ns.action not in ("build", "run"):
@@ -512,6 +519,8 @@ def print_report(report):
 def main(args=None, *, compiler_path=None, report=print_report):
     ns, program_args = parse_args(args)
     ns.started = time.perf_counter()
+    if ns.edits or ns.proposal:
+        ns.capture_started = time.time_ns()
     try:
         packages = resolve(ns.manifest, ns.feature)
         root = packages[-1]
@@ -528,6 +537,8 @@ def main(args=None, *, compiler_path=None, report=print_report):
             print(json.dumps(lock(packages), indent=2))
             return 0
         binary = compiler_binary(compiler_path)
+        if ns.edits or ns.proposal:
+            ns.compiler = binary
         jobs = targets(ns, root)
         with package_compiler(binary) as compiler:
             results = [compile_project(job, packages, binary, compiler, outputs) for job, outputs in jobs]

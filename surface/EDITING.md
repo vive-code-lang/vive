@@ -53,9 +53,8 @@ from the original file for every edit.
   If the comparison fails, read `reason`.
 
 Here the result contains `"trials":[true],"selected":[0],"joint":true`.
-On the same source revision, apply only the selected spans, from
-last to first in each file. For an edit that intentionally changes
-the checked program, use the [editor](#edit-several-definitions-together).
+Save the complete successful report, including `proposal`, outside the
+sources. Review the exact selected spans and their original text.
 
 Add `--explain` to see why individual proposals failed or couldn’t
 be tried. For the `price` example, add a second proposal at the same
