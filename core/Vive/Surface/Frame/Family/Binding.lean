@@ -747,10 +747,13 @@ private def workerRead? (live : List SelectedWorker) (i : Nat) (row : RowOrigin)
     guard (ref.alias?.isSome || slot != Source.memberName ref.key || !w.written.get.contains slot)
     return (ref,slot,read,w.site)
 
+/-- Rebinding supplies a worker operand, never a new constructor name. -/
+abbrev WorkerWord := {value : Token // value.constructorName = none}
+
 /-- A selected role inside a name contributes its spelling, not its slot.
     Only a replacement at the start can change the name's provider. -/
 private def workerName (live : List SelectedWorker) (i : Nat) (row : RowOrigin)
-    (t bound : Token) (parts : LocalMarks) (pending : Option Context) : Option Token := Id.run do
+    (t bound : Token) (parts : LocalMarks) (pending : Option Context) : Option WorkerWord := Id.run do
   let mut names : Std.HashMap Nat String := {}
   let mut root := {bound with text := t.text}
   for (start,mark) in parts do
@@ -767,13 +770,17 @@ private def workerName (live : List SelectedWorker) (i : Nat) (row : RowOrigin)
   -- Use authored offsets for every lookup, even if a replacement
   -- changes length. Inserted text must never be scanned for columns.
   let env := pending.elim {} fun p => p.lexical.columns p.env t
-  return some (compose root parts (fun text => if text.contains '{' then bindName env text else text)
+  let word := compose root parts (fun text => if text.contains '{' then bindName env text else text)
     fun start mark original =>
       match names[start]? with
       | some name => (name,false)
-      | none => pending.elim (original,true) fun p => bindComponent env t p.lexical start mark original)
+      | none => pending.elim (original,true) fun p => bindComponent env t p.lexical start mark original
+  have fresh (marks : LocalMarks) (text : String) :
+      ({root with text,role := if marks.isEmpty then .ordinary else .composed marks.reverse} : Token).constructorName = none := by
+    split <;> rfl
+  return some ⟨word,fresh _ _⟩
 
-abbrev WorkerEdits := Std.HashMap Nat (Option Token)
+abbrev WorkerEdits := Std.HashMap Nat (Option WorkerWord)
 
 /-- A contract chosen by a static cell is known only inside that copy.
     Earlier lexical roles continue to govern its selector. -/
@@ -815,7 +822,7 @@ private def workerEdits (pending : Option Context) (tables : Family.Scope) (toke
     else
       let key := ref.key
       let text := if transferWord t.text then t.text else if transferWord key then "`" ++ key ++ "`" else key
-      edits := edits.insert i (some {t with text,role := .privateWord slot (some read)})
+      edits := edits.insert i (some ⟨{t with text,role := .privateWord slot (some read)},rfl⟩)
   return edits
 
 def WorkerEdits.order (edits : WorkerEdits) (size : Nat) :=
@@ -823,8 +830,12 @@ def WorkerEdits.order (edits : WorkerEdits) (size : Nat) :=
 
 def WorkerEdits.word (edits : WorkerEdits) (i : Nat) (t : Token) :=
   match edits[i]?.join with
-  | some word => {t with text := word.text, role := word.role, sourceLine := word.sourceLine,
-                         sourceColumn := word.sourceColumn, part := word.part}
+  | some ⟨word,_⟩ =>
+    -- The template and the bound copy share a lexical provider but
+    -- each keeps its own printed sibling position.
+    let part := if word.ordinal == t.ordinal then word.part else (t.atCell word.toSite).part
+    {t with text := word.text, role := word.role, sourceLine := word.sourceLine,
+            sourceColumn := word.sourceColumn, part}
   | none => t
 
 /-- One supplied expression can yield several tokens. Retain its first

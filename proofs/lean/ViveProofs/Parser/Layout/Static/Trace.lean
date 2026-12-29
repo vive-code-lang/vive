@@ -177,7 +177,13 @@ open Frame.RowBinding (WorkerEdits)
 private theorem role_site (edits : WorkerEdits) (i) (t) : Located t (edits.word i t) := by
   unfold WorkerEdits.word
   split
-  · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  · rename_i word fresh _
+    refine ⟨rfl,?_,Nat.le_refl _,.inr fresh⟩
+    dsimp only
+    split
+    · rename_i same
+      exact eq_of_beq same
+    · exact cell_ordinal t word.toSite
   · exact .refl
 
 private theorem edited (src : Sourced roots pending ts) (edits : WorkerEdits) :
