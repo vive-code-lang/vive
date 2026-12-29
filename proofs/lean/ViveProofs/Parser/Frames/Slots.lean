@@ -24,16 +24,20 @@ def Annotated (s : Cursor) :=
   IsName (token s) ∧ (IsName next ∨ next.text = ":")
 
 def Place (s : Cursor) (field : String × Bool) (t : Cursor) :=
+  ¬Headers.hasMode s ∧
   let name := symbolText (token s)
   if (token (advance s)).text = "?" then field = (name,true) ∧ t = advance (advance s)
   else field = (name,false) ∧ t = advance s
 
 private theorem place_iff : Reads formalSlot s name t ↔ Place s name t := by
+  unfold formalSlot Place
+  rw [Headers.inputName_bind]
+  refine and_congr (by simp) ?_
   by_cases q : (token (advance s)).text = "?" <;>
-    simp [formalSlot,Place,q,accept_bind,and_assoc,exists_and_left] <;> simp [eq_comm,and_comm]
+    simp [q,accept_bind,and_assoc,exists_and_left] <;> simp [eq_comm,and_comm]
 
 theorem Place.span (h : Place s name t) : Span s t := by
-  unfold Place at h
+  obtain ⟨_,h⟩ := h
   split at h <;> rw [h.2]
   · exact Span.advance.trans .advance
   · exact .advance
@@ -48,7 +52,7 @@ private theorem places_live (h : Series (fun s => IsName (token s)) Place s name
       have no : Vive.Identifier.valid "<eof>" true = false := by decide +kernel
       have plain : "<eof>".front ≠ '`' := by decide +kernel
       simp [plain,end_,no] at named)
-    unfold Place at slot
+    obtain ⟨_,slot⟩ := slot
     split at slot <;> rw [slot.2] at ih
     · rename_i q
       exact ih (next.take (by simp [q]))

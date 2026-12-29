@@ -12,12 +12,13 @@ def Boundary (st : Context) (prior t next : Token) :=
   st.nesting = st.level ∧ (prior.line < t.line ∨ prior.endColumn < t.column) ∧ prior.text ∉ [":","=","&","@",".","|","-"] ∧
     ((st.closed ∧ (Grammar.Lexical.Name t.unquoted.text (!st.inputs) ∨ t.text = "..")) ∨
       (st.kind == .bare ∧ st.names ∧ (t.text ∈ ["edit","val","take","..","&"] ∨
-        (Grammar.Lexical.Name t.unquoted.text (!st.inputs) ∧ next.text ∈ ["(", "[", "."]))))
+        (Grammar.Lexical.Name t.unquoted.text (!st.inputs) ∧ ¬st.afterModifier ∧ next.text ∈ ["(", "[", "."]))))
 
 theorem separator_iff : separator st prior t next ↔ Boundary st prior t next := by
   simp only [separator,Vive.Surface.Frame.Logical.Direct.startsGroup,Bool.false_and,Bool.or_false,
     Boundary,← Grammar.Lexical.name_iff,← and_assoc,← Bool.and_eq_true]
-  cases (st.kind == .bare && st.names) <;> cases st.closed <;> cases Vive.Identifier.valid t.unquoted.text (!st.inputs) <;>
+  cases (st.kind == .bare && st.names) <;> cases st.closed <;> cases st.afterModifier <;>
+    cases Vive.Identifier.valid t.unquoted.text (!st.inputs) <;>
     simp [Vive.Surface.Frame.Logical.startsSelector,Vive.Surface.Frame.Logical.Direct.mode,and_assoc,or_assoc,or_comm,or_left_comm]
 
 def End (st : Context) (ts : Array Token) (i : Nat) (t : Token) :=

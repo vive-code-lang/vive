@@ -483,6 +483,58 @@ pub fn caller:Stats => n, n +% 1
         self.check_framed()
         assert observe(self.export(source.replace("=> n, n +% 1", "=> n"), [WORD]), 3) == (3, 8, 255)
 
+    def test_view_name_and_mode_in_inherited_signatures(self):
+        self.source.write_text("""signature edit: text view pattern needle:u32
+signature Pair text `view` pattern needle
+fn four ..Pair -> result:u32 => text +% view +% pattern +% needle
+fn three text, view pattern needle -> result:u32 => text +% pattern +% needle
+fn typed(text:u32 view pattern needle):u32 => text +% pattern +% needle
+""")
+
+        def inputs(entry):
+            return [(p["name"], p["mode"], p["type"]) for p in self.signature(entry)["parameters"]]
+
+        self.assertEqual(inputs("four"), [(n, "edit", "u32") for n in ("text", "view", "pattern", "needle")])
+        tail = [("pattern", "read", "u32"), ("needle", "read", "u32")]
+        self.assertEqual(inputs("three"), [("text", "edit", "u32"), *tail])
+        self.assertEqual(inputs("typed"), [("text", "read", "u32"), *tail])
+
+    def test_ambiguous_input_modes(self):
+        for header in (
+            "signature Pair text view pattern needle\nfn use ..Pair -> n => text",
+            "signature Pair(text view pattern needle:word)\nfn use ..Pair -> n => text",
+            "fn bad text view pattern needle -> n => text",
+            "fn bad(text view `pattern`:word):word => text",
+            "fn bad text view row(..):Row -> n => text",
+            "proc bad(text view pattern:word) ok(=) err(=)\n  return",
+        ):
+            with self.subTest(header=header):
+                self.source.write_text(f"places: word\nrecord Row value:word derive copy forget\n{header}\n")
+                self.assert_rejected([VIVE, "check", self.source],
+                                     f":3:{header.index('view') + 1}: S_SYNTAX: ambiguous 'view' in input group",
+                                     "Write `view` to name the input", "comma before 'view' for the mode")
+
+        for mode in ("edit", "val", "take"):
+            self.source.write_text(f"fn bad(a {mode} b:word):word => a\n")
+            self.assert_rejected([VIVE, "check", self.source], f"ambiguous '{mode}'", f"Write `{mode}`")
+        self.source.write_text("fn bad a read b:word -> n:word => a\n")
+        self.assert_rejected([VIVE, "check", self.source], "use 'view' for read-only access", "`read` to name")
+
+    def test_contextual_view_names(self):
+        source = """places: word
+record Row x:word view:word y:word derive copy forget
+fn selected n view(x y):Row -> result => n +% x +% y
+fn fields(row(x view y):Row):word => x +% view +% y
+fn pair(a view:word):word => a +% view
+fn single(view:word):word => view
+fn split() -> first view last:word => 3, 5, 7
+pub fn caller() -> a b c
+  row := Row(10, 20, 30)
+  first view last := split()
+  return selected(first, row), fields(row), pair(single(view), last)
+"""
+        self.assertEqual(observe(self.export(source, [])), (43, 60, 12))
+
     def test_edit_defaults(self):
         source = """places: word
 record Counter repr C count derive copy forget

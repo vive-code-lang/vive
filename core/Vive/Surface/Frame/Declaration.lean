@@ -8,6 +8,7 @@ namespace Vive.Surface.Frame
 def formalName (t : Token) := Identifier.valid (symbolText t) true
 
 def formalSlot : Parse (String × Bool) := do
+  Logical.checkInputName .inputs (masked := true)
   return (symbolText (← Surface.take), ← Surface.accept "?")
 
 def slotWord : Parse String := do
@@ -35,7 +36,7 @@ def formalFields : Parse (List Source.Field) := do
   let lead ← Surface.peek
   let role ← Logical.parameterMode .inputs
   if role == "take" then
-    Surface.syntaxError lead "exit masks or frame states determine custody. Omit 'take' or write `take` to name the input"
+    Surface.syntaxError lead Logical.takeMaskError
   formalSlots (Logical.slotMode role (role == "view"))
 
 /-- Shared inputs keep their lexical types and field openings in the body. -/

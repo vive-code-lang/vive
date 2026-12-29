@@ -31,8 +31,24 @@ def HeaderPart.declaredType? (part : HeaderPart) (name : String) : Option String
   | _ => none
 
 def parameterModifier (lead next : Token) (template := false) :=
-  ["edit","take","val","view","read"].contains lead.text &&
+  Direct.modifier lead.text &&
     (Identifier.valid (symbolText next.operandName) true || template && next.text.contains '{')
+
+def readInputError := "use 'view' for read-only access or `read` to name the input"
+def takeMaskError := "exit masks or frame states determine custody. Omit 'take' or write `take` to name the input"
+
+def ambiguousInput (word : String) (masked : Bool) :=
+  if word == "read" then readInputError
+  else if masked && word == "take" then takeMaskError
+  else s!"ambiguous '{word}' in input group. Write `{word}` to name the input or put a comma before '{word}' for the mode"
+
+-- After the leading mode, another mode-looking pair could change
+-- arity if the preceding name were given a type.
+def checkInputName (part : HeaderPart) (masked := false) : Parse Unit := do
+  if part matches .inputs then
+    let lead ← Surface.peek
+    if parameterModifier lead (← Surface.peekAt 1) then
+      Surface.syntaxError lead (ambiguousInput lead.text masked)
 
 def parameterMode : HeaderPart → Parse String
   | .places | .roles | .results _ | .suffix _ => pure ""
@@ -40,7 +56,7 @@ def parameterMode : HeaderPart → Parse String
     let lead ← Surface.peek
     if parameterModifier lead (← Surface.peekAt 1) then
       if lead.text == "read" then
-        Surface.syntaxError lead "use 'view' for read-only access or `read` to name the input"
+        Surface.syntaxError lead readInputError
       Surface.takeKeyword
       return lead.text
     return ""
@@ -76,6 +92,7 @@ def parameterNames (stop : List String) (part : HeaderPart) :=
 
 /-- Each entry slot has its own occupancy, even when it shares a type. -/
 def namedSlot (part : HeaderPart) (mode : String) : Parse (String × String) := do
+  checkInputName part
   let name ← fieldName part
   if part matches .inputs then
     let marker ← Surface.peek

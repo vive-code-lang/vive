@@ -197,7 +197,7 @@ private theorem Slots.valid (h : Slots stop part m s entries t) (mark : mode par
     ∀ e ∈ entries, FieldLabel part e.1 ∧ permitted part (inputMode part defaults e.2 ty e.1) := by
   have valid {s e t} (field : Slot part m s e t) :
       FieldLabel part e.1 ∧ permitted part (inputMode part defaults e.2 ty e.1) := by
-    rcases field with ⟨_,_,n,⟨rfl,_,_,rfl,_⟩ | ⟨_,rfl,_⟩⟩
+    rcases field with ⟨_,_,_,n,⟨rfl,_,_,rfl,_⟩ | ⟨_,rfl,_⟩⟩
     · exact ⟨n.valid,by simp [inputMode,permitted,show "out".isEmpty = false from rfl]⟩
     · exact ⟨n.valid,mark.allowed⟩
   cases h with | group first rest => exact List.forall_mem_cons.mpr ⟨valid first,seriesNames rest valid⟩

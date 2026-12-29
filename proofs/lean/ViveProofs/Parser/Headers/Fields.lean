@@ -39,7 +39,7 @@ theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
   cases part with
   | places | roles | results | suffix => simp [parameterMode,mode,eq_comm]
   | inputs =>
-    simp [parameterMode,Vive.Surface.Frame.Logical.parameterModifier,mode,reads_ite,
+    simp [parameterMode,Vive.Surface.Frame.Logical.parameterModifier,Vive.Surface.Frame.Logical.Direct.modifier,mode,reads_ite,
       Vive.Surface.Frame.symbolText,name_iff,hasMode,and_assoc,exists_and_left]
     simp only [eq_comm,and_comm,and_assoc,and_left_comm]
 
@@ -119,13 +119,29 @@ theorem FieldName.span (h : FieldName part s n t) : Span s t := by
 theorem fieldName_iff : Reads (fieldName part) s n t ↔ FieldName part s n t := by
   cases part <;> first | exact symbol_iff | exact exitName_iff
 
+theorem inputName_bind {f : Unit → Vive.Surface.Parse α} :
+    Reads (Vive.Surface.Frame.Logical.checkInputName part masked >>= f) s x t ↔
+      (part = .inputs → ¬hasMode s) ∧ Reads (f ()) s x t := by
+  have checked {u : Unit} {v} : Reads (Vive.Surface.Frame.Logical.checkInputName part masked) s u v ↔
+      (part = .inputs → ¬hasMode s) ∧ s = v := by
+    cases u
+    cases part <;> simp [Vive.Surface.Frame.Logical.checkInputName,reads_ite,
+      Vive.Surface.Frame.Logical.parameterModifier,Vive.Surface.Frame.Logical.Direct.modifier,
+      Vive.Surface.Frame.symbolText,name_iff,hasMode,and_assoc,exists_and_left]
+  simp [checked,and_assoc,exists_and_left]
+  intro _
+  exact ⟨fun ⟨(),h⟩ => h, fun h => ⟨(),h⟩⟩
+
 def Slot (part : HeaderPart) (m : String) (s : Cursor) (entry : String × String) (t : Cursor) :=
+  (part = .inputs → ¬hasMode s) ∧
   ∃ n u, FieldName part s n u ∧
     ((part = .inputs ∧ (token u).text = "?" ∧ (m.isEmpty ∧ (token u).lexical) ∧ (n,"out") = entry ∧ advance u = t) ∨
      (¬ (part = .inputs ∧ (token u).text = "?") ∧ (n,m) = entry ∧ u = t))
 
 theorem namedSlot_iff : Reads (namedSlot part m) s x t ↔ Slot part m s x t := by
   unfold namedSlot Slot
+  rw [inputName_bind]
+  refine and_congr_right fun _ => ?_
   simp only [reads_bind,fieldName_iff]
   refine exists_congr fun n => exists_congr fun u => and_congr_right fun _ => ?_
   cases part <;> by_cases q : (token u).text = "?" <;>
@@ -133,7 +149,7 @@ theorem namedSlot_iff : Reads (namedSlot part m) s x t ↔ Slot part m s x t := 
   exact fun _ _ => and_comm
 
 theorem Slot.span (h : Slot part m s x t) : Span s t := by
-  rcases h with ⟨_,_,name,⟨_,_,_,_,rfl⟩ | ⟨_,_,rfl⟩⟩
+  rcases h with ⟨_,_,_,name,⟨_,_,_,_,rfl⟩ | ⟨_,_,rfl⟩⟩
   · exact name.span.trans .advance
   · exact name.span
 

@@ -98,6 +98,7 @@ inductive Section where
 structure Group where
   kind : Section := .bare
   names : Bool := false
+  afterModifier : Bool := false
   closed : Bool := false
   nesting : Nat := 0
 
@@ -117,12 +118,14 @@ def nesting (before : Nat) (word : String) : Nat :=
 
 def mode (word : String) := ["edit","val","take"].contains word
 
+def modifier (word : String) := ["edit","take","val","view","read"].contains word
+
 @[inline] def startsGroup (g : Group) (prior t next : Token) (template : Bool) :=
   let bare := g.kind == .bare && g.names
   (g.closed || bare) && g.nesting == g.level && (t.line > prior.line || t.column > prior.endColumn) &&
     ![":","=","&","@",".","|","-"].contains prior.text &&
     (t.text == ".." || (bare && (mode t.text || t.text == "&")) ||
-      ((g.closed || startsSelector next) &&
+      ((g.closed || (!g.afterModifier && startsSelector next)) &&
         (Identifier.valid t.unquoted.text (!g.inputs) || template && t.text.contains '{')))
 
 def separator (g : Group) (prior t next : Token) := startsGroup g prior t next false
@@ -135,11 +138,12 @@ def consume (g : Group) (prior t : Token) : Group :=
     {g with nesting,closed := true}
   else if [",","->","!"].contains t.text then g.restart
   else
-    -- A leading `view` keeps an opening in its group. Inside a group
-    -- it remains a name, as in `text view pattern`.
+    -- Do not insert a comma between a possible mode and its selected
+    -- root. The input reader must see both words in `x view row(..)`.
     let names := g.kind == .bare && (g.names || (!g.closed &&
       ((!mode t.text && t.text != "view") || mode prior.text)))
-    {g with nesting,names}
+    let afterModifier := names && prior.text != "." && modifier t.text
+    {g with nesting,names,afterModifier}
 
 def completes (g : Group) (ts : Array Token) (i : Nat) (word : String) :=
   g.nesting == 0 && (bodyMarkers.contains word || (g.inputs && ["->","!"].contains word) ||
