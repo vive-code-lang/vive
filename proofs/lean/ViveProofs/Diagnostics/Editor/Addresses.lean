@@ -10,20 +10,20 @@ open Vive.Core
 open Vive.Editor
 open Vive.Surface.Frame LocatedMessage
 
-def column : LocatedMessage.Address → Nat
-  | .token c => c
-  | .row => 1
-
-def complete (why : String) (at_ : LocatedMessage.Address) (n : Nat) :=
-  match at_ with
-  | .row => True
-  | .token _ => (Vive.Surface.Driver.diagnostic? (render none n at_ why)).isNone
+def column : LocatedMessage.Address → Option Nat
+  | .token c => some c
+  | .row => none
 
 theorem address (file why : String) (n : Nat) (at_ : LocatedMessage.Address) :
     let p := Problem.atAddress file n at_ why
-    p.file = file ∧ p.line = n ∧ p.column = column at_ ∧ (complete why at_ n → p.message = why) := by
-  cases at_ <;> simp [Problem.atAddress,column,complete]
-  split <;> simp_all
+    p.file = file ∧ p.line = n ∧ p.column = column at_ ∧
+      match Vive.Surface.CoreRejection.typed? why with
+      | none => p.message = why ∧ p.related = []
+      | some (kind,text) =>
+        let j := Lean.Json.mkObj (Vive.Surface.CoreRejection.fields kind text)
+        p = Problem.details file n (column at_) j why := by
+  cases at_ <;> cases h : Vive.Surface.CoreRejection.typed? why <;>
+    simp [Problem.atAddress,column,h,Problem.details]
 
 private theorem text (s : String) : toString s = s := rfl
 

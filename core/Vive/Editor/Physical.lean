@@ -1775,11 +1775,11 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let idx := {idx with calls,shapes := env.shapes,typeNames := (Surface.Driver.fileTypeNames input calls).bindings}
   let idx := idx.headers docs (authored.declared names) authored.entries
   let units ← match input.modules with
-    | .error e => return {idx with error := some e}
+    | .error e => return {idx with error := some (Compiler.Diagnostic.file input e), diagnosticDocs := docs}
     | .ok modules => pure modules
   let declarations := Frontend.declarations units
   match declarations with
-  | .error e => return {idx with error := some e}
+  | .error e => return {idx with error := some (Compiler.Diagnostic.file input e), diagnosticDocs := docs}
   | .ok decls =>
     let raw := input.preparedFrames.getD doc.path {}
     let prefixes := doc.headerNamespaces doc.path raw.headers raw.expansion
@@ -1791,7 +1791,8 @@ def physical (doc : Document) (files : Std.HashMap String String)
       sites := idx.importLabels edges env.inputs? (fun key => docs[key]?) raw.expansion declared
       supplied := idx.suppliedSites units docs [input.preparedFrames] fun s => (s.headers,s.expansion)}
     match Core.check decls.program with
-    | .error e => return {idx.frames decls.program.procs prefixes with error := some e}
+    | .error e => return {idx.frames decls.program.procs prefixes with
+                            error := some (Compiler.Diagnostic.file input e), diagnosticDocs := docs}
     | .ok checked => return idx.frames (checked.procs.map (·.decl)) prefixes
 
 end Vive.Editor

@@ -113,9 +113,13 @@ def serve (reports : Option (Program → List String → Json)) : IO UInt32 := d
     return 0
   catch e =>
     let p := Problem.read e.toString
-    let diagnostic := (Surface.Driver.diagnostic? e.toString).getD <| Json.mkObj [
-      ("source",toJson p.file),("line",toJson p.line),("column",toJson p.column),
-      ("code","E_ADMISSION"),("message",toJson p.message)]
+    let code := (p.code.filter (· != "S_CORE_REJECTED")).getD "E_ADMISSION"
+    let diagnostic := (Surface.CoreRejection.read? e.toString <|> Surface.Driver.diagnostic? e.toString).getD <|
+      Json.mkObj <| (if p.file.isEmpty then [] else [("source",toJson p.file)]) ++
+        (if p.line == 0 then [] else [("line",toJson p.line)]) ++
+        (p.column.toList.map fun c => ("column",toJson c)) ++
+        [("code",toJson code),("message",toJson p.message)] ++
+        (if code == Core.IR.FrameOrigin.code then Surface.CoreRejection.frameContext p.related else [])
     reply (Json.mkObj [("diagnostic",diagnostic)])
     return 2
 

@@ -82,9 +82,12 @@ def locate (r : SourceRequest) (active : List String) (deps : List PackageImage)
     if let some doc := deps.findSome? (·.docs[file]?) then
       return doc.path ++ message.drop file.length
     if deps.any (fun d => d.unit.headers.any (·.file == some file) || d.templates.any (·.2.file == file)) then
-      let reason := s!"{issue.message} ({file}:{issue.line}:{issue.column})"
-      return issue.code.elim reason fun code =>
-        Surface.Frame.LocatedMessage.render none 1 (.token 1) (code ++ ": " ++ reason)
+      -- An archive has no range in the current buffer. Keep its address
+      -- in the explanation and preserve the original classified notes.
+      let where_ := s!"{file}:{issue.line}" ++ issue.column.elim "" (fun c => s!":{c}")
+      let reason := (Surface.Frame.LocatedMessage.forFile message file).elim issue.message (·.reason)
+      let parts := reason.splitOn "\n"
+      return "\n".intercalate ((parts.headD reason ++ s!" ({where_})") :: parts.tail)
   let path := onDisk r file
   let target ← try pure (← Surface.ModuleGraph.overlayPath path).toString catch _ => pure path
   return target ++ message.drop file.length

@@ -40,14 +40,27 @@ def validate (doc : Document) (files : Std.HashMap String String) (s : Server) :
     return ← physical doc files s.library?
   catch e => return {doc,error := some e.toString}
 
+/-- A packed header can have an address without a document. Keep its
+    source metadata but only publish navigable links for real snapshots. -/
+def Problem.links (p : Problem) (idx : Index) (s : Server) : List Json :=
+  p.related.filterMap fun note => do
+    let captured := idx.diagnosticDocs[note.source]? <|> s.project.bind fun project =>
+      project.images.values.findSome? fun image => image.toOption.bind (·.docs[note.source]?)
+    let path := captured.elim note.source (·.path)
+    let (uri,doc) ← match s.docs[path]? with
+      | some f => some (f.uri,f.index.doc)
+      | none => captured.map fun doc => (doc.uri,doc)
+    let location : Lean.Lsp.Location := ⟨uri,doc.rowRange note.line⟩
+    return Json.mkObj [("location",toJson location),("message",toJson note.message)]
+
 def report (idx : Index) (s : Server) (error : String) : IO (String × Json) := do
   let p := Problem.inFiles (idx.paths ++ s.docs.keys) error
   let path := idx.pathFor p
-  if let some doc := s.docs[path]? then return (doc.uri,p.report doc.index.doc)
+  if let some doc := s.docs[path]? then return (doc.uri,p.report doc.index.doc (p.links idx s))
   -- This diagnostic may belong to an unopened imported file.
   let data ← try Source.readRegularFile path catch _ => pure ByteArray.empty
   let doc := Document.parse path ((String.fromUTF8? data).getD "")
-  return (doc.uri,p.report doc)
+  return (doc.uri,p.report doc (p.links idx s))
 
 /-- All open buffers, including unsaved providers, shadow disk. Refresh the
     affected import closures and clear any diagnostics whose last owner closed. -/

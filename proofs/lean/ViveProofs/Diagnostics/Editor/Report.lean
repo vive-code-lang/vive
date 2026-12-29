@@ -25,7 +25,8 @@ theorem opened {s : Server} {path : String} (h : s.docs[path]? = some f) : path 
   List.mem_append_right _ (Std.HashMap.mem_keys.mpr (member h))
 
 theorem report_hit {i : Index} {s : Server} (read : Problem.inFiles (paths i s) msg = p)
-    (active : s.docs[i.pathFor p]? = some f) : Vive.Editor.report i s msg = pure (f.uri,p.report f.index.doc) := by
+    (active : s.docs[i.pathFor p]? = some f) :
+    Vive.Editor.report i s msg = pure (f.uri,p.report f.index.doc (p.links i s)) := by
   unfold paths at read
   simp only [Vive.Editor.report,read,active]
 
@@ -50,7 +51,7 @@ theorem display {i : Index} {s : Server} (known : name ∈ paths i s)
     (hit : s.docs[i.pathFor (Problem.atAddress name line addr reason)]? = some f) :
     ∃ json, Published i s (Problem.atAddress name line addr reason) (render (some name) line addr reason) f json := by
   have decoded := recognized_render known longest
-  exact ⟨_,report_hit decoded hit,payload ..,fun same _ => version hit same⟩
+  exact ⟨_,report_hit decoded hit,payload _ _ _,fun same _ => version hit same⟩
 
 theorem direct {i : Index} {s : Server} (longest : Maximal (paths i s) (render (some i.doc.path) line addr reason) i.doc.path)
     (active : s.docs[i.doc.path]? = some f) :

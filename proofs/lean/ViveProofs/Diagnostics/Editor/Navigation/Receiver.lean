@@ -448,7 +448,8 @@ private theorem from_frames (i : Index) (page : i.doc = doc) (empty : i.lowered.
   ⟨i,ns,page,empty,rfl,rfl⟩
 
 private theorem failed_sites (i : Index) :
-    BodyOrigin {i with error := err} doc units file visible = BodyOrigin i doc units file visible := rfl
+    BodyOrigin {i with error := err, diagnosticDocs := docs} doc units file visible =
+      BodyOrigin i doc units file visible := rfl
 
 open Returned
 

@@ -234,6 +234,8 @@ structure Index where
   issued : Std.HashMap String Symbols := {}
   lowered : Thunk BodySites := .pure {}
   error : Option String := none
+  /-- On rejection, resolve related rows against the captured import closure. -/
+  diagnosticDocs : Std.HashMap String Document := {}
   codes : Catalogs := {}
 
 instance : Inhabited Index := ⟨{doc := default}⟩

@@ -87,8 +87,14 @@ def session(work):
               "pub fn again(x:math.Word):math.Word => math.increment(x)")
     ask(40, "references", "arithmetic", 0, 7, context={"includeDeclaration": False})
     ask(41, "definition", "middle", 1, 7)
+    fee_source = "pub frame Fee n:word\n  expose n\npub fn inspect(x:&word):word => word(x)\n"
+    (work / "fees.vive").write_text(fee_source)
+    client = "borrow:2: α"
+    arg = "  /* \U00010400 */ out = inspect(&"
+    open_file(client, "import fees (Fee, inspect)\npub proc relay(%Fee, out?:word) ok(=,out) err(=)\n" + arg + "n)\n")
     physical = "raw:7: α"
-    open_file(physical, "proc f in output?:word ok output err -\n  return ok\nend\n")
+    raw_row = "  return ok"
+    open_file(physical, f"proc f in output?:word ok output err -\n{raw_row}\nend\n")
     change(physical, 2, "proc f in output?:word ok output err -\n  set output 17\n  return ok\nend\n")
     calls.append(message("vive/inspect", {"textDocument": {**doc(physical), "version": 2},
                                          "entry": "f", "pc": 0, "trials": ["return ok"]}, 15))
@@ -590,7 +596,19 @@ pub fn main():word
     assert not middle_reports[-1]["diagnostics"]
     raw = next(r for r in reports if r["uri"] == doc(physical)["uri"])
     assert raw["version"] == 1
-    assert raw["diagnostics"][0]["range"]["start"]["line"] == 1, raw
+    issue, = raw["diagnostics"]
+    assert issue["code"] == "S_CORE_REJECTED", issue
+    assert issue["range"] == {"start": at(1, 0), "end": at(1, utf16(raw_row))}, issue
+    loan = next(r for r in reports if r["uri"] == doc(client)["uri"])
+    issue, = loan["diagnostics"]
+    assert issue["code"] == "S_FRAME_ORIGIN" and "Copy its value to a local" in issue["message"], issue
+    assert (issue["data"]["rule"], issue["data"]["category"]) == ("S-FRAME-001", "semantic"), issue
+    assert issue["range"] == {"start": at(2, utf16(arg)), "end": at(2, utf16(arg + "n"))}, issue
+    callee, supplier = issue["relatedInformation"]
+    for info, row in ((callee, 2), (supplier, 0)):
+        assert info["location"] == dict(uri=doc("fees")["uri"], range={
+            "start": at(row, 0), "end": at(row, utf16(fee_source.splitlines()[row]))}), info
+    assert "parameter 'x'" in callee["message"] and "Fee" in supplier["message"], issue
     print("LSP navigation, completion, UTF-16 edits, dependency refresh and Core diagnostics passed")
 
 

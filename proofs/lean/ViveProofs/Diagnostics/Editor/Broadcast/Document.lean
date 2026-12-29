@@ -33,7 +33,8 @@ theorem Addressed.parsed (h : Addressed s k uri d) (event : Session out s) : d =
   | active opened _ => exact event.opened opened
   | file _ _ _ => rw [Position.source]
 
-theorem Origin.document {f : OpenFile} (o : Origin s f uri j) : ∃ d, Addressed s o.path uri d ∧ o.problem.report d = j := by
+theorem Origin.document {f : OpenFile} (o : Origin s f uri j) :
+    ∃ d, Addressed s o.path uri d ∧ o.problem.report d (o.problem.links f.index o.reviewer) = j := by
   have run := o.reported
   simp only [Vive.Editor.report,show Problem.inFiles (f.index.paths ++ o.reviewer.docs.keys) o.error = o.problem from rfl,
     show f.index.pathFor o.problem = o.path from rfl] at run
@@ -69,7 +70,7 @@ theorem Origin.authored (o : Origin s f uri j) (event : Session out s) : ∃ tex
     (0 < o.problem.line → Position.Region o.path text o.problem range) := by
   obtain ⟨d,src,msg⟩ := o.document
   have eq := src.parsed event
-  obtain ⟨r,fields⟩ := payload d o.problem
+  obtain ⟨r,fields⟩ := payload d o.problem (o.problem.links f.index o.reviewer)
   rw [msg,eq] at fields
   refine ⟨d.map.source,r,?_,fields,fun pos => Position.region pos fields.selected⟩
   rwa [←eq]

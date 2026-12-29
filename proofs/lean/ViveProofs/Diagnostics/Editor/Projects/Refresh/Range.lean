@@ -67,7 +67,8 @@ theorem Published.visible {path_ : String} {r : Published out s uri j} (t : Stat
   obtain ⟨eq,uri_⟩ := at_.buffer live
   rw [eq,found] at report
   have text := (r.live_text path_).trans (Buffers.active live)
-  obtain ⟨area,payload_⟩ := payload dest.index.doc (Problem.atAddress path_ n addr why)
+  let issue := Problem.atAddress path_ n addr why
+  obtain ⟨area,payload_⟩ := payload dest.index.doc issue (issue.links r.file.index r.origin.reviewer)
   rw [report] at payload_
   refine ⟨uri_,text,area,payload_,?_,?_⟩
   · exact Position.region (by rwa [(address ..).2.1]) ((t.opened live) ▸ payload_.selected)
