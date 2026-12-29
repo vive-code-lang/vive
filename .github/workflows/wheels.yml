@@ -6,11 +6,13 @@ on:
     paths:
       - 'python/**'
       - 'core/**'
+      - 'docs/spec/compatibility.json'
       - 'surface/std/*.vive'
       - 'surface/std/vive.toml'
       - 'surface/tools/*.py'
       - 'scripts/__init__.py'
       - 'scripts/lean_tools.py'
+      - 'scripts/check_cli_guide.py'
       - 'LICENSE'
       - 'NOTICE'
       - '.github/workflows/wheels.yml'
@@ -53,13 +55,18 @@ jobs:
         shell: bash
         run: |
           command -v ninja || python -m pip install ninja
+          release=$(./vive --version)
           python -m pip wheel --no-deps ./python -w "$RUNNER_TEMP/wheels"
           mv "$(dirname "$(dirname "$VIVE_BENCH_LAKE")")" "$RUNNER_TEMP/unused-toolchain"
           cd "$RUNNER_TEMP"
           python -m venv consumer
-          consumer/bin/pip install --no-index wheels/*-py3-none-${{ matrix.platform }}.whl
+          # Ask pip itself to reject any wheel that also satisfies ==<final release>.
+          printf 'vive-compiler!=%s\n' "$release" > preview.txt
+          consumer/bin/pip install --no-index --pre -c preview.txt \
+            wheels/*+g"$GITHUB_SHA"-py3-none-${{ matrix.platform }}.whl
           consumer/bin/vive --version
           consumer/bin/python -I "$GITHUB_WORKSPACE/python/smoke.py"
+          consumer/bin/python -I "$GITHUB_WORKSPACE/scripts/check_cli_guide.py" --installed
           consumer/bin/python -I "$GITHUB_WORKSPACE/python/cpython_smoke.py"
           consumer/bin/pip install "numpy>=2,<3"
           consumer/bin/python -I "$GITHUB_WORKSPACE/python/numpy_smoke.py"
