@@ -3,6 +3,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
+import shlex
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -102,6 +103,22 @@ end
         self.assertTrue(report["may_fault"])
         steps = report["steps"]
         self.assertCountEqual([steps["slots"][i]["name"] for i in steps["unwind"][0]], ["a", "b"])
+
+    def test_repair_hint_finds_the_selected_private_declaration(self):
+        self.source.write_text("""fn hidden(n:word):word => n
+pub fn broken(n:word):word => missing(n)
+""")
+        error = self.show("lib.vive#hidden", status=2)
+        command = shlex.split(error.splitlines()[-1].split("try ", 1)[1])
+        self.assertEqual(command[:2], ["vive", "show"])
+        out = StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(command[2:] + ["--json"]), 0)
+        report = json.loads(out.getvalue())
+        self.assertFalse(report["checked"])
+        row, = report["declarations"]
+        self.assertEqual((row["name"], row["public"]), ("hidden", False))
+        self.assertEqual(Path(row["declaration"]["file"]), self.source.resolve())
 
     def test_rejected_admission_is_not_a_checked_result(self):
         self.source.write_text("pub fn broken(n:word):word => missing(n)\n")

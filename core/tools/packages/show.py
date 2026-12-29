@@ -189,8 +189,11 @@ def main(args=None, *, compiler_path=None):
             print(encode(dict(status="rejected", message=str(error))), file=sys.stderr)
         else:
             print(f"vive show: {error}", file=sys.stderr)
-            cmd = shlex.join(["vive", "show", ns.entry, "--declared", "--project", str(ns.project)])
-            print(f"For an unchecked declaration, try {cmd}", file=sys.stderr)
+            path, sep, name = ns.entry.rpartition("#")
+            cmd = ["vive", "show", name, "--declared", "--project", str(ns.project)]
+            if sep:
+                cmd.extend(["--file", path])
+            print(f"For an unchecked declaration, try {shlex.join(cmd)}", file=sys.stderr)
         return 2
     print(encode(result) if ns.json else "\n".join(text(result)))
     return 0
