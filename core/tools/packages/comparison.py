@@ -10,7 +10,6 @@ from .build import compiler_binary
 from .compiler import package_compiler
 from .manifest import encode, public_names
 from .bindings import Workers
-from .images import bounded_worker
 from .review import checked_package, checked_steps, verify
 
 
@@ -42,21 +41,6 @@ def _direct_calls(body, bindings):
         yield dict(site, slots=slots, places=places)
 
 
-def _review_nodes(project, exports):
-    # A package can reexport a generic or register a policy on an imported
-    # method without ever calling it. Include those operations and their targets.
-    images, packages = project.images, project.packages
-    own = images.header(packages[-1])
-    roots = set(exports.values())
-    roots.update(m['signature']['name'] for m in own['members'])
-    roots.update(name for name, _ in own['methods'])
-    for pkg in packages:
-        for group in images.header(pkg)['slices']:
-            if group['source']['name'] in roots:
-                roots.add(bounded_worker(group))
-    return images.call_nodes(packages, project.call_index, roots)
-
-
 def _dispatch_rows(project, nodes):
     """Keep checked selectors paired with their implementations, including private ones."""
     rows = defaultdict(set)
@@ -79,8 +63,11 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
         package = packages[-1]
         images = project.images
         contracts = session.contract(packages, images, None)
-        exports = dict(public_names(package.identity, images.logical_interfaces(packages), 'core'))
-        nodes = _review_nodes(project, exports)
+        roots, principals = images.review_roots(packages)
+        names = public_names(package.identity, images.header(package).get('logical', {}), 'core')
+        # Effects and call edges use the checked worker, even for an aliased slice.
+        exports = {label: principals.get(name, name) for label, name in names}
+        nodes = images.call_nodes(packages, project.call_index, roots)
         dispatch = _dispatch_rows(project, nodes)
         workers, effects = {}, {}
         bindings = Workers(project) if explain_calls else None

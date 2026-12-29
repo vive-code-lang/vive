@@ -26,6 +26,9 @@ physical slots, literals, worker types, effects and both exits. Compare
 with a known good tree after changing a provider. Equal literals do not
 establish default omission. Missing effect annotations or unavailable
 bodies do not prove purity.
+`--callers` searches local procedures and the graph reachable through
+public reexports, including inherent methods. An unrelated procedure in
+an imported package is not a caller in this graph.
 
 For a broken project, use `vive show quote --declared --project DIR --file lib.vive`
 or select a standalone file without `--project`. This reads current source,
@@ -252,6 +255,8 @@ difference, including an addition. Unreadable, rejected or stale inputs
 return 2 instead. Without the flag, a successful comparison returns 0.
 
 `changed_effects` compares the compiler's public worker summaries.
+For a procedure with an exclusive slice, read the principal worker's
+summary under the exported name, including a reexport alias.
 For example, a change from 0 to 1 in `during.writes` adds the first input
 to the possible write set. These are masks, not counts. `during` includes
 paths that never return. A null refusal summary is different from a

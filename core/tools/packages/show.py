@@ -68,7 +68,7 @@ def describe(session, project, args):
         result["examples"] = examples
     if args.callers:
         callers = []
-        roots = (m["signature"]["name"] for m in images.header(packages[-1])["members"])
+        roots, _ = images.review_roots(packages)
         index = project.call_index
         for caller in sorted(index.reachable(roots)):
             method = worker in index.methods.get(caller, ())

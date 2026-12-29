@@ -274,6 +274,27 @@ class Images:
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)
 
+    def review_roots(self, packages):
+        """Collect local workers, registered operations and the root's public reexports."""
+        root = packages[-1]
+        own = self.header(root)
+        roots = {m["signature"]["name"] for m in own["members"]}
+        roots.update(name for name, _ in own["methods"])
+        for module in own.get("logical", {}).values():
+            if module["package"] == root.identity:
+                roots.update(module["core"].values())
+                for methods in module["inherent"].values():
+                    roots.update(methods.values())
+
+        # A slice's published symbol names the source, not the checked worker.
+        principals = {}
+        for pkg in packages:
+            for group in self.header(pkg)["slices"]:
+                if (source := group["source"]["name"]) in roots:
+                    principals[source] = bounded_worker(group)
+        roots.update(principals.values())
+        return roots, principals
+
     def call_graph(self, packages, entry):
         """Report reachable declarations from admission, before worker specialization."""
         graph = self.call_index(packages)

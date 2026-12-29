@@ -124,3 +124,19 @@ pub fn broken(n:word):word => missing(n)
         self.source.write_text("pub fn broken(n:word):word => missing(n)\n")
         self.assertIn("missing", json.loads(self.show("broken", "--json", status=2))["message"])
         self.assertIn("vive show broken --declared --project", self.show("broken", status=2))
+
+    def test_callers_include_only_reachable_provider_workers(self):
+        rates = self.root / "rates"
+        rates.mkdir()
+        (rates / "vive.toml").write_text('[package]\nlanguage="1"\nname="rates"\nversion="1"\n')
+        (rates / "lib.vive").write_text("pub fn price(x:word):word => x\n"
+                                        "pub fn buy(x:word):word => price(x)\n"
+                                        "pub fn sell(x:word):word => price(x)\n")
+        with (self.root / "vive.toml").open("a") as manifest:
+            manifest.write('[dependencies]\nrates="rates"\n')
+        self.source.write_text("pub import rates (price, buy as purchase)\n")
+        report = self.show("price", "--callers", "--json")
+        caller, = report["callers"]
+        self.assertEqual(caller["procedure"], "rates@1/lib.vive::buy")
+        site, = caller["calls"]
+        self.assertEqual(site["callee"], "rates@1/lib.vive::price")

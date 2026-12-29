@@ -297,6 +297,27 @@ pub fn main():word
         self.assertIn('missing', json.loads(result.stderr)['message'])
         self.assertEqual(result.stdout, '')
 
+    def test_reexported_type_tracks_only_its_inherent_workers(self):
+        for root, extra in ((self.old, ''), (self.new, ' +% 1')):
+            _prices(root, 'pub record Box n:word derive copy forget\n'
+                    f'pub fn Box_read(row:Box):word => row.n{extra}\n'
+                    'pub record Other n:word derive copy forget\n'
+                    f'pub fn Other_read(row:Other):word => row.n{extra}\n',
+                    'pub import prices (Box as Item)\n')
+        report = review(self.old, self.new)
+        self.assertEqual(report['changed_workers'], ['prices@1/lib.vive::Box_read'])
+
+    def test_reexported_slice_effects_use_the_principal_worker(self):
+        for root, write in ((self.old, ''), (self.new, '  child[0] = n\n')):
+            _prices(root, 'pub fn quantity(edit child:mutslice<word>, n:word=7):word\n'
+                    f'{write}  return n\n', 'pub import prices (quantity as amount)\n')
+        report = review(self.old, self.new)
+        self.assertEqual(list(report['changed_effects']), ['amount'])
+        self.assertEqual(report['changed_effects']['amount']['during']['writes'], {'before': 0, 'after': 1})
+        # The extra write also introduces a private exchange helper.
+        self.assertIn('prices@1/lib.vive::quantity', report['changed_workers'])
+        self.assertIn('prices@1/lib.vive::quantity', report['affected_callers'])
+
 
 if __name__ == '__main__':
     unittest.main()
