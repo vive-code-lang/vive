@@ -78,9 +78,52 @@ def selection(work):
     assert first["status"] == "unchecked" and len(first["declarations"]) == 1, first
     both = show("hidden", "--project", project, "--feature", "extra")
     assert both["status"] == "ambiguous" and len(both["declarations"]) == 2, both
+    limited = show("hidden", "--project", project, "--feature", "extra", "--limit", "1")
+    assert limited["status"] == "ambiguous" and limited["truncated"], limited
+    assert limited["declarations"] == both["declarations"][:1], limited
     selected = show("hidden", "--project", project, "--feature", "extra", "--file", "extra.vive")
     row, = selected["declarations"]
     assert not row["public"] and row["declaration"]["file"] == str(project / "extra.vive"), selected
+
+
+def duplicates(work):
+    source = work / "dup.vive"
+    source.write_text("pub fn f(x:word):word => x\npub fn f(x:u8):u8 => x\n")
+    report = show("f", "--file", source)
+    assert report["status"] == "ambiguous" and not report["truncated"], report
+    assert [(d["declaration"]["line"], d["parameters"][0]["type"], d["success"][0]["type"])
+            for d in report["declarations"]] == [(1, "word", "word"), (2, "u8", "u8")], report
+    limited = show("f", "--file", source, "--limit", "1")
+    assert limited["status"] == "ambiguous" and limited["truncated"], limited
+    assert limited["declarations"] == report["declarations"][:1], limited
+
+    source.write_text("""fn f(early:u8) => early
+pub fn f(late:word):word => late
+pub proc raw in x:word ok = err =
+  return ok
+end
+pub proc raw in y:u8 ok = err =
+  return ok
+end
+fn single(value:u8) => value
+""")
+    listing = show("--file", source)
+    first, last, left, right, single = listing["declarations"]
+    assert first["result"] == "requires-inference" and "success" not in first, first
+    assert first["parameters"][0]["name"] == "early" and not first["public"], first
+    assert last["parameters"][0]["name"] == "late" and last["success"][0]["type"] == "word", last
+    assert [d["declaration"]["line"] for d in (left, right)] == [3, 6], listing
+    assert left["kind"] == right["kind"] == "physical", listing
+    selected = show("single", "--file", source, "--limit", "1")
+    assert selected["status"] == "unchecked" and not selected["truncated"], selected
+    assert selected["declarations"] == [single] and single["body"] == "lowered-only", selected
+    assert single["result"] == "requires-inference" and "success" not in single, single
+
+    source.write_text("pub fn f(x:word):word =>\npub fn f(x:u8):u8 => x\n")
+    broken = show("f", "--file", source, "--limit", "1")
+    assert broken["status"] == "blocked" and broken["incomplete"] and not broken["truncated"], broken
+    row, = broken["declarations"]
+    assert row["declaration"]["line"] == 2 and row["parameters"][0]["type"] == "u8", row
 
 
 def unfinished(work):
@@ -123,4 +166,4 @@ def bounded_inputs(work):
 
 
 if __name__ == "__main__":
-    run(islands, blocked, selection, unfinished, bounded_inputs)
+    run(islands, blocked, selection, duplicates, unfinished, bounded_inputs)

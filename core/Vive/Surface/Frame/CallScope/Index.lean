@@ -51,6 +51,15 @@ structure WorkerSlot where
   place : String
   line : Nat
 
+/-- Optional, bounded header inventory in declaration order. Unlike lookup,
+    a later declaration cannot replace an earlier site. -/
+structure DeclarationSites where
+  entry : Option String
+  limit : Nat
+  rows : Array (String × Callable) := #[]
+  overflow : Bool := false
+  deriving Inhabited
+
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
@@ -63,6 +72,7 @@ structure Callables where
   grants : Std.HashMap String (List (String × Callable)) := {}
   peerCalls : Std.HashMap String (Option Callable) := {}
   own : Std.HashMap String Callable := {}
+  declarationSites? : Option DeclarationSites := none
   shared : Std.HashMap String Callable := {}
   privateCalls : Std.HashMap String Callable := {}
   tables : TableScope := {}
@@ -545,7 +555,15 @@ def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool)
       let target := Source.peerPath file peer
       {s with grants := s.grants.insert target ((name,c) :: s.grants.getD target [])}
     | _,_ => s
-  if exportedOnly && c.origin.words.head? == some "private" then s.hide name c.origin else s.insert name c
+  if exportedOnly && c.origin.words.head? == some "private" then s.hide name c.origin else
+    let s := s.insert name c
+    match s.declarationSites? with
+    | none => s
+    | some sites =>
+      if sites.overflow || !sites.entry.all (· == name) then s else
+      let sites := if sites.rows.size < sites.limit then {sites with rows := sites.rows.push (name,c)}
+        else {sites with overflow := true}
+      {s with declarationSites? := some sites}
 
 /-- A private grant is usable only if its provider is in this file's import closure. -/
 def forFile (s : Callables) (file : String) (scope : FileScope) : Callables := Id.run do

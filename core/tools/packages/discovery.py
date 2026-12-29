@@ -94,6 +94,7 @@ def discover(args, compiler_path=None):
         sources = [("", args.file.resolve(), False)]
 
     blocked = any(d["status"] == "blocked" for d in result["dependencies"])
+    ambiguous = False
     declarations = result["declarations"]
     diagnostics = result["diagnostics"]
     binary = compiler_binary(compiler_path)
@@ -101,7 +102,10 @@ def discover(args, compiler_path=None):
         work = Path(temp)
         output = work / "report"
         for index, (module, path, interface) in enumerate(sources):
-            if index == MAX_FILES or len(declarations) == args.limit:
+            # A one-row named query still needs evidence of uniqueness.
+            # Probe subsequent files in the same batch without lowering more bodies.
+            remaining = args.limit - len(declarations)
+            if index == MAX_FILES or (not remaining and (not args.name or ambiguous)):
                 result["truncated"] = True
                 break
             try:
@@ -112,7 +116,7 @@ def discover(args, compiler_path=None):
                 continue
             budget -= size
             request = dict(path=str(path), source=text, entry=entry,
-                           limit=args.limit - len(declarations), interfaceFile=interface)
+                           limit=remaining, interfaceFile=interface)
             compiler("discover", write(work / "request", request), output)
             report = json.loads(output.read_bytes())
             result["sources"].append(dict(file=str(path), sha256=digest, module=module, blocked=report["blocked"],
@@ -121,6 +125,8 @@ def discover(args, compiler_path=None):
                 row["module"] = module
                 row["declaration"]["sha256"] = digest
                 declarations.append(row)
+            if args.name and (len(declarations) > 1 or report["moreDeclarations"]):
+                ambiguous = True
             diagnostics.extend(report["diagnostics"])
             result["incomplete"] |= report["incomplete"]
             result["truncated"] |= report["truncated"]
@@ -128,12 +134,12 @@ def discover(args, compiler_path=None):
     if len(diagnostics) > MAX_DIAGNOSTICS:
         del diagnostics[MAX_DIAGNOSTICS:]
         result["truncated"] = True
-    if blocked or result["truncated"]:
+    if blocked or (result["truncated"] and not ambiguous):
         result["status"] = "blocked"
+    elif ambiguous:
+        result["status"] = "ambiguous"
     elif args.name and not declarations:
         result["status"] = "not-found"
-    elif args.name and len(declarations) > 1:
-        result["status"] = "ambiguous"
     else:
         result["status"] = "diagnostic" if diagnostics else "unchecked"
     return result
