@@ -30,10 +30,12 @@ worker bodies, effects, bindings, slots and both exits. A difference
 returns status 1 and blocks application; rejection or stale inputs return
 2. A successful comparison does not qualify a new SDK, prove native
 behavior or test a foreign implementation. Run the original clients on
-both builds. Use direct files and relative source dependencies inside
-the package; external SDK modules are read-only. File replacements are
-individually atomic, not a transaction across files. Other draft pairs
-still require manual migration.
+both builds. Give `migrate` the physical package directory, not a path
+through a symlink. For example, `cd project && pwd -P` prints the path
+to review on macOS and Linux. Use direct files and relative source
+dependencies inside the package; external SDK modules are read-only.
+Each file replacement is atomic, but there is no transaction across
+files. Other draft pairs still require manual migration.
 
 ## Disambiguate signed members
 

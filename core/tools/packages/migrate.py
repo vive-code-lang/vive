@@ -165,7 +165,7 @@ def main(args=None, *, compiler_path=None):
         parser.error('--apply requires a reviewed --proposal')
     try:
         with TemporaryDirectory(prefix='vive-migrate-') as directory:
-            report = migrate(ns, compiler_binary(compiler_path), Path(directory))
+            report = migrate(ns, compiler_binary(compiler_path), Path(directory).resolve(strict=True))
     except (ValueError, KeyError, OSError, edit.EditError, sqlite3.Error) as error:
         print(encode(dict(status='rejected', message=str(error))), file=sys.stderr)
         return 2

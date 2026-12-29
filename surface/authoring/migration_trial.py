@@ -2,30 +2,37 @@
 """Exercise draft.522 -> draft.523 against a separately installed draft.522 compiler."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 
 
 def run(vive, previous, root):
-    project = root / 'client'
-    project.mkdir()
+    # System scratch can be under an alias such as /var on macOS.
+    root = root.resolve(strict=True)
+    project = root / 'work' / 'client'
+    project.mkdir(parents=True)
     manifest = project / 'vive.toml'
     manifest.write_text('[package]\nname="prices"\nversion="1"\nlanguage="1"\n')
     source = project / 'lib.vive'
     proposal = root / 'review.json'
     edits = root / 'changes.json'
-    command = [vive, 'migrate', project, '--previous-sdk', previous, '--from', 'draft.522', '--to', 'draft.523']
+    options = ['--previous-sdk', previous, '--from', 'draft.522', '--to', 'draft.523']
 
-    def invoke(*args, status=0):
-        proc = subprocess.run([*command, *args], capture_output=True, text=True)
+    def invoke(*args, path=project, status=0, env=None):
+        proc = subprocess.run([vive, 'migrate', path, *options, *args], env=env, capture_output=True, text=True)
         assert proc.returncode == status, (proc.args, proc.returncode, proc.stdout, proc.stderr)
         return json.loads(proc.stderr if status == 2 else proc.stdout)
 
     original = ('# café\r\nplaces: word\r\nsignature Pair text view pattern needle\r\n'
                 'pub fn price ..Pair -> result => text +% view +% pattern +% needle\r\n').encode()
     source.write_bytes(original)
-    report = invoke('--preview')
+    alias = root / 'alias'
+    alias.symlink_to(project.parent, target_is_directory=True)
+    indirect = invoke('--preview', path=alias / 'client', status=2)
+    assert 'direct package directory' in indirect['message'] and source.read_bytes() == original, indirect
+    report = invoke('--preview', env=dict(os.environ, TMPDIR=str(alias)))
     assert report['status'] == 'preview' and len(report['spans']) == 1, report
     assert report['spans'][0]['text'] == '`view`' and source.read_bytes() == original
     proposal.write_text(json.dumps(report))
