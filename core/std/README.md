@@ -2,6 +2,26 @@
 
 Start with [Select a standard module](modules.md) for byte and word operations and generic collections. A file, a package and the installed wheel all import the same checked declarations. The guides below cover specialty algorithms, resource policies and host calls.
 
+## Choose an operation by custody
+
+Use `vive guide std` for runnable examples. Follow the module's
+declaration on **both** exits. In `std.map` the naming convention is:
+
+| Operation | Success | Ordinary refusal |
+| --- | --- | --- |
+| `get` | Borrow the resident value; end the loan before editing | No value for this key |
+| `copy` | Return an independent copy when permitted | No value for this key |
+| `remove` / `remove_entry` | Transfer the value / the key and value | No entry removed |
+| `put` | Insert or replace the value, keeping a resident key | Return both offers |
+| `try_insert` | Insert a new entry | Return both offers, including on a duplicate |
+| `insert_if_absent` | Return 1 on insertion, or discard the offers and return 0 on a duplicate | Return both offers |
+
+`std.owned_hash_map` uses `map_get`, `map_copy` and `map_put`.
+Do not infer permission to copy or discard, iteration order, or a
+missing-key sentinel from the spelling alone.
+
+## Inspect the library
+
 When updating a draft program, [check library predicates](../../docs/migration.md#check-library-predicates)
 and the workers they select.
 

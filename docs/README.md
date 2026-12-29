@@ -3,7 +3,7 @@
 Vive is an experimental programming language for coding agents. Start with a working example or look up the command for a project you already have.
 
 - **New to Vive?** [Build the tools](../README.md#run-a-program), then [write your first program](first-program.md). Replace a loop with a formula and see how the range of an intermediate value affects the result.
-- **Working with a coding agent?** Open [Writing Vive](agent-guide.md) and choose **Read source**. Give the agent the raw Markdown followed by the task. If a tool truncates the text, load consecutive sections through **Maintain this file**.
+- **Working with a coding agent?** Start with `vive guide`, then request just the topic you need, such as `vive guide ownership --json`. These guides work offline. Use [Writing Vive](agent-guide.md) for complete examples and less common cases.
 - **Already have code?** [Choose the command for your source file or package](../surface/BUILDING.md#choose-the-entry-point) or [update a draft program for Vive 1](migration.md).
 
 ## Write a program
