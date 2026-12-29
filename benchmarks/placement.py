@@ -12,7 +12,6 @@ import statistics
 import subprocess
 from tempfile import TemporaryDirectory
 
-from . import paired
 from .build import command
 from .catalog import MODULE
 from .measure import median_interval, orders
@@ -245,19 +244,29 @@ def table(records, offsets):
                      for a in ("before", "after"))]
 
 
-def controlled(work, saved, out, seeds, offsets):
+def controlled(work, saved, out, seeds, offsets, *, selected=None):
+    cases = load(saved / "after.json")["cases"]
+    if selected is not None:
+        cases = [case for case in cases if case["name"] in selected]
+        missing = selected.difference(case["name"] for case in cases)
+        if missing:
+            raise ValueError("Placement cases outside paired study: " + ", ".join(sorted(missing)))
+    kernels = {case["kernel"] for case in cases}
     build = load(work / "verification/build.json")
     workers, code = {}, {}
     for key, product in build["products"].items():
+        if key not in kernels:
+            continue
         workers[key] = images(product, offsets)
         before, after = (text_bytes(Path(product["arms"][a]["object"]))[1] for a in ("before", "after"))
         code[key] = {"before_bytes": len(before), "after_bytes": len(after), "same_object_text": before == after}
-    cases = load(saved / "after.json")["cases"]
     records, ordinary = [], []
     for i, seed in enumerate(seeds):
         cohort = load(saved / f"seed-{seed}.json")
         ordinary.append({k: cohort[k] for k in ("seed", "host", "toolchains", "compilers", "runner_revision",
                                                 "sample_ms", "results")})
+        if selected is not None:
+            ordinary[-1]["results"] = {case["name"]: cohort["results"][case["name"]] for case in cases}
         for case in cases:
             name = case["name"]
             expected = cohort["results"][name]
@@ -268,6 +277,8 @@ def controlled(work, saved, out, seeds, offsets):
                                     calls_per_sample=expected["calls_per_sample"]))
                 print(f"{name} seed {seed} {order} matched", flush=True)
     verified = load(saved / "verification.json")
+    if selected is not None:
+        verified["checksums"] = {case["name"]: verified["checksums"][case["name"]] for case in cases}
     report = {"verification": {k: verified[k] for k in ("seed", "checksums")}, "worker_text": code,
               "ordinary": ordinary, "records": records, "offsets": offsets,
               "all_checksums_match": True, "translated_object_text_equal": True, "function_alignment": 128}
@@ -294,6 +305,8 @@ def instructions(out, key, arm, obj):
 
 
 def measure(before, after, cases, out, smoke):
+    from . import paired
+
     with TemporaryDirectory(prefix="vive-placement-") as tmp:
         work = Path(tmp)
         args = argparse.Namespace(before=before, after=after, out=work / "paired", cases=cases)

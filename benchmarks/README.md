@@ -116,6 +116,17 @@ toolchains. `before.json` and `after.json` record the separate suite,
 application and compiler revisions. `verification.json` retains the
 correctness results. The native build is temporary.
 
+Use `--worker-code` to keep `worker-code.json` after the build is removed.
+It records SHA-256 digests of each worker's generated C and its unlinked
+text section. Matching text does not establish matching relocations,
+providers, runtime code or final addresses. Use `--placement CASE` for an
+exact case in the comparison to replay the same samples on the same host
+after timing. Repeat the option for more cases. The replay checks both link
+orders at natural alignment and at offsets 0 and 48 modulo 128. See
+`placement/comparison.tsv` and `placement/placement.json` for ratios,
+checksums and actual addresses. Only select workers supported by the
+[placement study](#compare-function-placement).
+
 To compare with draft 491, use the pristine `909abda2` checkout and its wheel
 for the baseline. In that checkout alone, run `./benchmarks/bench inputs ffmpeg defradb`
 and link `core/.lake/build/bin/surfaceCompiler` to the baseline environment’s

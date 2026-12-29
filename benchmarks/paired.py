@@ -2,6 +2,7 @@
 """Compare two compiler wheels on the corresponding revisions of the native suite."""
 import argparse
 from contextlib import redirect_stdout
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -70,13 +71,31 @@ def measure(args, work):
         product["arms"]["after_repeat"] = product["arms"]["after"]
     path.write_text(json.dumps(build))
     reports = []
-    for seed in args.seed or [101, 202]:
+    for seed in args.seed:
         report = run(ROOT, "run", f"seed-{seed}", "results.json", "*", "--built", work / "verification",
                      "--seed", str(seed), "--blocks", str(args.blocks), "--sample-ms", str(args.sample_ms))
         reports.append(json.loads(report.read_text()))
     for table, arm in (("comparison", "before"), ("noise", "after_repeat")):
         with (out / (table + ".tsv")).open("w") as file, redirect_stdout(file):
             render_comparison(reports, compare(reports, arm), None, None)
+
+
+def worker_code(work, out):
+    """Fingerprint the actual inputs and unlinked text, outside the timed blocks."""
+    from benchmarks.placement import text_bytes
+
+    products = json.loads((work / "verification/build.json").read_text())["products"]
+    workers = {}
+    for key, product in products.items():
+        workers[key] = {}
+        for arm in ("before", "after"):
+            source = work / "after/kernels" / key / (arm + ".c")
+            with source.open("rb") as file:
+                digest = hashlib.file_digest(file, "sha256").hexdigest()
+            _, text = text_bytes(Path(product["arms"][arm]["object"]))
+            workers[key][arm] = {"source_sha256": digest, "text_bytes": len(text),
+                                 "text_sha256": hashlib.sha256(text).hexdigest()}
+    (out / "worker-code.json").write_text(json.dumps(workers, indent=2) + "\n")
 
 
 def main():
@@ -87,10 +106,22 @@ def main():
     parser.add_argument("--seed", type=int, action="append", help="repeat for more cohorts (default: 101, 202)")
     parser.add_argument("--blocks", type=int, default=15)
     parser.add_argument("--sample-ms", type=float, default=5.0)
+    parser.add_argument("--worker-code", action="store_true", help="record C and object text hashes after timing")
+    parser.add_argument("--placement", action="append", metavar="CASE",
+                        help="replay a selected case at matched offsets after timing (repeatable)")
     parser.add_argument("cases", nargs="*", help="case names or patterns (default: maintained suite)")
     args = parser.parse_args()
+    if not args.seed:
+        args.seed = [101, 202]
     with TemporaryDirectory(prefix="vive-native-") as temp:
-        measure(args, Path(temp))
+        work = Path(temp)
+        measure(args, work)
+        if args.worker_code:
+            worker_code(work, args.out)
+        if args.placement:
+            from benchmarks.placement import controlled
+            controlled(work, args.out, args.out / "placement", args.seed,
+                       ["natural", "0", "48"], selected=set(args.placement))
 
 
 if __name__ == "__main__":
