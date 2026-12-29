@@ -73,6 +73,61 @@ test("Surface and numeric expressions keep operators, domains and function names
   contains(bits, "~", "keyword.operator.vive");
 });
 
+test("Surface numbers keep the longest complete prefix while typing", () => {
+  const trace = tokenize(example("core/bench/deque-filter/trace.vive"));
+  contains(trace, "0b0101", "constant.numeric.integer.vive");
+  contains(trace, "++", "keyword.operator.vive");
+
+  // These incomplete tokens follow the compiler's SurfaceLexer cases.
+  for (const suffix of ["", " "]) {
+    const tokens = tokenize("mask2 0x 0b2 0b1_02 0b10_01..=0xF_F 1e+ 0xa_" + suffix);
+    contains(tokens, "mask2", "variable.other.vive");
+    contains(tokens, "..=", "keyword.operator.vive");
+    assert.deepEqual(tokens.filter(t => t.scope === "constant.numeric.integer.vive").map(t => t.text),
+      ["0", "0", "0b1_0", "2", "0b10_01", "0xF_F", "1", "0xa"]);
+  }
+});
+
+test("Only flat integer tables and Core words accept consecutive 0X digits", () => {
+  const rows = example("core/tests/integration/source_forms/table_rows/data.vive");
+  const tokens = tokenize(rows + `
+# The nested table continues past a blank line and a comment.
+    0X00FF 0b10_01 1_0 0X1_F 0B11
+  fn after():word => 0XAB
+codes Edge = Last=0X1
+table columns_only
+  columns n:u8
+  0X2
+table floats f32
+  0X3
+pub proc bits in out?:word ok out err -
+  xor out 0X0f 0xF0
+  set out 0b11
+  set out 0xF_F
+  return ok
+end`);
+  contains(tokens, "after", "entity.name.function.vive");
+  const integers = tokens.filter(t => t.scope === "constant.numeric.integer.vive").map(t => t.text);
+  assert.deepEqual(integers.filter(s => /^0[XB]/.test(s)), ["0X00FF", "0X0f"]);
+  for (const n of ["0x1_01", "0b10", "0b10_01", "1_0", "0xF0"]) assert.ok(integers.includes(n), n);
+  for (const n of ["0b11", "0xF_F"]) assert.ok(!integers.includes(n), n);
+});
+
+test("Code selection, call updates and byte indexes keep their operators", () => {
+  const codes = tokenize(example("core/tests/integration/source_forms/column_predicates.vive"));
+  contains(codes, "::", "keyword.operator.vive");
+  contains(codes, "Ready", "entity.name.constant.vive");
+  contains(tokenize("return Mode::if"), "if", "entity.name.constant.vive");
+  const fold = tokenize(example("core/std/fold.vive"));
+  contains(fold, ".=", "keyword.operator.vive");
+  contains(fold, "view", "storage.type.vive");
+  const search = tokenize(example("core/std/byte_search.vive"));
+  contains(search, "@", "keyword.operator.vive");
+  contains(search, "end", "variable.other.vive");
+  contains(search, "--", "keyword.operator.vive");
+  assert.equal(tokenize("return n--1").filter(t => t.text === "-").length, 2);
+});
+
 test("quotes, comments and embedded assembly preserve their lexical boundaries", () => {
   const tokens = tokenize(String.raw`table octets u8
   b"#//\x00\"" # trailing comment`);
@@ -110,6 +165,63 @@ test("Family names and quoted identifiers retain their roles", () => {
   const quoted = tokenize("fn `try`(x:word):word => x\nfn f(`if`:word):word => `try`(`if`)");
   assert.equal(quoted.filter(t => t.text === "`try`" && t.scope === "entity.name.function.vive").length, 2);
   contains(quoted, "`if`", "variable.other.vive");
+});
+
+test("Escaped backticks do not terminate a name or expose comment markers", () => {
+  const name = "`a\\`b`";
+  const tokens = tokenize(`import lib.${name}
+type ${name} = word
+const ${name} = 1
+pub proc ${name}() ok() err()
+  invoke lib.${name}()
+  return ok
+fn run(${name}:word):word => ${name}<${name}>(${name})
+pub proc worker in x:word ok x err -
+  ${name}: call lib.${name} x ?
+  return ok
+end
+asm fn ${name}(x:word):word`);
+  contains(tokens, `lib.${name}`, "entity.name.namespace.vive");
+  contains(tokens, name, "entity.name.type.vive");
+  contains(tokens, name, "entity.name.constant.vive");
+  contains(tokens, name, "entity.name.label.vive");
+  contains(tokens, name, "variable.other.vive");
+  const functions = tokens.filter(t => t.scope === "entity.name.function.vive").map(t => t.text);
+  assert.deepEqual(functions, [name, `lib.${name}`, "run", name, "worker", `lib.${name}`, name]);
+
+  const quoted = "`a\\`#//b`";
+  const partial = "`unfinished\\`#";
+  const places = tokenize(`@${quoted} %${quoted}.ready \`even\\\\\` # outside
+return ${partial}
+fn next():word => 1`);
+  contains(places, `@${quoted}`, "variable.language.vive");
+  contains(places, `%${quoted}.ready`, "variable.language.vive");
+  contains(places, "# outside", "comment.line.number-sign.vive");
+  contains(places, partial, "variable.other.vive");
+  contains(places, "next", "entity.name.function.vive");
+});
+
+test("Declaration names, place names and access modes depend on context", () => {
+  contains(tokenize(example("core/spec/examples/host.vive")), "host", "storage.type.vive");
+  const names = tokenize(`domain host = 0..=9
+domain move = 1
+domain view = 2
+domain record = 3
+import lib.types as host
+pub fn run(x:host.N):host.Reply => host.choose(x)`);
+  for (const name of ["host", "move"]) contains(names, name, "entity.name.type.vive");
+  for (const name of ["view", "record"]) {
+    assert.ok(!names.some(t => t.text === name && t.scope === "entity.name.type.vive"), name);
+  }
+  contains(names, "host", "variable.other.vive");
+  assert.ok(!names.some(t => t.text === "host" && t.scope === "storage.modifier.vive"));
+  const modes = tokenize("signature<T> edit: vec:Vector<T>\nfn use(edit: word):word => edit");
+  contains(modes, "edit", "storage.modifier.vive");
+  contains(modes, "edit", "variable.other.vive");
+  const calls = tokenize(example("core/tests/integration/source_forms/logical_calls.vive"));
+  contains(calls, "edit", "storage.modifier.vive");
+  contains(calls, "view", "variable.other.vive");
+  contains(calls, "@pair", "variable.language.vive");
 });
 
 test("Grouped exit lists keep indented procedure bodies in Surface", () => {

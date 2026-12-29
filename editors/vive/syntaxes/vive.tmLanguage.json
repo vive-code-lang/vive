@@ -5,29 +5,54 @@
   "patterns": [
     { "include": "#assembly" },
     { "include": "#procedure" },
+    { "include": "#integerTable" },
     {
-      "match": "\\b(module|namespace|import)\\s+((?:[\\w.{}-]|`[^`]+`)+)?",
+      "match": "\\b(module|namespace|import)\\s+((?:[\\w.{}-]|`(?:[^`\\\\]|\\\\.)+`)+)?",
       "captures": {
         "1": { "name": "keyword.control.import.vive" },
         "2": { "name": "entity.name.namespace.vive" }
       }
     },
     {
-      "match": "\\b(domain|type|codes|packed|host|record|resource|variant|interface|frame|signature)\\s+(?!edit:)([\\w{}-]+|`[^`]+`)",
+      "comment": "Surface domain-decl excludes reserved-word for a bare IDENT, not for a template's bound-name.",
+      "match": "\\b(domain)\\s+(?:(?!(?:module|import|pub|domain|resource|type|record|interface|impl|const|view|edit|take|using|return|if|else|while|for|parallel|in|match|scope|break|continue|unsafe|spawn|await|true|false)\\b(?!\\{))([\\w{}]+|`(?:[^`\\\\]|\\\\.)+`))?",
       "captures": {
         "1": { "name": "storage.type.vive" },
         "2": { "name": "entity.name.type.vive" }
       }
     },
     {
-      "match": "\\b(family|fragment|method|map|table|fn|proc)\\s+([\\w{}-]+|`[^`]+`)",
+      "match": "^[ \\t]*(?:(pub)\\s+)?(host)\\s+([\\w{}-]+|`(?:[^`\\\\]|\\\\.)+`)",
+      "captures": {
+        "1": { "name": "storage.modifier.vive" },
+        "2": { "name": "storage.type.vive" },
+        "3": { "name": "entity.name.type.vive" }
+      }
+    },
+    {
+      "match": "\\b(signature)(<[^>]+>)?\\s+(edit)(?=:)",
+      "captures": {
+        "1": { "name": "storage.modifier.vive" },
+        "2": { "patterns": [{ "include": "#tokens" }] },
+        "3": { "name": "storage.modifier.vive" }
+      }
+    },
+    {
+      "match": "\\b(type|codes|packed|record|resource|variant|interface|frame|signature)\\s+([\\w{}-]+|`(?:[^`\\\\]|\\\\.)+`)",
+      "captures": {
+        "1": { "name": "storage.type.vive" },
+        "2": { "name": "entity.name.type.vive" }
+      }
+    },
+    {
+      "match": "\\b(family|fragment|method|map|table|fn|proc)\\s+([\\w{}-]+|`(?:[^`\\\\]|\\\\.)+`)",
       "captures": {
         "1": { "name": "storage.modifier.vive" },
         "2": { "name": "entity.name.function.vive" }
       }
     },
     {
-      "match": "\\b(const)\\s+([\\w{}-]+|`[^`]+`)",
+      "match": "\\b(const)\\s+([\\w{}-]+|`(?:[^`\\\\]|\\\\.)+`)",
       "captures": {
         "1": { "name": "storage.type.vive" },
         "2": { "name": "entity.name.constant.vive" }
@@ -36,8 +61,23 @@
     { "include": "#tokens" }
   ],
   "repository": {
+    "integerTable": {
+      "comment": "Flat integer rows admit Core's consecutive 0X digits in addition to Surface INT. Columns and static tables do not.",
+      "begin": "^([ \\t]*)(?:(pub)\\s+)?(table)\\s+([\\w{}-]+|`(?:[^`\\\\]|\\\\.)+`)\\s+(u8|u16|u32|u64|word)\\b",
+      "beginCaptures": {
+        "2": { "name": "storage.modifier.vive" },
+        "3": { "name": "storage.modifier.vive" },
+        "4": { "name": "entity.name.function.vive" },
+        "5": { "name": "storage.type.vive" }
+      },
+      "end": "^(?!\\1[ \\t]|[ \\t]*(?:#|//|/\\*|$))",
+      "patterns": [
+        { "match": "\\b0X[0-9a-fA-F]+\\b", "name": "constant.numeric.integer.vive" },
+        { "include": "#tokens" }
+      ]
+    },
     "assembly": {
-      "begin": "^(\\s*)(?:(pub)\\s+)?(asm)\\s+(fn|proc|fragment)\\s+([\\w{}-]+|`[^`]+`)",
+      "begin": "^(\\s*)(?:(pub)\\s+)?(asm)\\s+(fn|proc|fragment)\\s+([\\w{}-]+|`(?:[^`\\\\]|\\\\.)+`)",
       "beginCaptures": {
         "2": { "name": "storage.modifier.vive" },
         "3": { "name": "storage.modifier.vive" },
@@ -60,7 +100,7 @@
     },
     "procedure": {
       "name": "meta.procedure.vive",
-      "begin": "^\\s*(?:(pub)\\s+)?(?:(policy|ambient)\\s+)?(fn|proc)\\s+([\\w{}-]+|`[^`]+`)",
+      "begin": "^\\s*(?:(pub)\\s+)?(?:(policy|ambient)\\s+)?(fn|proc)\\s+([\\w{}-]+|`(?:[^`\\\\]|\\\\.)+`)",
       "beginCaptures": {
         "1": { "name": "storage.modifier.vive" },
         "2": { "name": "storage.modifier.vive" },
@@ -98,7 +138,7 @@
       },
       "patterns": [
         {
-          "match": "^\\s*(?:([\\w{}-]+|`[^`]+`)(:)(?=\\s|$)\\s*)?(?:(call|tail)\\s+((?:[\\w.{}-]|`[^`]+`)+)|(return|jump|match|fork|parallel|fault|locals)\\b|((?:[\\w.{}-]|`[^`]+`)+))(?=<|\\s|#|$)",
+          "match": "^\\s*(?:([\\w{}-]+|`(?:[^`\\\\]|\\\\.)+`)(:)(?=\\s|$)\\s*)?(?:(call|tail)\\s+((?:[\\w.{}-]|`(?:[^`\\\\]|\\\\.)+`)+)|(return|jump|match|fork|parallel|fault|locals)\\b|((?:[\\w.{}-]|`(?:[^`\\\\]|\\\\.)+`)+))(?=<|\\s|#|$)",
           "captures": {
             "1": { "name": "entity.name.label.vive" },
             "2": { "name": "punctuation.separator.vive" },
@@ -109,13 +149,14 @@
           }
         },
         {
-          "match": "^\\s*([\\w{}-]+|`[^`]+`)(:)(?=\\s|#|$)",
+          "match": "^\\s*([\\w{}-]+|`(?:[^`\\\\]|\\\\.)+`)(:)(?=\\s|#|$)",
           "captures": {
             "1": { "name": "entity.name.label.vive" },
             "2": { "name": "punctuation.separator.vive" }
           }
         },
-        { "include": "#tokens" },
+        { "match": "\\b(?:0[xX][0-9a-fA-F]+|[0-9]+)\\b", "name": "constant.numeric.integer.vive" },
+        { "include": "#common" },
         { "match": "[A-Za-z_][\\w-]*", "name": "variable.other.vive" }
       ]
     },
@@ -131,23 +172,40 @@
       ]
     },
     "tokens": {
+      "comment": "Surface scans the longest valid numeric prefix, even before an unfinished separator or exponent. Consume whole identifiers so their digits stay inside.",
+      "patterns": [
+        { "match": "[0-9](?:_?[0-9])*(?=\\.[0-9]|[eE][+-]?[0-9])(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?", "name": "constant.numeric.float.vive" },
+        { "match": "0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|0b[01](?:_?[01])*|[0-9](?:_?[0-9])*", "name": "constant.numeric.integer.vive" },
+        { "include": "#common" },
+        { "match": "[A-Za-z_][A-Za-z_0-9]*", "name": "variable.other.vive" }
+      ]
+    },
+    "common": {
       "patterns": [
         { "include": "#comments" },
         {
-          "match": "\\b(instantiate|expand|invoke)\\s+((?:[\\w.{}-]|`[^`]+`)+)",
+          "match": "\\b(instantiate|expand|invoke)\\s+((?:[\\w.{}-]|`(?:[^`\\\\]|\\\\.)+`)+)",
           "captures": {
             "1": { "name": "keyword.control.vive" },
             "2": { "name": "entity.name.function.vive" }
           }
         },
-        { "match": "\\b(?:if|then|else|for|in|while|match|try|return|fail|scope|break|continue|using|invoke|guard|goto|spawn|await|foreground|parallel|static|expand|instantiate|ok|err|with|end)\\b", "name": "keyword.control.vive" },
-        { "match": "\\b(?:pub|fn|let|var|policy|asm|as|val|view|edit|take|move|unsafe|core|host|impl|mobile|opaque|sealed|derive|bind|signature|places|place|local|syntax|extern|ambient|arithmetic|cold|deadlock_free)\\b", "name": "storage.modifier.vive" },
+        { "match": "\\b(?:if|then|else|for|in|while|match|try|return|fail|scope|break|continue|using|invoke|guard|goto|spawn|await|foreground|parallel|static|expand|instantiate|ok|err|with)\\b", "name": "keyword.control.vive" },
+        { "match": "(?<!\\.)\\b(?:val|view|edit|take|move)\\b(?=\\s+(?!as\\b)[\\w`{(&.])", "name": "storage.modifier.vive" },
+        { "match": "\\b(?:pub|fn|let|var|policy|asm|as|unsafe|core|impl|mobile|opaque|sealed|derive|bind|signature|places|place|local|syntax|extern|ambient|arithmetic|cold|deadlock_free)\\b", "name": "storage.modifier.vive" },
         { "match": "\\b(?:true|false)\\b", "name": "constant.language.boolean.vive" },
         { "match": "\\b(?:Ok|Err)\\b", "name": "constant.language.vive" },
-        { "match": "(?<![\\w\\])])[@%](?:[\\w.{}-]|`[^`]+`)+", "name": "variable.language.vive" },
+        {
+          "match": "(\\[)\\s*(@)",
+          "captures": {
+            "1": { "name": "punctuation.section.vive" },
+            "2": { "name": "keyword.operator.vive" }
+          }
+        },
+        { "match": "(?:@|(?<![\\w\\])`])%)(?:[\\w.{}-]|`(?:[^`\\\\]|\\\\.)+`)+", "name": "variable.language.vive" },
         { "include": "#values" },
-        { "match": "(?:\\b[\\w{}]+|`[^`]+`)(?=(?:<[\\w, :]+>)?\\s*\\()", "name": "entity.name.function.vive" },
-        { "match": "`[^`]+`", "name": "variable.other.vive" },
+        { "match": "(?:\\b[\\w{}]+|`(?:[^`\\\\]|\\\\.)+`)(?=(?:<(?:[\\w, :.]|`(?:[^`\\\\]|\\\\.)+`)+>)?\\s*\\()", "name": "entity.name.function.vive" },
+        { "match": "`(?:[^`\\\\\\n]|\\\\.)*(?:`|\\\\?$)", "name": "variable.other.vive" },
         { "match": "\\b[A-Z]\\w*\\b", "name": "entity.name.type.vive" },
         { "include": "#operators" }
       ]
@@ -160,15 +218,20 @@
           "end": "\"|$",
           "patterns": [{ "match": "\\\\(?:x[0-9A-Fa-f]{2}|u\\{[0-9a-fA-F]+\\}|[\"\\\\nrt0])", "name": "constant.character.escape.vive" }]
         },
-        { "match": "\\b[0-9](?:_?[0-9])*(?=\\.[0-9]|[eE])(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?\\b", "name": "constant.numeric.float.vive" },
-        { "match": "\\b(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*)\\b", "name": "constant.numeric.integer.vive" },
-        { "match": "\\b(?:Bool|Result|Unit|bool|word|words|owner|span|bytes|mutbytes|ref|mutref|slice|mutslice|mutview|buffer|slots|vacant|[iu](?:8|16|32|64)|f32|f64)\\b", "name": "storage.type.vive" }
+        { "match": "\\b(?:Bool|Result|Unit|bool|word|words|owner|span|bytes|mutbytes|ref|mutref|slice|mutslice|view(?=<)|mutview|buffer|slots|vacant|[iu](?:8|16|32|64)|f32|f64)\\b", "name": "storage.type.vive" }
       ]
     },
     "operators": {
       "patterns": [
         { "match": "\\?\\?(?:[A-Za-z_][A-Za-z0-9_]*)?", "name": "constant.other.placeholder.vive" },
-        { "match": ":=|->|=>|~|\\.\\.=?|&&|\\|\\||(?:<<|>>|[+*-])%?=?|[/%^<>=!&|]=?|\\?", "name": "keyword.operator.vive" },
+        {
+          "match": "(::)([A-Za-z_][A-Za-z_0-9]*|`(?:[^`\\\\]|\\\\.)+`)",
+          "captures": {
+            "1": { "name": "keyword.operator.vive" },
+            "2": { "name": "entity.name.constant.vive" }
+          }
+        },
+        { "match": "(?:\\+\\+|--)(?=\\s*(?:#|//|/\\*|$))|::|:=|->|=>|\\.=|\\.\\.=?|&&|\\|\\||(?:<<|>>|[+*-])%?=?|[/%^<>=!&|]=?|[?~@]", "name": "keyword.operator.vive" },
         { "match": "[(){}\\[\\]]", "name": "punctuation.section.vive" },
         { "match": "[.,:;]", "name": "punctuation.separator.vive" }
       ]
