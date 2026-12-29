@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Compare two text-only recovery bindings with their executable match try controls."""
 import argparse
 import json
@@ -10,6 +11,7 @@ from textwrap import indent
 
 import tiktoken
 
+from native_budget import BudgetExceeded, check_budget
 from syntax_trial import RECOVER
 
 
@@ -35,8 +37,18 @@ def lower(text):
     return f'{before}\n  match try {call}\n    err{refusal}    ok({name}) =>{body}'
 
 
+def check_tight_limits(case, data):
+    """Exercise each ceiling separately on a real one-word initialization."""
+    for metric, limit in (('attempts', 0), ('requested_bytes', 7), ('copy_bytes', 7)):
+        try:
+            check_budget(case, data, {metric: limit})
+        except BudgetExceeded:
+            continue
+        raise ValueError(f'{case}: expected {metric} to exceed test ceiling {limit}, got {data[metric]}')
+
+
 def observe(vive, cc, runtime, path):
-    """Check pointer identity at free and output preservation on native refusal."""
+    """Check one native call per process, including initialization and cleanup."""
     work = path.parent
     with (work / 'owner.c').open('wb') as unit:
         subprocess.run([vive, 'export', path, 'main', 'vive_trial_owner'], stdout=unit, check=True)
@@ -48,13 +60,19 @@ def observe(vive, cc, runtime, path):
         n, gate = inputs
         data = json.loads(subprocess.check_output(
             [observer], text=True, input=f'{n} {gate} {int(denied)}\n'))
+        case = f'owner {inputs} deny={denied}'
+        # One owner.from(n), even on arithmetic refusal. Denial still requests
+        # storage, but must not copy the initializer or release a live owner.
+        limits = dict(attempts=1, requested_bytes=8, copy_bytes=0 if denied else 8)
+        check_budget(case, data, limits)
         want = dict(ok=int(expected is not None), out=123456789 if expected is None else expected,
-                    attempts=1, releases=0 if denied else 1, live=0)
-        if data != want:
-            raise ValueError(f'owner {inputs} deny={denied}: expected {want}, got {data}')
-        return dict(inputs=inputs, deny=denied, **data)
+                    attempts=1, requested_bytes=8, releases=0 if denied else 1, live=0)
+        if any(data.get(key) != value for key, value in want.items()):
+            raise ValueError(f'{case}: expected {want}, got {data}')
+        return dict(inputs=inputs, deny=denied, ceilings=limits, **data)
 
     rows = [probe(inputs, expected) for inputs, expected in OWNER]
+    check_tight_limits(f'owner {rows[0]["inputs"]} deny=False', rows[0])
     rows.append(probe((2, 1), None, denied=True))
     return rows
 
@@ -95,6 +113,11 @@ def run(vive, runtime, work):
         report[name] = dict(expansion_matches_control=True, tokens=tokens, probes=rows,
                             fixed_inputs=inputs, executable_bytes=binary.stat().st_size, observation=data)
         if name == 'owner':
+            report[name]['native_budget_scope'] = dict(
+                boundary='one exported main call including owner initialization and cleanup',
+                attempts='VV_MALLOC calls', requested_bytes='VV_MALLOC bytes including denied requests',
+                copy_bytes='explicit memcpy and memmove bytes in the export and included headers; '
+                           'excludes scalar stores, compiler-generated copies and library internals')
             report[name]['native_allocator'] = observe(vive, cc, runtime, path)
     return report
 

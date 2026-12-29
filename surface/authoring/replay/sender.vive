@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# The test sink accepts one or two bytes, or refuses with a reason.
+extern c noescape fn checkpoint(stage:word) = replay_checkpoint
+extern c noescape fn offer(edit dst:mutbytes, value:word) -> count:word ! reason:word = replay_offer
+extern c noescape fn finish_sink(status:word) = replay_finish
+
+# 0 complete, 1 cancelled, 2 refused, 3 interrupted. Only a short
+# success resumes. An interrupted write does not roll back earlier bytes.
+fn send_pair(edit dst:mutbytes, value stage:word):word
+  if !try invoke checkpoint(stage) return 1
+  if !try invoke offer(dst, value, n, cause) return cause
+  if n == 1
+    if !try invoke checkpoint(stage + 1) return 1
+    if !try invoke offer(dst[1..], value >> 8, _, fault_code) return fault_code
+  return 0
+
+pub fn deliver(edit dst:mutbytes, left right first:word):word
+  checkpoint(0)
+  using items := owner.from(left, right)
+  status := send_pair(edit dst[..2], items[first], 1)
+  if status == 0
+    status = send_pair(edit dst[2..], items[1 - first], 3)
+  if status == 0
+    if !try invoke checkpoint(5)
+      status = 1
+  finish_sink(status)
+  return status
