@@ -1,10 +1,47 @@
 # Update a draft program for Vive 1
 
-Update draft sources by hand. Start with a copy and keep the original
+Start with a copy and keep the original
 compiler, dependencies, inputs and expected outcomes available. The
 [edition record](spec/CHANGES.md) lists the changes since each draft.
 The [1.x compatibility policy](spec/CPU.md#compatibility-policy) begins
 with language 1.
+
+## Preview a checked upgrade
+
+For draft 522 to draft 523, use a trusted draft-522 wheel in a separate
+environment. `--previous-sdk` selects executable compiler code. Verify
+the wheel against its release checksum before installing it.
+
+```sh
+old=$(old/bin/python -I -c 'import pathlib,vive; print(pathlib.Path(vive.__file__).parent)')
+vive migrate project --from draft.522 --to draft.523 --previous-sdk "$old" --preview > review.json
+vive migrate project --from draft.522 --to draft.523 --previous-sdk "$old" --proposal review.json --apply
+```
+
+Review the preview before running the second command. It quotes a mode
+name only where the new reader diagnoses ambiguity. For changes requiring
+a decision, pass `--edits changes.json` to preview a list of replacements.
+Each needs a package-relative `file`, zero-based Unicode scalar `start`
+and exclusive `stop`, exact `before` text and replacement `text`.
+
+The two compilers check the same selected dependencies and library
+sources. The preview compares checked public contracts, providers,
+worker bodies, effects, bindings, slots and both exits. A difference
+returns status 1 and blocks application; rejection or stale inputs return
+2. A successful comparison does not qualify a new SDK, prove native
+behavior or test a foreign implementation. Run the original clients on
+both builds. Use direct files and relative source dependencies inside
+the package; external SDK modules are read-only. File replacements are
+individually atomic, not a transaction across files. Other draft pairs
+still require manual migration.
+
+## Disambiguate signed members
+
+In a membership test, keep a plain list such as `[5 -2]` or separate
+**all** members with commas: `[5, -2, 9]`. Draft 522 could read
+`[5 -2, 9]` as `[3, 9]` even though `[5 -2]` tested for 5 and -2.
+If you want subtraction, write `[(5 - 2), 9]`. Check the answer at
+5, -2 and 3 before choosing. The rule also applies in static conditions.
 
 ## Start with one entry
 
@@ -345,6 +382,15 @@ rewrites can satisfy the same saved approval.
 If different arms publish different positions on refusal, write a
 statement match and assign separately in each arm.
 
+## Separate mode words from names
+
+In an unfinished input group, a mode word before another input can
+silently look like an extra parameter. For a four-place signature use
+``signature Pair text `view` pattern needle``. For three places with
+two read-only inputs use `signature Pair text, view pattern needle`.
+Check the parameter count, order and modes before updating callers.
+A lone `view:Group` still names a place.
+
 ## Keep the intended arithmetic width
 
 A vacant `let n` uses its own `places` default, falling back to `word`.
@@ -365,9 +411,18 @@ If one match arm supplies `true`, even inside `if p then pick() else true`,
 another arm's `pick()` can select `pick<bool>()`. This also applies
 to a word destination or a call that lends its result. In a tuple,
 `i, (if p then hold(pick()) else true)` can select the Boolean
-worker in `j, pick()` even if `_` discards that result. Write
-`pick<word>()` on the call that must keep the word worker. Check
-the fee even if the client's saved approval still matches.
+worker in `j, pick()` if that result is retained. A discard cannot
+supply that evidence. Pin `pick<bool>()` to keep the Boolean worker
+or `pick<word>()` to keep the word worker. Check the fee even if
+the client's saved approval still matches.
+
+For a multi-result match, removing a result name can hide a change of
+worker. In the [billing example](../core/tests/integration/source_forms/logical_calls/results.py)
+the discarded third column used to select a byte inside a product.
+`both<word,u8>(edit bill)` preserves the charge of 6408. Assigning
+inside a statement match instead lets each arm choose independently
+and charges 6464 on that path. Pinning only the other arm does not fix
+the ambiguity. Check edits and refusal at both sides of a width boundary.
 
 Suppose `r:Band` has type `range<1,31,u8>`. In a match assigned to
 a word, `if p then r else (if q then true else 17)` cannot supply

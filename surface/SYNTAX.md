@@ -1223,7 +1223,9 @@ receiving a loan `&T` likewise fixes `T` to `u8`. In `x y := match k`, an arm
 yielding `word(70000), Cell(u8(3))` selects the byte worker for
 `paired(5)` in another arm. Its first result widens to a word.
 With `u8(3), Cell(5)`, the byte instead gives the field its width.
-These typed peers also work when assigning to `x _` with `x:word`.
+Changing `x y` to `x _` removes `y` as a source of worker types.
+Write `paired<u8>(5)` if the byte field in the other arm was the
+only reason to select that worker. Pinning just the peer cannot fix it.
 A discarded record, array, slice, view or container still needs one type
 across the arms. Discarding a loan such as `&buffer<T>` also requires
 the arms to agree on `T`.
@@ -2458,7 +2460,11 @@ or a mode gives the parameter its own declaration. A caller can
 pass `edit state` explicitly or use the ordinary receiver syntax.
 See how [UTF-8 search](../core/std/utf8_search.vive) names a string
 and its open view together. The same names work in a shorter
-signature such as `fn utf8_str_contains text view pattern needle -> found`.
+signature such as ``fn utf8_str_contains text `view` pattern needle -> found``.
+The backticks name the second input. Write `text, view pattern needle`
+to declare three inputs, the last two read-only. Do not put an unquoted
+mode before a name inside an unfinished group. In parentheses, separate
+groups with commas; a completed type also ends its group.
 
 Borrow a declared role by writing `&` before its name. With
 `signature edit: meter(value):Meter`, `fn read &meter => value`
