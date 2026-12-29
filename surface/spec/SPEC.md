@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `d295bec9c899c47f214f0ab653cae8d15fb0af1a`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `d7788e2f0bc22d237057ce87449a5e487642ffcf`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -2396,6 +2396,9 @@ Tuple expressions still run in order, including those at discarded positions.
 In `_ middle _ := match tag` or `_ middle _ = match tag`, all
 [yielding arms](#match-values) determine common storage for discarded slots.
 A discard MUST NOT select a worker using type information from another arm.
+This includes `_ := match ...` with just one result, in either arm order.
+If a retained field fixes a worker's type, its discarded scalar result
+can still widen to the common storage type without changing the worker.
 If one arm supplies a scalar value and another selects between scalar
 loans, use both referent types when resolving a common width. An assignment selects the outer writable places before
 an arm can shadow their names. A discard cannot be read and grants no

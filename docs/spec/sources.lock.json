@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "d295bec9c899c47f214f0ab653cae8d15fb0af1a",
+  "reviewed_commit": "d7788e2f0bc22d237057ce87449a5e487642ffcf",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Review VC-018 package previews: resolve private migration and formatting workspaces on aliased temporary volumes while retaining direct user inputs and relative dependencies.",
+  "review_reason": "Review draft 523 enforcement: resolve discarded match workers independently of storage, distinguish primitive reads and worker origins, preserve signed member boundaries, and check package discovery and typed private dispatch.",
   "paths": [
     ".github/workflows/",
     "Makefile",

@@ -16,9 +16,9 @@ Under VC-002, VC-003, VC-012, S-LEX-001 and S-FRAME-001:
   `[5, -2, 9]` for three values or `[(5 -2), 9]` for subtraction.
 - Quote a mode word used as a name before another input in an unfinished
   group. Use a comma before a new `view` group. Check arity and modes.
-- A discarded column cannot select a generic worker from a peer arm.
-  Pin the affected call or assign in each arm of a statement match.
-  Recheck edits and refusal at the chosen widths.
+- A discard cannot select a generic worker from a peer arm, even when
+  `_` is the only result. Pin the affected call or assign in each arm
+  of a statement match. Recheck edits and refusal at the chosen widths.
 
 [Migration and checked comparisons](../migration.md) -
 [Caller observations](../../surface/authoring/compatibility_trial.py)
@@ -36,6 +36,14 @@ available declaration sites. Use checked `show` for call edges and effects;
 `--declared` is a file-local repair query only. Successful package edit
 proposals carry revision evidence and require rechecking before publication.
 This draft does not lock language 1 or change the native ABI.
+
+Corrections within draft 523 enforce these rules without changing Core
+instructions or the package format. Scalar storage may widen after a
+retained field fixes the worker. A primitive can read an imported word
+without passing it to another procedure. The signed-list ambiguity check
+does not apply to a prefix expression such as `~ -2`. Repair discovery
+keeps duplicate declaration sites. Migration compares private dispatch
+targets by type tuple, not just the set of worker bodies.
 
 ## Draft 522 / contract 534 — Check frame ownership before a call copies or lends a place
 
@@ -12686,3 +12694,5 @@ Interface review at `d9f2ea485693ec8084b4039de0684a1fa8ed4fd4`: Review VC-002, V
 Interface review at `b4fadd80ad310715eaabf9f2df613ffe4e42edad`: Review VC-018 discovery paths and package edit handoff tests under aliased temporary directories. Resolve the shared test root to the same physical location as the loader; unchanged compiler and expectations.
 
 Interface review at `d295bec9c899c47f214f0ab653cae8d15fb0af1a`: Review VC-018 package previews: resolve private migration and formatting workspaces on aliased temporary volumes while retaining direct user inputs and relative dependencies.
+
+Interface review at `d7788e2f0bc22d237057ce87449a5e487642ffcf`: Review draft 523 enforcement: resolve discarded match workers independently of storage, distinguish primitive reads and worker origins, preserve signed member boundaries, and check package discovery and typed private dispatch.
