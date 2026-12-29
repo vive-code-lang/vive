@@ -503,6 +503,25 @@ def OperandContext.yieldType? (h : OperandContext m) (e : Expr) : m (Option Stri
   let item ← h.inspect none e
   return if item.kind matches .typed then item.spelling?.filter (!openFields ·) else none
 
+/-- A contextual tuple operand can contain an open worker inside a
+    constructor, a choice or arithmetic. Projections use stored types. -/
+def OperandContext.openYieldWorker (h : OperandContext m) : Expr → m Bool
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
+    if ← h.openYieldWorker a then return true
+    h.openYieldWorker b
+  | .call t ⟨args⟩ => do
+    if let some (c,_) ← h.lexicalCallee? t args then
+      return c.onlyResult?.any (needsTypeArgument c.typeParams ∘ unanchored)
+    args.attach.anyM fun x => h.openYieldWorker x.val
+  | .binary _ a b => do
+    if ← h.openYieldWorker a then return true
+    h.openYieldWorker b
+  | .unary _ x => h.openYieldWorker x
+  | _ => pure false
+termination_by e => sizeOf e
+decreasing_by
+  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
+
 /-- A forwarded row may have independently determined generic widths.
     Otherwise let the receiving slots supply the missing context. -/
 def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List Expr) : m Callable := do

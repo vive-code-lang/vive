@@ -113,6 +113,7 @@ structure YieldHint where
   loan : Option Bool
   node? : Option TypeNet.Producer := none
   openType? : Option Core.Ty := none
+  openWorker : Bool := false
 
 private def YieldHint.parameter? (hint : YieldHint) := openParameter hint.openType?
 
@@ -146,7 +147,8 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) 
       | some (_, .named ctor) => ctor.needsInference
       | _ => false
     if fresh then
-      if let some node ← h.yieldNetwork? e then return {ty? := none,loan := some false,node? := some node}
+      if let some node ← h.yieldNetwork? e then
+        return {ty? := none,loan := some false,node? := some node,openWorker := ← h.openYieldWorker e}
   if let some t ← h.yieldType? e then
     let choice := e.isChoice
     if !scalar && choice && (h.calls.storageType? t).any Callables.choiceView then
@@ -155,14 +157,16 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) 
         return {ty? := some (unanchored actual),loan := some (h.calls.reborrows actual)}
     let loan ← if choice then h.sharedChoice? e else pure (some (h.calls.reborrows t))
     if choice && loan == some false && h.calls.aggregateInput t then
-      if let some node ← h.yieldNetwork? e then return {ty? := none,loan := loan,node? := some node}
+      if let some node ← h.yieldNetwork? e then
+        return {ty? := none,loan,node? := some node,openWorker := ← h.openYieldWorker e}
     let node? ← if scalar && (h.nestedWidth? e t).isSome then h.yieldNetwork? e true else pure none
     return {ty? := some (unanchored t),loan,node?}
   let loan ← h.sharedChoice? e
-  return ⟨none,loan,← h.yieldNetwork? e (scalar || loan.isNone),none⟩
+  return {ty? := none,loan,node? := ← h.yieldNetwork? e (scalar || loan.isNone),
+          openWorker := ← h.openYieldWorker e}
 
 def YieldRole.hint (r : YieldRole) : YieldHint :=
-  ⟨r.ty?.map unanchored,some r.loan,none,r.openType?⟩
+  {ty? := r.ty?.map unanchored,loan := some r.loan,openType? := r.openType?}
 
 def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Array Expr)
     (actual : Nat → m (Option String)) : m (Array YieldHint) := do
@@ -173,7 +177,7 @@ def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Arra
   return (hints.zip graph).map fun (hint,node?) =>
     if hint.ty?.isSome then hint else {hint with node?}
 
-def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) : m (Option String) := do
+private def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) : Except String (Option String) := do
   let shared := column.all (·.loan == some true)
   let value := fun t => (h.shapes.scalarLoan? t).getD t
   let first :: rest := column.filterMap (·.ty?) | do
@@ -377,25 +381,23 @@ private def OperandContext.structuredRows (h : OperandContext m)
       unless (Core.TypeGrowth.variables formal).all (fun (p,_) => (fields.lookup p).isSome) do return hint
       return {ty? := some (h.calls.spelling ty),loan := hint.loan}
 
-def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
-    (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
-    (label : m String) : m BlockValue := do
-  let .slots names places join keep inferred := target | return target
-  let rows ← if inferred || places.any Option.isNone then do
-      let receivers ← if inferred then pure #[] else places.mapM (Option.bindM typeOf)
-      liftM (h.structuredRows names.size rows receivers inferred)
+/-- Solve before allocating storage. A declared position records only
+    a narrower computing width; a fresh one records its complete type. -/
+private def OperandContext.yieldPlan (h : OperandContext m) (arity : Nat) (join : YieldJoin)
+    (rows : List (Array YieldHint)) (receivers : Array (Option String)) (inferred : Bool) :
+    Except String (List (Array YieldHint) × Array (Option String)) := do
+  let rows ← if inferred || receivers.any Option.isNone then h.structuredRows arity rows receivers inferred
     else pure rows
   let repeated := rows.any fun row => !Vive.allDistinct (row.toList.filterMap (·.parameter?))
   let mut linked : Std.HashMap Nat (Option String × Option String) := {}
   if repeated then
-    let groups ← liftM <| TypeNet.columnGroups names.size (rows.map fun row => row.map (·.parameter?))
+    let groups ← TypeNet.columnGroups arity (rows.map fun row => row.map (·.parameter?))
     for indices in groups do
       let width := h.columnWidth? join indices rows
       let mut slot := width
-      if slot.isNone && (inferred || indices.any (fun i => places[i]?.join.isNone)) then
+      if slot.isNone && (inferred || indices.any (fun i => receivers[i]?.join.isNone)) then
         if !inferred then
-          let dests ← indices.mapM fun i => places[i]?.join.bindM typeOf
-          if let dst :: others := dests.filterMap id then
+          if let dst :: others := indices.filterMap (fun i => receivers[i]?.join) then
             if h.shapes.isInteger dst && others.all (h.calls.inlineResult dst) then slot := some dst
         if slot.isNone then
           let column := indices.flatMap fun i => rows.filterMap (·[i]?)
@@ -414,28 +416,88 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
         column.map fun hint =>
           if hint.parameter?.isNone then hint else
             {hint with ty? := some (if hint.loan == some true then "ref<" ++ ty ++ ">" else ty)}
-    (← h.yieldColumn? hints).mapM fresh
-  if !inferred then
-    let mut slots := places
-    let mut accepted := #[]
-    for i in [:places.size] do
-      let place := places[i]!
-      if place.isNone then slots := slots.set! i (← newSlot i)
-      let dest ← place.bindM typeOf
-      let width? := if let some dst := dest.filter (fun t => h.shapes.isInteger t) then
+    h.yieldColumn? hints
+  let mut types := #[]
+  for i in [:arity] do
+    if let some dst := receivers[i]?.join then
+      let width := if h.shapes.isInteger dst then
         (supplied i).filter fun ty => (h.shapes.widening? ty dst).isSome
         else none
-      accepted := accepted.push width?
-    return .slots names slots {join with widths := accepted} keep false
-  if let some src := places[0]?.join then
-    let some old ← typeOf src | return target
-    let some new ← h.yieldColumn? ({ty? := some old,loan := some false} :: rows.filterMap (·[0]?)) | return target
-    let some d := h.shapes.widening? old new | return target
-    let dst ← fresh new
-    let next ← label
-    return .slots names #[some dst] {join with target := .jump next, promotion? := some (d,dst,src)} keep inferred
-  let slots ← names.mapIdxM fun i _ => newSlot i
-  return .slots names slots join keep inferred
+      types := types.push width
+    else types := types.push (← newSlot i)
+  return (rows,types)
+
+/-- Reconstruct a discarded result from the worker's inputs and the
+    parameters fixed by retained results. No other arm supplies this slot. -/
+private def YieldHint.independent? (hint : YieldHint) (fields : Core.TypeBindings.Env) : Option Core.Ty := do
+  if let some formal := hint.openType? then
+    if (Core.TypeGrowth.variables formal).all (fun (p,_) => (fields.lookup p).isSome) then
+      return formal.subst fields
+  let node ← hint.node?
+  let graph : TypeNet.Build (List TypeNet.Key) := do
+    let k ← node
+    if let some formal := hint.openType? then
+      let mut args : TypeNet.Bindings := {}
+      for (p,_) in Core.TypeGrowth.variables formal do
+        unless args.contains p do
+          let key ← (fields.lookup p).elim TypeNet.fresh TypeNet.known
+          args := args.insert p key
+      TypeNet.link k (← TypeNet.term args formal)
+    return [k]
+  let some [ty] := (TypeNet.infer graph).toOption.join | none
+  return ty
+
+/-- An implementation can edit, refuse or dispatch on a type even with
+    no visible edit input. Keep the ordinary join for storage, but require
+    the same worker selection without evidence from discarded columns. -/
+private def OperandContext.checkDiscarded (h : OperandContext m) (names : Array Token) (join : YieldJoin)
+    (rows : List (Array YieldHint)) (receivers types : Array (Option String)) (inferred : Bool) :
+    Except String Unit := do
+  unless rows matches _ :: _ :: _ do return
+  let hidden := (List.range names.size).filter fun i => names[i]!.text == "_"
+  let openResult := fun (r : YieldHint) => r.ty?.isNone && (r.openWorker || r.openType?.isSome)
+  let some first := hidden.find? (fun i => rows.any fun row => row[i]?.any openResult) | return
+  let explain := fun (i : Nat) => s!"Discarded result {i+1} would select a worker type from another match arm. Specify type arguments on the worker or assign inside each arm of a statement match."
+  let retained : List (Array YieldHint) := rows.map fun row => row.mapIdx fun i r =>
+    if names[i]?.any (·.text == "_") then {ty? := none,loan := none} else r
+  let (solved,widths) ← (h.yieldPlan names.size join retained receivers inferred).mapError (fun _ => explain first)
+  for row in rows, named in solved do
+    unless hidden.any (fun i => row[i]?.any openResult) do continue
+    let mut fields := []
+    for r in row, peer in named, i in [:names.size] do
+      if names[i]!.text == "_" then continue
+      let some formal := r.openType? | continue
+      let some ty := (peer.ty? <|> widths[i]! <|> receivers[i]?.join).bind h.calls.storageType? | continue
+      fields ← (Core.Check.inferCallBinding "match" fields formal.referent ty.referent).mapError (fun _ => explain first)
+    for i in hidden do
+      let some hint := row[i]?.filter openResult | continue
+      let some actual := types[i]!.bind h.calls.storageType? | throw (explain i)
+      unless (hint.independent? fields).map Core.Ty.referent == some actual.referent do throw (explain i)
+
+def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
+    (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
+    (label : m String) : m BlockValue := do
+  let .slots names places join keep inferred := target | return target
+  if inferred then
+    if let some src := places[0]?.join then
+      let some old ← typeOf src | return target
+      let some new ← liftM (h.yieldColumn? ({ty? := some old,loan := some false} :: rows.filterMap (·[0]?))) | return target
+      let some d := h.shapes.widening? old new | return target
+      let dst ← fresh new
+      let next ← label
+      return .slots names #[some dst] {join with target := .jump next, promotion? := some (d,dst,src)} keep inferred
+  let receivers ← if inferred then pure #[] else places.mapM (Option.bindM typeOf)
+  let (_,types) ← liftM (h.yieldPlan (max names.size places.size) join rows receivers inferred)
+  if names.size > 1 && names.any (·.text == "_") then
+    liftM (h.checkDiscarded names join rows receivers types inferred)
+  if inferred then return .slots names (← types.mapM (fun ty => ty.mapM fresh)) join keep true
+  let mut slots := places
+  let mut widths := types
+  for i in [:places.size] do
+    if places[i]!.isNone then
+      slots := slots.set! i (← types[i]!.mapM fresh)
+      widths := widths.set! i none
+  return .slots names slots {join with widths} keep false
 
 /-- Follow the base of a projected loan, independently of its coordinates. -/
 private def projectedCall? : Expr → Option Expr

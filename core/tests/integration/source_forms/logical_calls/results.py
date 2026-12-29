@@ -413,8 +413,8 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (0, 1, 10)] == [42, 5, 42]
         self.check_framed("sourceProgram")
 
-    def test_discarded_match_operand_keeps_its_peers_and_charge(self):
-        fn = self.export("""fn debit<T:integer>(n:T,edit charge:word):T
+    def test_discarded_match_operand_requires_an_independent_width(self):
+        source = """fn debit<T:integer>(n:T,edit charge:word):T
   charge = word(n +% 1)
   return n
 pub fn caller(n:word):word
@@ -426,10 +426,31 @@ pub fn caller(n:word):word
     1 => &x, true
     _ => debit(.(n),edit charge), true
   return charge + word(seen)
-""", [WORD], outputs=1)
+"""
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+        fn = self.export(source.replace("debit(.(n)", "debit<word>(.(n)"), [WORD], outputs=1)
         assert observe(fn, 1)[0] == 1
         assert observe(fn, 255)[0] == 257
         assert observe(fn, 300)[0] == 302
+        self.check_framed("sourceProgram")
+
+    def test_discarded_scalar_cannot_select_a_checked_conversion(self):
+        source = """fn check_value<T:integer>(n:word) -> amount:word spare:T
+  return 1,T(n)
+pub fn caller(k n:word):word
+  on fail return 99
+  amount _ := match k
+    0 => check_value(n)
+    _ => 7,u8(2)
+  return amount
+"""
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "S_TYPE: Discarded result 2", "Specify type arguments")
+        fn = self.export(source.replace("=> check_value(", "=> check_value<u8>("), [WORD, WORD], outputs=1)
+        assert observe(fn, 0, 255) == (1,)
+        assert observe(fn, 0, 256) == (99,)
+        assert observe(fn, 1, 256) == (7,)
         self.check_framed("sourceProgram")
 
     def test_fresh_match_width_cannot_depend_on_the_first_arm(self):
@@ -499,6 +520,9 @@ pub fn caller(k:word) -> fee total:word
 """
         digits = source.replace("rate(edit paid),Cell(u8(6))", "rate<u8>(edit paid),Cell(6)")
         discard = source.replace("a b c d :=", "let a b:word\n  a b _ _ =")
+        self.source.write_text(discard)
+        self.assert_rejected([VIVE, "check", self.source], "Discarded result 3", "Specify type arguments")
+        discard = discard.replace("=> bundle(", "=> bundle<u8>(")
         for code, fee in ((source, 8), (digits, 64), (discard, 8)):
             fn = self.export(code, [WORD], outputs=2)
             assert observe(fn, 0) == (8, 70005)
@@ -543,11 +567,12 @@ pub fn caller(k n:word):word
     _ => amount(.(n),edit fee),amount(.(n),edit fee),Fields(7,u8(9))
   return fee +% 100
 """
-        for worker in ("quote()", "quote<word,u8>()"):
-            fn = self.export(source.replace("=> quote()", "=> " + worker), [WORD, WORD], outputs=1)
-            assert observe(fn, 1, 255)[0] == 172
-            assert observe(fn, 1, 256)[0] == 64
-            self.check_framed("sourceProgram")
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "Discarded result 3", "Specify type arguments")
+        fn = self.export(source.replace("=> quote()", "=> quote<word,u8>()"), [WORD, WORD], outputs=1)
+        assert observe(fn, 1, 255)[0] == 172
+        assert observe(fn, 1, 256)[0] == 64
+        self.check_framed("sourceProgram")
 
     def test_discarded_product_keeps_supplied_fields_and_call_receivers(self):
         source = """record Cell<A,B> first:A second:B derive copy forget
@@ -568,7 +593,10 @@ pub fn caller(k:word):word
     _ => tag(5,edit paid)
   return paid
 """
-        for peer, fee in (("tag(5,edit paid)", 13), ("cross(edit paid)", 64), ("loose(edit paid)", 8)):
+        for peer in ("cross(edit paid)", "loose(edit paid)"):
+            self.source.write_text(source.replace("tag(5,edit paid)", peer))
+            self.assert_rejected([VIVE, "check", self.source], "Discarded result 2", "Specify type arguments")
+        for peer, fee in (("tag(5,edit paid)", 13), ("cross<word>(edit paid)", 64), ("loose<u8>(edit paid)", 8)):
             fn = self.export(source.replace("tag(5,edit paid)", peer), [WORD], outputs=1)
             assert observe(fn, 0)[0] == 11
             assert observe(fn, 1)[0] == fee
@@ -595,13 +623,15 @@ pub fn caller(k:word):word
     _ => pick(&s,2)
   return word(n)
 """
-        fn = self.export(source, [WORD], outputs=1)
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "Discarded result 2", "Specify type arguments")
+        fn = self.export(source.replace("pick(&s,2)", "pick(&s,u8(2))"), [WORD], outputs=1)
         assert [observe(fn, k)[0] for k in range(2)] == [8, 8]
         self.check_proofs("sourceProgram")
         self.source.write_text(source.replace("pick(&s,2)", "pick(&s,word(2))"))
         self.assert_rejected([VIVE, "check", self.source])
 
-    def test_discarded_product_shares_partial_worker_types(self):
+    def test_discarded_product_cannot_select_a_worker_type(self):
         source = """record Cell<A,B> first:A second:B derive copy forget
 fn both<T:integer,U:integer>(edit bill:word) -> x:T y:U pair:Cell<T,U>
   bill += 100*T.bit_width + U.bit_width
@@ -612,18 +642,29 @@ fn alt<S:integer>(edit bill:word) -> x:S y:word pair:Cell<S,u8>
 pub fn caller(k:word):word
   bill := 0
   let a b:word
-  a b _ = match k
-    0 => both(edit bill)
-    _ => alt(edit bill)
+  a b _ = match k == 0
+{arms}
   return bill
 """
-        separate = source.replace("a b _ = match k", "match k").replace("=> ", "=> a b _ = ")
-        named = source.replace("=> alt(", "=> alt<word>(")
-        for code, fee in ((source, 6408), (named, 6408), (separate, 6464)):
-            fn = self.export(code, [WORD], outputs=1)
-            assert observe(fn, 0)[0] == fee
-            assert observe(fn, 1)[0] == 64
-            self.check_framed("sourceProgram")
+        both = "    true => both(edit bill)"
+        alt = "    false => alt(edit bill)"
+        for arms in ((both, alt), (alt, both)):
+            body = source.format(arms="\n".join(arms))
+            for code in (body, body.replace("=> alt(", "=> alt<word>("),
+                         body.replace("=> both(", "=> both<word>(")):
+                self.source.write_text(code)
+                self.assert_rejected([VIVE, "check", self.source], "Discarded result 3", "Specify type arguments",
+                                     "statement match")
+            self.source.write_text(body.replace("=> both(", "=> both<word,word>("))
+            self.assert_rejected([VIVE, "check", self.source])
+            pinned = body.replace("=> both(", "=> both<word,u8>(")
+            separate = body.replace("a b _ = match", "match").replace("=> ", "=> a b _ = ")
+            retained = body.replace("y:word pair:Cell<S,u8>", "y:u8 pair:Cell<S,u8>")
+            for code, fee in ((pinned, 6408), (separate, 6464), (retained, 6408)):
+                fn = self.export(code, [WORD], outputs=1)
+                assert observe(fn, 0)[0] == fee
+                assert observe(fn, 1)[0] == 64
+                self.check_framed("sourceProgram")
 
     def test_handler_range_between_two_frames(self):
         source = """frame Pay left:word right:word

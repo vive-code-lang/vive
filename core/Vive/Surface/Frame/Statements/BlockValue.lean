@@ -66,7 +66,11 @@ private def finishArms : Compile Unit := do
   -- Allocate outputs after the label so the first call can use them directly.
   Expressions.mark first.site first.edge
   let target ← do
-    letI := Expressions.operandLift (first.site.token "yield")
+    -- The arms have parsed. Resolve their common types before allocating slots.
+    letI : MonadLiftT (Except String) Compile :=
+      ⟨fun r => match r with
+        | .ok x => pure x
+        | .error why => syntaxP (Surface.parseError (first.site.token "yield") "S_TYPE" why)⟩
     h.yieldBindings target rows freshSlot placeType freshLabel
   modify fun s => {s with blockValue? := some target}
   inArm first (deliver first.site first.operands)

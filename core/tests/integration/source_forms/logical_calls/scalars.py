@@ -1144,7 +1144,7 @@ pub fn caller(n:word):word
         self.check_framed("sourceProgram")
 
     def test_boolean_peer_selects_the_worker_before_widening(self):
-        fn = self.export("""fn buy<T>(edit paid:word):T
+        source = """fn buy<T>(edit paid:word):T
   fail
 fn bit(edit paid:word):bool
   paid += 7
@@ -1182,7 +1182,10 @@ pub fn caller(select:word):word
     1 => false,true
     _ => tagged(buy(edit paid))
   return paid * 10000 + first * 1000 + flag * 100 + count
-""", [WORD], outputs=1)
+"""
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "Discarded result 2", "Specify type arguments")
+        fn = self.export(source.replace("5 => 0,buy(", "5 => 0,buy<bool>("), [WORD], outputs=1)
         assert observe(fn, 0)[0] == 71356
         assert observe(fn, 1)[0] == 71001
         assert observe(fn, 2)[0] == 141101

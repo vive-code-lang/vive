@@ -2482,7 +2482,9 @@ pub fn caller(p:word):word
 """
         views = source.replace("T[]", "view<T>").replace("U[]", "view<U>")
         for code in (source, views):
-            fn = self.export(code, [WORD], outputs=1)
+            self.source.write_text(code)
+            self.assert_rejected([VIVE, "check", self.source], "Discarded result 2", "Specify type arguments")
+            fn = self.export(code.replace("=> right(", "=> right<u8>("), [WORD], outputs=1)
             assert [observe(fn, k)[0] for k in (0, 1)] == [8, 8]
             self.check_proofs("sourceProgram", "sourceOwnership")
 
