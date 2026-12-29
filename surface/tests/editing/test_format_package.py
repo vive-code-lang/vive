@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.native import request
 from surface.tools import format_preview
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -75,6 +76,213 @@ class PackagePreview(unittest.TestCase):
         self.assertEqual(format_preview.preview(self.sibling, package=self.root),
                          b'pub fn pair(a b:word):word => a + b\n')
 
+    def assert_program(self, source, expected, cases):
+        original = source.encode()
+        self.source.write_bytes(original)
+        formatted = format_preview.preview(self.source, self.root)
+        self.assertEqual(formatted, expected.encode())
+        self.assertEqual(self.source.read_bytes(), original)
+        for version, text in (('original', source), ('formatted', formatted.decode())):
+            for entry, inputs, observation in cases:
+                with self.subTest(version=version, entry=entry, inputs=inputs):
+                    run = request('run', path=self.source, source=text, entry=entry, inputs=inputs)
+                    self.assertEqual(run['observation'], observation)
+        self.source.write_bytes(formatted)
+        self.assertEqual(format_preview.preview(self.source), formatted)
+
+    def test_grouped_initializer_forwarding_and_named_override(self):
+        source = '''fn sum( n:word ,k:word=3 ):word => n +% k
+pub fn grouped( ):word => sum( ( ..0 ) )
+pub fn filled( ):word => sum( ..0 )
+pub fn forward( n k:word ):word => sum( .. )
+pub fn supplied( n k:word ):word => sum( .. ,k: k )
+pub fn override( n k:word ):word => sum( .. ,k: n )
+'''
+        expected = '''fn sum(n:word, k:word=3):word => n +% k
+pub fn grouped():word => sum((..0))
+pub fn filled():word => sum(..0)
+pub fn forward(n k:word):word => sum(..)
+pub fn supplied(n k:word):word => sum(.., k: k)
+pub fn override(n k:word):word => sum(.., k: n)
+'''
+        self.assert_program(source, expected, [
+            ('grouped', [], dict(status='ok', result=3)),
+            ('filled', [], dict(status='ok', result=0)),
+            # Plain forwarding fills required positions, not the defaulted k.
+            ('forward', [4, 19], dict(status='ok', result=7)),
+            ('supplied', [4, 19], dict(status='ok', result=23)),
+            ('override', [4, 19], dict(status='ok', result=8)),
+        ])
+
+    def test_width_and_refusal_edges(self):
+        source = '''pub fn narrow( n:u8 ):word => word( u8( n ) +% 1 )
+pub fn wide( n:u8 ):word => word( u16( n ) +% 1 )
+pub fn check( mode:word ):word
+  on fail return 99
+  if mode == 0
+    fail
+  guard mode == 1
+  return 7
+'''
+        expected = '''pub fn narrow(n:u8):word => word(u8(n) +% 1)
+pub fn wide(n:u8):word => word(u16(n) +% 1)
+pub fn check(mode:word):word
+  on fail return 99
+  if mode == 0
+    fail
+  guard mode == 1
+  return 7
+'''
+        self.assert_program(source, expected, [
+            ('narrow', [255], dict(status='ok', result=0)),
+            ('wide', [255], dict(status='ok', result=256)),
+            ('check', [0], dict(status='err', result=None)),
+            ('check', [1], dict(status='ok', result=7)),
+            ('check', [2], dict(status='ok', result=99)),
+        ])
+
+    def test_negative_cells_and_subtraction(self):
+        source = '''pub fn probe( x:i8 ):word
+  flat:=word( x in [ 5 -2 ] )
+  extended:=word( x in [ 5 ,-2,9 ] )
+  grouped:=word( x in [ ( 5 - 2 ) ,9 ] )
+  tight:=word( x in [ 5-2 ,9 ] )
+  return 1000 *% flat +% 100 *% extended +% 10 *% grouped +% tight
+'''
+        expected = '''pub fn probe(x:i8):word
+  flat := word(x in [5 -2])
+  extended := word(x in [5, -2, 9])
+  grouped := word(x in [(5 - 2), 9])
+  tight := word(x in [5-2, 9])
+  return 1000 *% flat +% 100 *% extended +% 10 *% grouped +% tight
+'''
+        self.assert_program(source, expected, [
+            ('probe', [x], dict(status='ok', result=value))
+            for x, value in ((5, 1100), (-2, 1100), (3, 11), (9, 111), (0, 0))
+        ])
+
+    def test_quoted_template_collection_and_contextual_name(self):
+        source = '''static table `Fees-1`
+  fee
+fn fee( ):word => 7
+family Pick( name ,amounts )
+  static for key in amounts
+    pub fn {name}( ):word => {key}( )
+instantiate Pick( selected ,`Fees-1` )
+pub fn named( text `view` pattern:word ):word => `view`
+pub fn borrowed( text:word ,view pattern:word ):word => pattern
+'''
+        expected = '''static table `Fees-1`
+  fee
+fn fee():word => 7
+family Pick(name, amounts)
+  static for key in amounts
+    pub fn {name}():word => {key}()
+instantiate Pick(selected, `Fees-1`)
+pub fn named(text `view` pattern:word):word => `view`
+pub fn borrowed(text:word, view pattern:word):word => pattern
+'''
+        self.assert_program(source, expected, [
+            ('selected', [], dict(status='ok', result=7)),
+            ('named', [11, 22, 33], dict(status='ok', result=22)),
+            ('borrowed', [11, 33], dict(status='ok', result=33)),
+        ])
+
+    def test_fragment_place_captures_index_but_syntax_reads_it_later(self):
+        for mode, written in (('place', [7, 2]), ('syntax', [1, 7])):
+            source = f'''fragment Put( {mode} dst ,place i )
+  i = 1
+  dst = 7
+pub fn probe( edit data:mutbytes ):word
+  index:=0
+  expand Put( data[ index ] ,index )
+  return 0
+'''
+            expected = f'''fragment Put({mode} dst, place i)
+  i = 1
+  dst = 7
+pub fn probe(edit data:mutbytes):word
+  index := 0
+  expand Put(data[index], index)
+  return 0
+'''
+            with self.subTest(mode=mode):
+                self.assert_program(source, expected, [
+                    ('probe', ['hex:0102'], dict(status='ok', result=0, mutableBytes=[written])),
+                ])
+
+    def test_forwarded_owner_moves_through_both_fragments(self):
+        source = '''fn parcel( x:word ) -> item:owner
+  owner.from item x 3 ?
+fragment Consume( item ,place dst )
+  using item
+  dst = item[ 0 ] +% item[ 1 ]
+fragment Forward( place dst ,block )
+  expand Consume( move block ,dst )
+pub fn probe( x:word ):word
+  let cost:word
+  pkg:=parcel( x )
+  expand Forward( cost ,move pkg )
+  return cost
+'''
+        expected = '''fn parcel(x:word) -> item:owner
+  owner.from item x 3 ?
+fragment Consume(item, place dst)
+  using item
+  dst = item[0] +% item[1]
+fragment Forward(place dst, block)
+  expand Consume(move block, dst)
+pub fn probe(x:word):word
+  let cost:word
+  pkg := parcel(x)
+  expand Forward(cost, move pkg)
+  return cost
+'''
+        self.assert_program(source, expected, [('probe', [70], dict(status='ok', result=73))])
+        self.source.write_text(source.replace('move pkg', 'pkg'))
+        with self.assertRaisesRegex(ValueError, 'does not permit copying'):
+            format_preview.preview(self.source, self.root)
+
+    def test_trivia_around_operands_keeps_physical_rows(self):
+        source = ('pub fn probe( ):word\r\n'
+                  '\t# leave( x,y )\r\n  \r\n'
+                  '  data:=b"#( a,b )"  // a:=b\r\n'
+                  '  return word( /* keep( 1,2 ) */ data.len )')
+        expected = ('pub fn probe():word\r\n'
+                    '\t# leave( x,y )\r\n  \r\n'
+                    '  data := b"#( a,b )"  // a:=b\r\n'
+                    '  return word( /* keep( 1,2 ) */ data.len)')
+        self.assert_program(source, expected, [('probe', [], dict(status='ok', result=8))])
+
+    def test_invalid_input_has_an_authored_site_and_no_preview(self):
+        cases = [
+            ('pub fn probe(x:i8):bool\n  return x in [5 -2, 9]', '-', 'ambiguous set member'),
+            ('pub fn probe():word\n \treturn 7', '\t', 'spaces, not tabs'),
+            ('pub fn probe(text view pattern:word):word => text', 'view', "ambiguous 'view'"),
+        ]
+        for program, token, reason in cases:
+            source = '# keep this line\n\n' + program + '\n'
+            before = source[:source.index(token)]
+            line = before.count('\n') + 1
+            column = len(before.rsplit('\n', 1)[-1]) + 1
+            with self.subTest(program=program):
+                self.source.write_bytes(source.encode())
+                result = self.command()
+                self.assertEqual((result.returncode, result.stdout), (2, b''), result.stderr)
+                self.assertIn(f'lib.vive:{line}:{column}: S_SYNTAX'.encode(), result.stderr)
+                self.assertIn(reason.encode(), result.stderr)
+                self.assertEqual(self.source.read_bytes(), source.encode())
+
+    def test_standalone_lexical_errors_point_into_the_original(self):
+        for row, token, reason in [('import leaf (inc)', 'import', '--package ROOT'),
+                                   ('  data:="unfinished', '"', 'unrecognized token')]:
+            with self.subTest(row=row):
+                self.source.write_text('# header\n' + row + '\n')
+                with self.assertRaises(ValueError) as caught:
+                    format_preview.preview(self.source)
+                self.assertIn(f'{self.source}:2:{row.index(token) + 1}:', str(caught.exception))
+                self.assertIn(reason, str(caught.exception))
+
     def test_standard_module_stays_in_the_sdk(self):
         self.manifest.write_text(MANIFEST + 'std = { modules = "ascii_digits" }\n')
         self.source.write_bytes(b'pub import std.ascii_digits ( ascii_decimal_suffix )\n')
@@ -136,8 +344,9 @@ class PackagePreview(unittest.TestCase):
                 return spacing(source, standalone=standalone).replace(original, replacement)
 
             with self.subTest(edit=replacement), patch.object(format_preview, 'spacing', changed):
-                with self.assertRaisesRegex(ValueError, 'changed checked program'):
+                with self.assertRaisesRegex(ValueError, 'changed checked program') as caught:
                     format_preview.preview(self.source, self.root)
+                self.assertIn('compute', str(caught.exception))
                 self.assertEqual(self.source.read_bytes(), ORIGINAL)
 
 
