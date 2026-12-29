@@ -12,6 +12,10 @@ def main():
         print(_version())
         return
     route, args = dispatch(args)
+    if route == "guide":
+        from .guide import main as guide_main
+        with open(os.path.join(_home, "revision")) as revision:
+            return guide_main(args, _version(), revision.read().strip())
     if route == "help":
         print(USAGE)
         return

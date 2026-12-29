@@ -45,11 +45,15 @@ def tool(name, args):
         sys.exit(f"Build the compiler from the checkout root with './dev build {name}'.")
 
 
+def version():
+    import tomllib
+    with open(join(ROOT, "core/lakefile.toml"), "rb") as manifest:
+        return tomllib.load(manifest)["version"]
+
+
 def main(argv):
     if argv == ["--version"]:
-        import tomllib
-        with open(join(ROOT, "core/lakefile.toml"), "rb") as manifest:
-            print(tomllib.load(manifest)["version"])
+        print(version())
         return
     if argv and argv[0] in ("docs", "verify", "experiment"):
         utility(argv)
@@ -59,6 +63,9 @@ def main(argv):
         return numeric_main(argv[1:])
 
     route, args = dispatch(argv)
+    if route == "guide":
+        from guide import main as guide_main
+        return guide_main(args, version())
     if route == "help":
         print(USAGE + """
 
