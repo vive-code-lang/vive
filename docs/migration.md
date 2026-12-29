@@ -26,8 +26,10 @@ and exclusive `stop`, exact `before` text and replacement `text`.
 
 The two compilers check the same selected dependencies and library
 sources. The preview compares checked public contracts, providers,
-worker bodies, effects, bindings, slots and both exits. A difference
-returns status 1 and blocks application; rejection or stale inputs return
+worker bodies, effects, bindings, slots and both exits. Swapping the
+private workers bound to `price<u8>` and `price<u16>` changes `price`
+even if both worker bodies stay the same. A difference returns status 1
+and blocks application; rejection or stale inputs return
 2. A successful comparison does not qualify a new SDK, prove native
 behavior or test a foreign implementation. Run the original clients on
 both builds. Give `migrate` the physical package directory, not a path
@@ -417,6 +419,11 @@ worker in `j, pick()` if that result is retained. A discard cannot
 supply that evidence. Pin `pick<bool>()` to keep the Boolean worker
 or `pick<word>()` to keep the word worker. Check the fee even if
 the client's saved approval still matches.
+
+The same rule applies when `_ := match ...` discards the only result.
+If `rate(edit paid)` depends on a peer's `u8(7)` for its width, write
+`rate<u8>(edit paid)` to keep the eight-bit worker. Moving that peer
+to the first arm does not supply a type argument.
 
 For a multi-result match, removing a result name can hide a change of
 worker. In the [billing example](../core/tests/integration/source_forms/logical_calls/results.py)

@@ -32,7 +32,10 @@ or select a standalone file without `--project`. This reads current source,
 not a previous successful build. Results are explicitly **unchecked**.
 Imports can block body inspection; a recovered header is not permission
 to call the procedure. Narrow with `--feature` or `--limit` (1 to 128,
-default 32). After repair, query the checked package again.
+default 32). A name can be ambiguous even within one file. `--limit 1`
+limits displayed declarations, not the check for a second match. Check
+`status` and `truncated` before using the location. After repair, query
+the checked package again.
 
 ## Try shorter spellings in a package
 
@@ -284,8 +287,9 @@ can look like a removal. This is a structural comparison, not an
 execution trace or a proof that unchanged slots have the same values.
 
 Check `changed_providers` even if the public contract stayed fixed.
-`changed_workers` compares origins, checked bodies and call edges, including
-private helpers. `affected_callers` walks the previous and proposed graphs,
+`changed_workers` compares origins, checked bodies, call edges and the
+worker selected for each bound type tuple, including private targets.
+`affected_callers` walks the previous and proposed graphs,
 including dispatch alternatives. Names use the declaring file and source
 name; a move can appear on both sides. This is a review list, not an exact
 native rebuild plan. Run the review with each consuming package as root.
