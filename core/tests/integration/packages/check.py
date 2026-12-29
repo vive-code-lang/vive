@@ -22,7 +22,9 @@ def invoke(manifest, cache, action="build", *options, error=None):
 
 def run(*cases):
     with tempfile.TemporaryDirectory(prefix=f"vive-{cases[0].__name__}-") as directory:
-        work = Path(directory)
+        # Match the loader's physical paths for diagnostics and staged edits
+        # even when the system temp directory is a symlink (macOS /var).
+        work = Path(directory).resolve()
         for case in cases:
             case(work)
 
