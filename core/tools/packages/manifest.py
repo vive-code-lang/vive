@@ -299,6 +299,37 @@ def standard_module(name):
     return dict(name=name, sources=[source])
 
 
+def source_selection(path, data, choices):
+    """Select the root's sources without opening any dependency."""
+    modules = [dict(m, sources=source_files(m["sources"])) for m in data.get("module", [])]
+    sources = source_files(data["package"].get("sources", [] if modules else ["lib.vive"]))
+    providers = dict(data.get("providers", {}))
+    if choices:
+        seen = set(sources)
+        for feature in choices:
+            if feature not in data.get("features", {}):
+                raise ValueError(f"{path} has no feature {feature!r}")
+            configuration = data["features"][feature]
+            selected = source_files(configuration.get("sources", ()))
+            sources.extend(file for file in selected if file not in seen)
+            seen.update(selected)
+            providers.update(configuration.get("providers", {}))
+    return modules, sources, providers
+
+
+def dependency_path(directory, name, item):
+    if name == "std":
+        return STDLIB
+    if "sdk" in item:
+        if item["sdk"] is not True or {"modules", "path", "artifact"} & item.keys():
+            raise ValueError(f"{name}: sdk = true selects the dependency location")
+        package = item.get("package", name)
+        if not isinstance(package, str) or Path(package).name != package or package in ("", ".", ".."):
+            raise ValueError(f"expected an SDK package name, found {package!r}")
+        return SDK_ROOT / "packages" / package
+    return directory / (item.get("artifact") or item["path"])
+
+
 def resolve(root, requested, *, manifests=None):
     """Read proposed manifests, if supplied, using the original dependency locations."""
     ordered, by_path, identities = [], {}, {}
@@ -331,19 +362,7 @@ def resolve(root, requested, *, manifests=None):
             data = tomllib.loads(source.read_text())
             check_language(path, data["package"])
         decl = data["package"]
-        modules = [dict(m, sources=source_files(m["sources"])) for m in data.get("module", [])]
-        sources = source_files(decl.get("sources", [] if modules else ["lib.vive"]))
-        providers = dict(data.get("providers", {}))
-        if choices and not binary:
-            seen = set(sources)
-            for feature in choices:
-                if feature not in data.get("features", {}):
-                    raise ValueError(f"{path} has no feature {feature!r}")
-                configuration = data["features"][feature]
-                selected = source_files(configuration.get("sources", ()))
-                sources.extend(file for file in selected if file not in seen)
-                seen.update(selected)
-                providers.update(configuration.get("providers", {}))
+        modules, sources, providers = source_selection(path, data, () if binary else choices)
         native = data.get("native", {})
         for key in ("inline", "local", "separate"):
             if key in native:
@@ -379,17 +398,7 @@ def resolve(root, requested, *, manifests=None):
         if child is not None:
             name, item = child
             item = {"path": item} if isinstance(item, str) else item
-            if name == "std":
-                path = STDLIB
-            elif "sdk" in item:
-                if item["sdk"] is not True or {"modules", "path", "artifact"} & item.keys():
-                    raise ValueError(f"{name}: sdk = true selects the dependency location")
-                package = item.get("package", name)
-                if not isinstance(package, str) or Path(package).name != package or package in ("", ".", ".."):
-                    raise ValueError(f"expected an SDK package name, found {package!r}")
-                path = SDK_ROOT / "packages" / package
-            else:
-                path = pkg.path.parent / (item.get("artifact") or item["path"])
+            path = dependency_path(pkg.path.parent, name, item)
             dep, more = load(path, item.get("features", []))
             stack.append((dep, more, (name, item)))
             continue
