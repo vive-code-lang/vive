@@ -17,8 +17,8 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toArray,s.bindings,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
-  let inputs := enclosing.inputs shadow storage bindings.aliases (b.groups? s.calls s.signature.entry) b.spec.isSome
-    bindings.members
+  let groups := b.groups? s.calls s.signature.entry
+  let inputs := enclosing.inputs shadow storage bindings.aliases groups b.spec.isSome bindings.members
   let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
   let shapes := receiver?.elim s.shapes fun (env,xs) => s.shapes.add (env.declaration (receiverFields xs))
   let ⟨lexical,captures,outer,localCalls,fields,projections,roles⟩ := inputs
@@ -37,7 +37,9 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     else if h.inputGroups.widths.isEmpty then pure tokens
     else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h.inputGroups tokens true calls.placeVisible)
   let memberFields := Std.HashMap.ofList roles
-  let importedPlaces : ImportedPlaces := if s.importedPlaces.isEmpty then {} else
+  -- Only a lexical borrow still names the supplier's place. Stored and
+  -- moving functions capture individual values in their own slots.
+  let importedPlaces : ImportedPlaces := if groups.isNone || s.importedPlaces.isEmpty then {} else
     captures.all.foldl (init := {}) fun names c =>
       (s.importedPlaces[c.actual]?).elim names (names.insert c.name)
   let child : State := {

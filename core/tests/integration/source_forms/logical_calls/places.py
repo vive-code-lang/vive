@@ -1998,6 +1998,17 @@ pub proc caller(%G,out?:word) ok(=,out) err(=)
 """)
         self.check_framed("sourceProgram")
 
+        # A lexical function still borrows the original imported places.
+        self.source.write_text("""import "lib.vive" (Pair as G, add)
+pub proc caller(%G,out?:word) ok(=,out) err(=)
+  read := fn():word
+    let sum:word
+    invoke add(left,right,sum)?
+    return sum
+  out = read()
+""")
+        self.assert_rejected([VIVE, "check", self.source], "S_FRAME_ORIGIN", "G.left")
+
     def test_physical_input_reborrows_a_stored_reference(self):
         source = """type Loan<V> = &V
 record Row<T> n:T derive copy forget
