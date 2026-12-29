@@ -77,10 +77,12 @@ Checkout commands
         sys.path.insert(0, ROOT)
         from surface.tools.driver_host import main as host_main
         return host_main(args)
-    if route in ("package", "show"):
+    if route in ("package", "show", "migrate"):
         sys.path.insert(0, ROOT)
         if route == "show":
             from core.tools.packages.show import main as package_main
+        elif route == "migrate":
+            from core.tools.packages.migrate import main as package_main
         else:
             from core.tools.packages.build import main as package_main
         return package_main(args)

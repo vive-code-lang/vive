@@ -19,7 +19,7 @@ def main():
     if route == "help":
         print(USAGE)
         return
-    if route in ("package", "show"):
+    if route in ("package", "show", "migrate"):
         if not sys.flags.isolated:
             if route == "package":
                 command, env = _package(*args)
@@ -27,6 +27,8 @@ def main():
             os.execv(sys.executable, [sys.executable, "-I", "-m", "vive", route, *args])
         if route == "show":
             from .tools.packages.show import main as package_main
+        elif route == "migrate":
+            from .tools.packages.migrate import main as package_main
         else:
             from .tools.packages.build import main as package_main
         return package_main(args, compiler_path=_binary)

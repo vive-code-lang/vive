@@ -202,8 +202,9 @@ pub fn quote(key:word) -> before after:word
          "vive signature std.search --entry lower_bound", "vive run std.search lower_bound span:1,3,6 4"),
     ),
     "migration": Lesson(
-        """Work on a copy. Keep both SDKs, dependencies and observations. Review
-bindings, widths, edits and cleanup in the checked result. Re-test
+        """Work on a copy. Keep both SDKs, dependencies and observations. From draft
+522 to 523 use vive migrate --help. Preview with the trusted old SDK. Review
+bindings, widths, edits and cleanup before --proposal FILE --apply. Re-test
 both exits. Quote a name in text `view` needle; write text, view needle
 for a mode. Pin a worker if a discarded match result would choose its type.
 

@@ -6,6 +6,7 @@ USAGE = """Usage: vive COMMAND ...
   guide [TOPIC] [--json]             Read offline guidance and runnable examples
   show ENTRY --project DIR           Explain a checked declaration and its callers
   show [NAME] --declared --file FILE Read unchecked declarations during repair
+  migrate DIR --help                 Compare an upgrade on both draft compilers
   check FILE|PROJECT                 Check a file through Core or check a package
   signature FILE|PROJECT [--entry NAME]
   run FILE [NAME [VALUE ...]]        Run main or a Core procedure in Reference
@@ -55,7 +56,7 @@ def dispatch(args: list[str]) -> tuple[str, list[str]]:
     if not args or args[0] in ("-h", "--help"):
         return "help", []
     command = args[0]
-    if explicit is None and command in ("guide", "show"):
+    if explicit is None and command in ("guide", "show", "migrate"):
         return command, args[1:]
     if command != "package" and command not in HOST_COMMANDS and args[1:] in (["--help"], ["-h"]):
         return "help", []
