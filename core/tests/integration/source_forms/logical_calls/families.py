@@ -6,6 +6,14 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Families(Caller):
+    def test_tabs_cannot_change_block_structure(self):
+        fn = self.export("pub fn caller():word\n\t# hidden\n  /*\n\t*/ return\t7\n", [], outputs=1)
+        self.assertEqual(observe(fn), (7,))
+        for prefix in ("\t", " \t ", "\t  "):
+            self.source.write_text(f"pub fn caller():word\n{prefix}return 7\n")
+            self.assert_rejected([VIVE, "check", self.source], f":2:{prefix.index(chr(9))+1}:",
+                                 "use spaces, not tabs, for indentation")
+
     def test_update_selected_places(self):
         fn = self.export("""record Cell value:word
 pub fn caller(n:word) -> element field other:word

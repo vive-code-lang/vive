@@ -268,12 +268,22 @@ class Grammar:
 
     def located(self, source):
         first = 0
+        margin = True
+        tab = None
         for pos, kind, word in pieces(SOURCE, source):
             if kind == 'skip':
                 newline = word.rfind('\n')
                 if newline >= 0:
                     first = pos + newline + 1
+                    margin, tab = True, None
+                if margin and tab is None and word[0].isspace():
+                    offset = word.find('\t', newline + 1)
+                    if offset >= 0:
+                        tab = pos + offset
                 continue
+            if tab is not None:
+                raise SourceError(tab, 'use spaces, not tabs, for indentation')
+            margin = False
             if word == '/' and source.startswith('/*', pos):
                 raise SourceError(pos, f'unterminated block comment at offset {pos}')
             if word == '>>':

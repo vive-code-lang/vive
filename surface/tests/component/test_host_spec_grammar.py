@@ -182,6 +182,12 @@ pub fn run(x:host.N):host.Reply => host.choose(x)
             with self.subTest(token=token), self.assertRaises(ValueError):
                 self.grammar.accepts(source.format(token))
 
+    def test_tabs_are_not_indentation(self):
+        self.grammar.accepts("pub fn run():word\n\t# hidden\n  /*\n\t*/ return\t7")
+        for margin in ("\t", " \t ", "\t  "):
+            with self.subTest(margin=margin), self.assertRaisesRegex(ValueError, "spaces, not tabs"):
+                self.grammar.accepts(f"pub fn run():word\n{margin}return 7")
+
     def test_names_in_nested_expressions(self):
         self.grammar.accepts("""fn pass(x:word) -> out:word => x
 pub fn run(view:word, sum:word) -> out:word

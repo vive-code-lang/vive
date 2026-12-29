@@ -117,15 +117,33 @@ def step (s : State) (r : Rows.Row) : State :=
       {s with region := following s.region r p info, remaining := info.count, ranges := s.ranges ++ info.ranges, error?}
     else {s with region := p.region}
 
-def inspect (source : String) : State :=
-  if Surface.Lexer.mayOpenNote source 0 source.utf8ByteSize then Rows.foldl source step {} {} else {}
-
 /-- Replace slash comments with spaces before reading declarations.
     Source line numbers and Unicode scalar columns stay unchanged. -/
 def State.render (s : State) (source : String) :=
   if s.ranges.isEmpty then source else
   let (i,text) := s.ranges.foldl (appendSpan source) (0,"")
   text ++ source.extract ⟨i⟩ source.endPos
+
+/-- Inspect original margins before a module reader trims or expands them.
+    A tab inside a comment, a quote or between tokens is not indentation. -/
+private def margin (r : Rows.Row) (_ : Unit) : Except String (Unit × Rows.Extent) := do
+  let first := r.slice.dropWhile (fun c => c == ' ' || c == '\r')
+  if first.front == '\t' then
+    let rest := first.trimLeft
+    unless rest.isEmpty || rest.front == '#' do
+      let column := first.startPos.byteIdx - r.slice.startPos.byteIdx + 1
+      throw s!":{r.number}:{column}: S_SYNTAX: use spaces, not tabs, for indentation"
+  return ((),{})
+
+def inspect (source : String) : State :=
+  let s : State := if Surface.Lexer.mayOpenNote source 0 source.utf8ByteSize then Rows.foldl source step {} {} else {}
+  let indentation := fun _ : Unit =>
+    if source.contains '\t' then
+      match Rows.foldM (s.render source) margin {} () with
+      | .ok _ => none
+      | .error e => some e
+    else none
+  {s with error? := s.error? <|> indentation ()}
 
 def read (path source : String) : Except String String :=
   let s := inspect source
