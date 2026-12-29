@@ -65,7 +65,7 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `03893639a293a68313af33dea129dde3b4b45b3f`, draft 523 / contract 535; reviewed source `d9f2ea4856`. | **VERIFIED**: [35 hosted clients and focused parser and diagnostic proofs](https://github.com/vive-code-lang/vive/actions/runs/52458083555); locally, paired readers, 7 Core fixtures, 26 marked Surface examples and 16 Chromium reader cases. See [release evidence and approvals](https://github.com/vive-code-lang/vive/issues/520) for the separate CPU and publication gates. |
+| Preview | `852d131ccac908c9a0ff31ff23811d4385100851`, draft 523 / contract 535; reviewed source `b4fadd80ad`. | **VERIFIED**: [35 hosted tests and focused parser and diagnostic proofs](https://github.com/vive-code-lang/vive/actions/runs/52483790931), 41 Linux x86-64 CPU clients, Linux ARM64 wheel smoke, paired readers and 16 Chromium cases. See [release evidence and approvals](https://github.com/vive-code-lang/vive/issues/520) for both hosts and publication. |
 | Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) use the candidate's hosted Linux x86-64 wheel installed offline. | **VERIFIED locally**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Implementation worktree: `/home/shahzad/~~/vive-current`. The original `/home/shahzad/~~/vive` at `c2e0c89101` and `/home/shahzad/~~/vive-count-four` at `725f6afbb8` were both clean. | **VERIFIED** by `git status --porcelain` and `git rev-parse --short HEAD` in each checkout. Preserve the historical checkouts. |
@@ -100,6 +100,11 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
   its own captured slots. A lexical borrower still cannot lend the
   supplier's place to an unrelated worker. The loan client checks both
   refusal of an ambiguous discard and the explicit `u8` repair.
+- [Withdrawn candidate `03893639a2`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8179783551)
+  passed 7 Core fixtures and 26 marked examples but failed the macOS
+  mixed-package client. `b4fadd80ad` resolves the temporary root before
+  comparing paths or injecting an edit race. Both clients passed with a
+  real directory and a symlink on Linux. No compiler or assertion changed.
 
 - `0efb707dae`: matched native publication-only comparison; no production patch.
 - `607ee43b8e`: constant-byte visitor exposes a wrong logical index across ordinary and refused launches.
@@ -155,9 +160,9 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 6. In flight
 
-Track [candidate wheels and CPU checks](https://github.com/vive-code-lang/vive/actions/runs/52458072026).
-The initial macOS job was cancelled without acquiring a runner. Check the
-latest attempt, not just the Linux jobs. The [placement replay](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8175365656)
+Check the latest [candidate wheels and CPU attempt](https://github.com/vive-code-lang/vive/actions/runs/52483769347).
+A cancelled job with no runner is not a macOS test result. Require both
+reports at the same revision. The [placement replay](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8175365656)
 used the original revision pair but not the requested EPYC 7763.
 No local compiler job or frozen model cohort needs resuming. Separate
 workstream threads on the project board cover the November 24 evidence
