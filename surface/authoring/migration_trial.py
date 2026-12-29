@@ -8,6 +8,11 @@ import subprocess
 import tempfile
 
 
+def require(condition, evidence):
+    if not condition:
+        raise AssertionError(evidence)
+
+
 def run(vive, previous, root):
     # System scratch can be under an alias such as /var on macOS.
     root = root.resolve(strict=True)
@@ -22,7 +27,7 @@ def run(vive, previous, root):
 
     def invoke(*args, path=project, status=0, env=None):
         proc = subprocess.run([vive, 'migrate', path, *options, *args], env=env, capture_output=True, text=True)
-        assert proc.returncode == status, (proc.args, proc.returncode, proc.stdout, proc.stderr)
+        require(proc.returncode == status, (proc.args, proc.returncode, proc.stdout, proc.stderr))
         return json.loads(proc.stderr if status == 2 else proc.stdout)
 
     original = ('# café\r\nplaces: word\r\nsignature Pair text view pattern needle\r\n'
@@ -31,18 +36,20 @@ def run(vive, previous, root):
     alias = root / 'alias'
     alias.symlink_to(project.parent, target_is_directory=True)
     indirect = invoke('--preview', path=alias / 'client', status=2)
-    assert 'direct package directory' in indirect['message'] and source.read_bytes() == original, indirect
+    require('direct package directory' in indirect['message'] and source.read_bytes() == original, indirect)
     report = invoke('--preview', env=dict(os.environ, TMPDIR=str(alias)))
-    assert report['status'] == 'preview' and len(report['spans']) == 1, report
-    assert report['spans'][0]['text'] == '`view`' and source.read_bytes() == original
+    require(report['status'] == 'preview' and len(report['spans']) == 1, report)
+    require(report['spans'][0]['text'] == '`view`' and source.read_bytes() == original, report['spans'])
     proposal.write_text(json.dumps(report))
     manifest.write_text(manifest.read_text() + '# moved\n')
     stale = invoke('--proposal', proposal, '--apply', status=2)
-    assert 'changed' in stale['message'] and source.read_bytes() == original, stale
+    require('changed' in stale['message'] and source.read_bytes() == original, stale)
     proposal.write_text(json.dumps(invoke()))
     applied = invoke('--proposal', proposal, '--apply')
-    assert applied['status'] == 'applied' and source.read_bytes() == original.replace(b' view pattern', b' `view` pattern')
-    assert invoke()['spans'] == []
+    require(applied['status'] == 'applied' and source.read_bytes() == original.replace(
+        b' view pattern', b' `view` pattern'), applied)
+    repeated = invoke()
+    require(repeated['spans'] == [], repeated)
 
     # Both versions parse. Only an instruction/slot comparison catches the narrower sum.
     body = 'pub fn amount(x:u8):word => word(x) +% 1\n'
@@ -51,17 +58,17 @@ def run(vive, previous, root):
     span = dict(file='lib.vive', start=left, stop=left + len('word(x) +% 1'), before='word(x) +% 1', text='word(x +% u8(1))')
     edits.write_text(json.dumps([span]))
     changed = invoke('--edits', edits, status=1)
-    assert changed['status'] == 'changed' and changed['comparison']['changed_steps'], changed
-    assert not changed['comparison']['changed_contracts'] and source.read_text() == body
+    require(changed['status'] == 'changed' and changed['comparison']['changed_steps'], changed)
+    require(not changed['comparison']['changed_contracts'] and source.read_text() == body, changed)
     proposal.write_text(json.dumps(changed))
-    assert invoke('--proposal', proposal, '--apply', status=2)['status'] == 'rejected'
-    assert source.read_text() == body
+    blocked = invoke('--proposal', proposal, '--apply', status=2)
+    require(blocked['status'] == 'rejected' and source.read_text() == body, blocked)
     span['text'] = '(word(x) +% 1)'
     edits.write_text(json.dumps([span]))
     approved = invoke('--edits', edits)
     proposal.write_text(json.dumps(approved))
-    assert invoke('--proposal', proposal, '--apply')['status'] == 'applied'
-    assert source.read_text() == body.replace(span['before'], span['text'])
+    applied = invoke('--proposal', proposal, '--apply')
+    require(applied['status'] == 'applied' and source.read_text() == body.replace(span['before'], span['text']), applied)
 
     # The private bodies and the public generic signature are unchanged.
     # Swapping their registrations changes price<u8>(0) from 2 to 3.
@@ -79,19 +86,18 @@ bind price<u16> steep
     edits.write_text(json.dumps(swaps))
     remapped = invoke('--edits', edits, status=1)
     comparison = remapped['comparison']
-    assert remapped['status'] == 'changed' and not comparison['changed_contracts'], remapped
-    assert 'prices@1/lib.vive::price' in comparison['changed_workers'], remapped
-    assert source.read_text() == dispatch
+    require(remapped['status'] == 'changed' and not comparison['changed_contracts'], remapped)
+    require('prices@1/lib.vive::price' in comparison['changed_workers'] and source.read_text() == dispatch, remapped)
     # Recheck even a proposal marked as successful by an older tool.
     proposal.write_text(json.dumps(dict(remapped, status='preview')))
-    assert invoke('--proposal', proposal, '--apply', status=1)['status'] == 'changed'
-    assert source.read_text() == dispatch
+    rechecked = invoke('--proposal', proposal, '--apply', status=1)
+    require(rechecked['status'] == 'changed' and source.read_text() == dispatch, rechecked)
 
     # A suspected sign must not be silently rewritten into either meaning.
     ambiguous = 'pub fn contains(x:i8):bool => x in [5 -2, 9]\n'
     source.write_text(ambiguous)
     problem = invoke(status=2)
-    assert 'ambiguous set member' in problem['message'] and source.read_text() == ambiguous, problem
+    require('ambiguous set member' in problem['message'] and source.read_text() == ambiguous, problem)
     return dict(status='passed', source=report['source'], target=report['target'],
                 previous=report['previous'], compiler=report['compiler'],
                 changed_workers=changed['comparison']['changed_workers'],
