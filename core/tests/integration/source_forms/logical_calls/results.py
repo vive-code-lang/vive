@@ -435,6 +435,29 @@ pub fn caller(n:word):word
         assert observe(fn, 300)[0] == 302
         self.check_framed("sourceProgram")
 
+    def test_singleton_discard_cannot_select_a_worker_from_either_arm(self):
+        source = """fn rate<T:integer>(edit paid:word):T
+  paid = T.bit_width
+  return T(5)
+pub fn caller(k:word):word
+  paid := 0
+  _ := match k == 0
+{arms}
+  return paid
+"""
+        call = "    true => rate(edit paid)"
+        for width in ("u8", "word"):
+            peer = f"    false => {width}(7)"
+            for arms in ((call, peer), (peer, call)):
+                body = source.format(arms="\n".join(arms))
+                self.source.write_text(body)
+                self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                pinned = body.replace("rate(edit paid)", "rate<u8>(edit paid)")
+                fn = self.export(pinned, [WORD], outputs=1)
+                assert observe(fn, 0) == (8,)
+                assert observe(fn, 1) == (0,)
+                self.check_framed("sourceProgram")
+
     def test_discarded_scalar_cannot_select_a_checked_conversion(self):
         source = """fn check_value<T:integer>(n:word) -> amount:word spare:T
   return 1,T(n)
@@ -528,6 +551,13 @@ pub fn caller(k:word) -> fee total:word
             assert observe(fn, 0) == (8, 70005)
             assert observe(fn, 1) == (fee, 10)
             self.check_framed("sourceProgram")
+        # The retained Cell fixes the worker; the discarded first
+        # result widens into a different storage width.
+        widened = source.replace("a b c d :=", "_ b c d :=").replace("word(a) +% word(b)", "word(b)")
+        fn = self.export(widened, [WORD], outputs=2)
+        assert observe(fn, 0) == (8, 5)
+        assert observe(fn, 1) == (8, 5)
+        self.check_framed("sourceProgram")
         for code in (source, discard):
             self.source.write_text(code.replace("[7]", "[u16(7)]"))
             self.assert_rejected([VIVE, "check", self.source])

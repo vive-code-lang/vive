@@ -244,6 +244,9 @@ def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue) (es 
     m (Option (BlockValue × Option String)) := do
   let .slots names places join keep inferred := target | return none
   if names.size < 2 then
+    -- A streamed scalar becomes the destination of every later arm.
+    -- Keep all the evidence until a fresh discard has been checked.
+    if inferred && names[0]?.any (·.text == "_") then return none
     let value := es[0]!
     let current ← places[0]?.join.bindM typeOf
     if inferred then return (← h.directYield? current value).map fun ty => (target,some ty)
@@ -451,7 +454,7 @@ private def YieldHint.independent? (hint : YieldHint) (fields : Core.TypeBinding
     no visible edit input. Keep the ordinary join for storage, but require
     the same worker selection without evidence from discarded columns. -/
 private def OperandContext.checkDiscarded (h : OperandContext m) (names : Array Token) (join : YieldJoin)
-    (rows : List (Array YieldHint)) (receivers types : Array (Option String)) (inferred : Bool) :
+    (rows planned : List (Array YieldHint)) (receivers types : Array (Option String)) (inferred : Bool) :
     Except String Unit := do
   unless rows matches _ :: _ :: _ do return
   let hidden := (List.range names.size).filter fun i => names[i]!.text == "_"
@@ -461,7 +464,7 @@ private def OperandContext.checkDiscarded (h : OperandContext m) (names : Array 
   let retained : List (Array YieldHint) := rows.map fun row => row.mapIdx fun i r =>
     if names[i]?.any (·.text == "_") then {ty? := none,loan := none} else r
   let (solved,widths) ← (h.yieldPlan names.size join retained receivers inferred).mapError (fun _ => explain first)
-  for row in rows, named in solved do
+  for row in rows, named in solved, selected in planned do
     unless hidden.any (fun i => row[i]?.any openResult) do continue
     let mut fields := []
     for r in row, peer in named, i in [:names.size] do
@@ -471,7 +474,10 @@ private def OperandContext.checkDiscarded (h : OperandContext m) (names : Array 
       fields ← (Core.Check.inferCallBinding "match" fields formal.referent ty.referent).mapError (fun _ => explain first)
     for i in hidden do
       let some hint := row[i]?.filter openResult | continue
-      let some actual := types[i]!.bind h.calls.storageType? | throw (explain i)
+      -- A linked field can fix a narrower worker before the scalar
+      -- result widens into its common destination.
+      let worker := selected[i]?.bind (·.ty?)
+      let some actual := (worker <|> types[i]!).bind h.calls.storageType? | throw (explain i)
       unless (hint.independent? fields).map Core.Ty.referent == some actual.referent do throw (explain i)
 
 def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
@@ -487,9 +493,9 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
       let next ← label
       return .slots names #[some dst] {join with target := .jump next, promotion? := some (d,dst,src)} keep inferred
   let receivers ← if inferred then pure #[] else places.mapM (Option.bindM typeOf)
-  let (_,types) ← liftM (h.yieldPlan (max names.size places.size) join rows receivers inferred)
-  if names.size > 1 && names.any (·.text == "_") then
-    liftM (h.checkDiscarded names join rows receivers types inferred)
+  let (planned,types) ← liftM (h.yieldPlan (max names.size places.size) join rows receivers inferred)
+  if (inferred || names.size > 1) && names.any (·.text == "_") then
+    liftM (h.checkDiscarded names join rows planned receivers types inferred)
   if inferred then return .slots names (← types.mapM (fun ty => ty.mapM fresh)) join keep true
   let mut slots := places
   let mut widths := types
