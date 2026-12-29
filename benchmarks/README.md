@@ -131,8 +131,10 @@ table lookups and unaligned signed integer to float conversion on both
 hosts. On macOS it also runs
 ordered set and map retention with all, none and half of the residents
 kept, both stored DocID workers and the empty owned hash map. On Linux it
-also runs checked byte addition, H.264 NAL parsing, the packet FIFO and
-the four head positions and four phases of the wrapping queue.
+also checks a [single record cut off after its first field](studies/core/scoped_history/records/README.md)
+(`core-record-root-partial-1-early`), checked byte addition, H.264 NAL
+parsing, the packet FIFO and the four head positions and four phases of
+the wrapping queue.
 
 ```sh
 python3 -m benchmarks.placement \
