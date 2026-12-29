@@ -1,6 +1,6 @@
 # Vive recovery checkpoint
 
-Refreshed 2026-12-12 UTC. Use sections 2-7 to pick up work. The dated logs
+Refreshed 2026-12-29 UTC. Use sections 2-7 to pick up work. The dated logs
 after section 12 preserve evidence and decisions, not a second work queue.
 
 ## 1. Project and workstream
@@ -12,6 +12,12 @@ qualification and application controls. Production compilation and database
 parity remain future milestones.
 
 ## 2. Goal and governing instructions
+
+Current priority: qualify a release before locking v1. The owner requested
+a full review against Blood, clean pre-1.0 changes rather than preserving
+accidental behavior, and small, frequent, tested pushes. Keep the compiler
+preview, the permanent language lock and database acceptance separate.
+The earlier experiment instructions below remain relevant to their own work.
 
 The user asked for thorough research into published proofs and techniques,
 and to expand the plan for both Surface and Core. After the shared signed
@@ -59,6 +65,8 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
+| Preview | `f002e69183d9fe61bda9318a423f7b822a68f0e2`, draft 523 / contract 535; reviewed source `860de6ab61`. | **VERIFIED locally**: paired readers, 7 Core fixtures, 26 marked Surface examples and 16 Chromium reader cases. See [release evidence and approvals](https://github.com/vive-code-lang/vive/issues/520) for the separate hosted and publication gates. |
+| Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) use an installed development SDK. | **VERIFIED locally**: 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Implementation worktree: `/home/shahzad/~~/vive-current`. The original `/home/shahzad/~~/vive` at `c2e0c89101` and `/home/shahzad/~~/vive-count-four` at `725f6afbb8` were both clean. | **VERIFIED** by `git status --porcelain` and `git rev-parse --short HEAD` in each checkout. Preserve the historical checkouts. |
 | Shared signed Core frame | Published for successful scalar shared `compare_value`. Checks actual Reference return, all physical caller slots and unchanged memory. Shared branch has only a local theorem. | **VERIFIED** publication and source. **CLAIMED** from the [producing receipt](docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame), not rerun: exit 0, 177 Surface, 295 Reference and 590 native observations. No native theorem. |
@@ -75,9 +83,18 @@ Expect a clean implementation worktree after publication. The earlier
 interpreted replay built 867 matched imports; the subsequent compiled
 study built 859 distinct modules and linked both native executables.
 The compiled regression, scaled control and startup-inclusive runner
-exited 0. No public syntax, optimizer policy or editor default changed.
+exited 0. Those historical experiments did not change public syntax,
+optimizer policy or editor defaults. Draft 523 does change accepted source.
 
 ## 5. Latest deliveries
+
+- [Draft changes](docs/spec/CHANGES.md) and [migration choices](docs/migration.md):
+  explicit signed members, mode names, discarded worker selection and
+  indentation. Keep automatic fixes limited to compiler-identified sites.
+- Checked and declared-only `vive show`, offline `vive guide`, typed frame
+  diagnostics and `vive migrate` previews ship in the candidate.
+  `0df187583d` adds an independent [archive check](scripts/check_preview_wheels.py)
+  after the candidate pin, not a replacement compiler.
 
 - `0efb707dae`: matched native publication-only comparison; no production patch.
 - `607ee43b8e`: constant-byte visitor exposes a wrong logical index across ordinary and refused launches.
@@ -133,7 +150,11 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 6. In flight
 
-No frozen model cohort or compiler build needs to be resumed. Separate
+Track [source coverage](https://github.com/vive-code-lang/vive/actions/runs/52444728762)
+and [candidate wheels](https://github.com/vive-code-lang/vive/actions/runs/52445662573)
+on GitHub. Source coverage started before the documentation pin; it is
+not evidence of a build at the wheel revision. No local compiler job or
+frozen model cohort needs resuming. Separate
 workstream threads on the project board cover the November 24 evidence
 transfer and issues #25, #75 and #76. Consult the issue comments as well as
 the board before starting or repeating an experiment. Request an identified
@@ -141,8 +162,17 @@ reviewer or a recorded deferral when the decision owner is unavailable.
 
 ## 7. First action and roadmap
 
-**First action: check for the historical November 24 count-four packet or
-a recorded owner decision (items 2-5 below).** Without either, do not
+**First action: check [#520](https://github.com/vive-code-lang/vive/issues/520)
+for the latest pin, both workflow conclusions and explicit Core/SDK review.**
+Use the [release checks](docs/spec/CPU.md#release-checks) on fresh downloads.
+Compare the pinned build with draft 522 (wheel run `51891070658`) on both
+release hosts. Keep Linux ARM64 smoke separate from CPU qualification.
+Do not publish the superseded draft, transfer evidence between revisions
+or promote a preview to a permanent lock. A changed compiler needs fresh
+evidence. The independent study and application gates below stay open.
+
+**Earlier research:** check for the historical November 24 count-four packet
+or a recorded owner decision (items 2-5 below). Without either, do not
 repeat completed experiments. The [publication-only comparison](benchmarks/results/2026-12-12-editor-publication/README.md)
 reduced duplicate reports but missed the latency gate. The length-matched
 guidance cohort tied on every task. Keep both defaults unchanged.
@@ -285,6 +315,10 @@ python3 -B surface/tests/editing/diagnostic-islands/compare.py --extra-functions
 
 ## 12. Decisions requiring owners
 
+Joint release approval must name the exact candidate. The
+[private evaluation request](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8173817645)
+requires independent grader custody and terminal cancellation accounting.
+A public scripted comparison or a passing offline accountant cannot grant it.
 The bounded research deliveries need no additional user decision. The
 historical raw transfer and project acceptance gates are distinct. Recheck:
 Jeff/Core owns writable Plan admission (`#75`); the DefraDB owners approve
