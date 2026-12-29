@@ -177,9 +177,19 @@ jobs:
           runtime=$("${CANDIDATE_VIVE%/*}/python" -I -c 'import vive; print(vive.runtime)')
           python -m pip install -r surface/authoring/requirements.txt
           status=0
-          for client in prelock syntax_trial recovery_trial; do
+          clients=(prelock syntax_trial recovery_trial replay_trial authoring_trial)
+          if [[ $(jq -r .headSha "$RESULTS/BASELINE.json") == 578b8cbd47a40c5ce46f0ed8293ec93e4bf4254b ]]; then
+            previous=$("${BASELINE_VIVE%/*}/python" -I -c 'import pathlib,vive; print(pathlib.Path(vive.__file__).parent)')
+            clients+=(compatibility_trial migration_trial)
+          fi
+          for client in "${clients[@]}"; do
             args=(--vive "$CANDIDATE_VIVE")
-            if [[ "$client" == recovery_trial ]]; then args+=(--runtime "$runtime"); fi
+            case "$client" in
+              recovery_trial) args+=(--runtime "$runtime");;
+              replay_trial) args+=(--failure "$out/replay-failure.json");;
+              compatibility_trial) args+=(--before "$BASELINE_VIVE");;
+              migration_trial) args+=(--previous-sdk "$previous");;
+            esac
             rc=0
             python "surface/authoring/$client.py" "${args[@]}" > "$out/$client.json" || rc=$?
             echo "$rc" > "$out/$client.exit"
