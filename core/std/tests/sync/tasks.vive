@@ -93,3 +93,48 @@ pub fn grouped(workers, reject) -> count !{spawn}
   retry
     buffer.release_empty jobs or retry
   invoke cancel_release token either
+
+# Each job either checks once at entry or ignores the token entirely.
+pub mobile resource Probe id:word poll:word
+
+fn probe(take job:Probe, edit token:Cancellation) -> value:Request ! error:Request
+  unpack job id poll
+  if poll != 0
+    if try invoke cancel_check(token)
+      goto finish
+    pack error id
+    fail
+  finish:
+  pack value id
+
+impl Task<Request, Request> for Probe
+  run = probe
+
+# Keep the result tag distinct from the id of an unstarted job.
+fn settle_probe(take result:TaskResult<Request,Request>) -> code
+  let item:Request, id:word
+  match(result, Finished, item, ->, done, |, Failed, item, ->, failed)
+  failed:
+  unpack item id
+  return 200 +% id
+  done:
+  unpack item id
+  return 100 +% id
+
+pub fn precancelled(poll_left, poll_right) -> first, second, stopped !{spawn}
+  let left right:Probe
+  let a b:TaskResult<Request,Request>
+  invoke cancel_new token ?
+  invoke cancel_request token either
+  x, y := 7, 13
+  check_left, check_right := poll_left, poll_right
+  pack left x check_left
+  pack right y check_right
+  if try invoke task_pair(token, left, right, a, b)
+    invoke settle_probe a first either
+    invoke settle_probe b second either
+  else
+    unpack left first ..
+    unpack right second ..
+  invoke cancel_requested token stopped either
+  invoke cancel_release token either

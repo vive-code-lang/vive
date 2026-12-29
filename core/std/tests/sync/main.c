@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include <assert.h>
 #include <errno.h>
-#ifdef REFUSE_LAUNCH
 #include <stdatomic.h>
-#endif
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -19,8 +17,50 @@ static int refuse_launch(pthread_t *thread, const pthread_attr_t *attr,
 #define pthread_create refuse_launch
 #endif
 
+/* A set flag alone cannot distinguish a worker's request from the initial
+   request. Count calls through the real provider, including both releases. */
+bool vv_atomic_store(uint64_t id, uint64_t next);
+bool vv_atomic_release(uint64_t id);
+static _Atomic unsigned stores, releases;
+
+static bool counted_store(uint64_t id, uint64_t next) {
+    ++stores;
+    return vv_atomic_store(id, next);
+}
+
+static bool counted_release(uint64_t id) {
+    ++releases;
+    return vv_atomic_release(id);
+}
+
+#define vv_atomic_store counted_store
+#define vv_atomic_release counted_release
 #include "workers.h"
+#undef vv_atomic_release
+#undef vv_atomic_store
 #undef pthread_create
+
+static void precancelled(void) {
+    uint64_t first, second, stopped, n;
+    for (unsigned left = 0; left <= 1; ++left) {
+        for (unsigned right = 0; right <= 1; ++right) {
+            stores = releases = 0;
+            assert(vive_precancelled(left, right, &first, &second, &stopped));
+            assert(stopped == 1 && releases == 2);
+#ifdef REFUSE_LAUNCH
+            assert(first == 7 && second == 13 && stores == 1);
+#else
+            assert(first == (left ? 207 : 107));
+            assert(second == (right ? 213 : 113));
+            assert(stores == 1 + left + right);
+#endif
+        }
+    }
+    /* No claims: nine original jobs, their weighted sum (285), set flag. */
+    stores = releases = 0;
+    assert(vive_grouped(4, 2, &n) && n == 394);
+    assert(stores == 1 && releases == 1);
+}
 
 bool may_wait(uint64_t *result) { *result = 7; return true; }
 
@@ -46,8 +86,8 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 64; ++i) assert(vive_contest(&n) && n == 1);
     assert(vive_scatter(&n) && n == 1725);
 #endif
+    precancelled();
     assert(vive_grouped(0, 0, &n) && n == 1285);
-    assert(vive_grouped(4, 2, &n) && n == 394);
     assert(vive_grouped(1, 1, &n) && n == 304);
     assert(vive_grouped(4, 0, &n) && n == 285);
     assert(vive_grouped(4, 1, &n) && n == 304);
