@@ -17,6 +17,23 @@ includes `vive edit`, `vive context` and `vive package inspect`.
 
 Run the examples from the repository root after the [Surface build](README.md#start-here). Use `./vive edit --help` or `./vive context --help` for command options. The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the selected reader on demand. Inspection and `--no-coverage` use `viveEdit` for admission and Reference checks. Default preview and apply also need the proof readers in `viveCoverage`. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
 
+## Find the declaration before editing
+
+`vive show quote --project DIR --examples --callers --effects --expanded --json`
+reads the checked package. Use an export, a unique procedure name or a
+`FILE#NAME` selector. Ask only for the fields you need. Check formal paths,
+physical slots, literals, worker types, effects and both exits. Compare
+with a known good tree after changing a provider. Equal literals do not
+establish default omission. Missing effect annotations or unavailable
+bodies do not prove purity.
+
+For a broken project, use `vive show quote --declared --project DIR --file lib.vive`
+or select a standalone file without `--project`. This reads current source,
+not a previous successful build. Results are explicitly **unchecked**.
+Imports can block body inspection; a recovered header is not permission
+to call the procedure. Narrow with `--feature` or `--limit` (1 to 128,
+default 32). After repair, query the checked package again.
+
 ## Try shorter spellings in a package
 
 Use `vive package inspect ROOT --edits changes.json` before applying a

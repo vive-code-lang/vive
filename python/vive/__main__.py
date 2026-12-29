@@ -19,11 +19,16 @@ def main():
     if route == "help":
         print(USAGE)
         return
-    if route == "package":
+    if route in ("package", "show"):
         if not sys.flags.isolated:
-            command, env = _package(*args)
-            os.execve(command[0], command, env)
-        from .tools.packages.build import main as package_main
+            if route == "package":
+                command, env = _package(*args)
+                os.execve(command[0], command, env)
+            os.execv(sys.executable, [sys.executable, "-I", "-m", "vive", route, *args])
+        if route == "show":
+            from .tools.packages.show import main as package_main
+        else:
+            from .tools.packages.build import main as package_main
         return package_main(args, compiler_path=_binary)
     if route == "host":
         if not sys.flags.isolated:
