@@ -56,6 +56,21 @@ Here the result contains `"trials":[true],"selected":[0],"joint":true`.
 Save the complete successful report, including `proposal`, outside the
 sources. Review the exact selected spans and their original text.
 
+```sh
+vive package inspect ROOT --edits changes.json > review.json
+vive package inspect ROOT --proposal review.json
+vive package inspect ROOT --proposal review.json --apply
+```
+
+A preview writes nothing to the sources. Applying rechecks the same
+selection and joint result against the compiler, manifests, source,
+providers and dependencies. Use the same flags, including `--locked`
+when applicable. Regenerate stale reports; do not edit their revision.
+A revision detects stale input, not who approved a change. Publication
+replaces individual files, not an atomic multi-file transaction.
+For an intentional change of behavior, use the
+[editor](#edit-several-definitions-together).
+
 Add `--explain` to see why individual proposals failed or couldn’t
 be tried. For the `price` example, add a second proposal at the same
 offsets with `"text":"0"`. Run
