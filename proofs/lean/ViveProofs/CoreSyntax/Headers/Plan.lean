@@ -133,7 +133,7 @@ def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry)
       let d := {header := ⟨r.number,.text ws,ctx.file,1⟩,exported := r.slice.startPos != (Head.read r.slice).bare.startPos}
       let (_,d) := Vive.Source.Headers.codeBody r.slice.str r.after d
       ∃ fs, Vive.Frontend.Layouts.schema (ctx.file.getD "") s.frames d = .ok fs ∧
-        t = {s with frames := fs} ∧ entry = .skip
+        t = ctx.frameScope s fs d ∧ entry = .skip
   else if (Head.read r.slice).fn then Logical ctx r s t entry
   else if (Head.read r.slice).slots then Slots text ctx r s t entry
   else DeclarationPlan text ctx r s t entry

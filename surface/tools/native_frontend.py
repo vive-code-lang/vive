@@ -15,8 +15,8 @@ BINARY = COMPILER if INSTALLED else CORE / '.lake/build/bin/surfaceCompiler'
 @dataclass(frozen=True)
 class Site:
     text: str
-    line: int
-    column: int
+    line: int | None
+    column: int | None
     source: str | None = None
 
 
@@ -24,10 +24,11 @@ class Diagnostic(Exception):
     def __init__(self, record, token=''):
         self.code = record['code']
         self.message = record['message']
-        self.token = Site(token, record.get('line', 1),
-                          record.get('column', 1), record.get('source'))
+        self.token = Site(token, record.get('line'), record.get('column'), record.get('source'))
         self._record = record
-        super().__init__(f'{self.token.line}:{self.token.column}: {self.code}: {self.message}')
+        address = ''.join(f'{part}:' for part in (self.token.source, self.token.line, self.token.column)
+                          if part is not None)
+        super().__init__(f'{address} {self.code}: {self.message}' if address else f'{self.code}: {self.message}')
 
     def record(self):
         return self._record.copy()

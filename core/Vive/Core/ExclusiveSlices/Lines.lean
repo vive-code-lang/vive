@@ -70,7 +70,7 @@ private def checkAdaptation (caller callee : Proc) (parent : String) (formal : S
     let (root,fields) ← FieldProjection.path? parent
     slot (FieldProjection.receiver (fun n => (slot n).isSome) root fields).1).bind (·.brand)
   unless IR.FieldIdentity.compatible caller.origin actual formal.brand do
-    throw s!"frame mismatch calling '{callee.name}' at '{formal.name}'"
+    throw (IR.FrameOrigin.incompatible callee.name formal.name callee.location)
 
 /-- Expand a call between child workers after binding its lexical
     operands. The continuation and grants belong to the same call. -/

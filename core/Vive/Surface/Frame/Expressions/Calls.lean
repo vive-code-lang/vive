@@ -273,7 +273,7 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
       let refType := f.type.filter (← get).calls.reborrows
       let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
       let place ← resolvePlace n arg
-      checkImportedPlace a.site t.text f.name place.root
+      checkImportedPlace (fun _ => arg.site) t.tagName callee f.name place.root
       return ← place.borrow n expected
     return ← resolveOperand (projectedToken n fields)
   if grant.isSome then return ← eval.value a grant
@@ -576,9 +576,12 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       -- An array supplied for a slice lends its storage.
       if save && !(f.type.bind (calls.formalType? callee)).any (fun ty => ty.isView || ty matches .slice _) then
         snap? := (← placeType v).filter (!calls.reborrows ·)
+    -- An ordinary input has no frame identity. Report the written
+    -- argument even if no snapshot is needed and Core sees the slot.
+    if !(← get).importedPlaces.isEmpty && (snap?.isSome || f.brand.isNone) && (placePath arg).isSome then
+      checkImportedPlace (fun _ => arg.site) t.tagName callee f.name v
     let capture : Compile String := do
       let some ty := snap? | pure v
-      if (placePath arg).isSome then checkImportedPlace arg.site t.text f.name v
       let (op,kind) := calls.detachInput (← get).shapes ty
       let tmp ← freshSlot kind
       emit arg.site [op,tmp,v]
@@ -603,8 +606,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       unless (← placeType value).any (s.calls.canSkipInputDrop s.shapes reader detach) do
         closeOnExit a.site ["drop",value] (retained && !transfers f)
   reads := reads.separateCaptures s.calls callee s.types captures
-  for ⟨_,formal,ty,op⟩ in reads.pending do
-    checkImportedPlace t.toSite t.text formal (names.get! formal)
+  for ⟨pos,formal,ty,op⟩ in reads.pending do
+    checkImportedPlace (fun _ => (inputOperand args[pos]!).1.site) t.tagName callee formal (names.get! formal)
     let dst ← freshSlot ty
     emit t.toSite [op,dst,names.get! formal]
     names := names.insert formal dst
@@ -702,6 +705,7 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
     Computed owners still unwind on any refusal before entry. -/
 structure PreparedCall extends SuppliedInputs where
   callee : Callable
+  inputs : Array Expr
   success : List Source.Formal
   fresh : Array (Source.Formal × String)
   bound : Std.HashMap String String
@@ -767,7 +771,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
         dst.elim (resultSlot t.toSite place.ty) pure
       names := names.insert f.name tmp
       fresh := fresh.push (f,tmp)
-  return {names,windows,residents,owners,cuts,callee,success,fresh,bound,destinations}
+  return {names,windows,residents,owners,cuts,callee,inputs := args,success,fresh,bound,destinations}
 
 /-- Edit a wrapped position while the call holds its field loan. The
     usual closing scope repacks the current child on either return. -/
@@ -801,7 +805,10 @@ def PreparedCall.workerFrame (p : PreparedCall) (t : Token) : Compile (WorkerFra
   unless p.residents.isEmpty do
     problem t "pass an incoming view to a parallel worker"
   let args := p.callee.frame.formals.map (fun f => p.names.get! f.name)
-  return (← Frame.workerFrame t.toSite t.text p.callee args, p.windows)
+  let site := fun name =>
+    let pos := p.callee.inputs.findIdx (·.name == name)
+    (inputOperand p.inputs[pos]!).1.site
+  return (← Frame.workerFrame t.toSite t.text p.callee args site, p.windows)
 
 def PreparedCall.worker (p : PreparedCall) (t : Token) : Compile WorkerOperands := do
   let (slots,windows) ← p.workerFrame t
@@ -857,7 +864,7 @@ private def entered (enclosing : List Close) (owners : Array TemporaryOwner)
 
 private def PreparedCall.perform (prepared : PreparedCall) (t : Token)
     (expected : Option String := none) (test? : Option TestedCall := none) : Compile (Array String) := do
-  let ⟨⟨names,_,_,owners,_⟩,callee,success,fresh,bound,destinations⟩ := prepared
+  let ⟨⟨names,_,_,owners,_⟩,callee,_,success,fresh,bound,destinations⟩ := prepared
   let enclosing := (← get).closing.drop owners.size
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
   let returned := if callee.logical then failure else prepared.returnedInputs false
@@ -986,6 +993,15 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
       let cut := (original.writtenFrame names).layout.atCut st.calls 0 names
       let s ← get
       pure (frameResidents target row cut.callee s.inputViews s.cursor,cut)
+  -- A place-only frame (including a staged writeback) can bypass
+  -- expression evaluation. A projected group keeps its own brand.
+  if !st.importedPlaces.isEmpty then
+    let current ← get
+    for a in args, field in layout.callee.frame.entry do
+      let .slot f := field | continue
+      let .place n := a.value | continue
+      if f.live && f.brand.isNone then
+        checkImportedPlace (fun _ => (a.operand target.toSite).site) target.tagName layout.callee f.name (current.path n)
   return (args,some layout,names?)
 
 private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
@@ -1119,13 +1135,18 @@ private def WorkerJob.fields (job : WorkerJob) (s : State) : Array (WorkerField 
 private def Evaluator.frameWorker (eval : Evaluator) (job : WorkerJob) (cuts : WorkerCaptures) :
     Compile (WorkerOperands × WorkerRelease × WorkerCaptures) := do
   let ⟨t,c,args⟩ := job
-  let worker (args : List String) (windows : Extents) : Compile WorkerOperands := do
-    let (symbol,places) ← callPlaces t c args
+  let worker (values : List String) (windows : Extents) : Compile WorkerOperands := do
+    let (symbol,places) ← callPlaces t c values
     let row ← places.mapM resolveFramePlace
     let some layout := c | return .raw (workerCut symbol row)
     unless layout.callee.frame.entry.length == row.length do return .raw (workerCut symbol row)
     let (_,slots) := layout.individuals 0 row
-    let frame ← Frame.workerFrame t.toSite symbol layout.callee slots
+    let site := fun name =>
+      let pos := layout.callee.frame.entry.findIdx fun
+        | .slot f => f.name == name
+        | _ => false
+      (inputOperand (args[pos]!.operand t.toSite)).1.site
+    let frame ← Frame.workerFrame t.toSite symbol layout.callee slots site
     return .declared frame windows (layout.markers row)
   match ← eval.boundFrame t c args (some cuts) with
   | .places args => return (← worker args {},{},cuts)

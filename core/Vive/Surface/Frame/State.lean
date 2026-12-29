@@ -149,6 +149,8 @@ abbrev WorkerNames := Std.HashMap (WorkerKind × String) WorkerName
     product records the obligation to observe them along every ordinary path. -/
 abbrev Observation := Source.TaskObservation
 
+abbrev ImportedPlaces := Std.HashMap String (FrameSyntax.Frame × String)
+
 structure State.Procedure where
   procedure : String := ""
   shapes : RecordShapes := {}
@@ -158,8 +160,8 @@ structure State.Procedure where
   signature : Source.Signature
   file : Option String
   codes : Codes := {}
-  /-- Exposed words of frames declared in another file. -/
-  importedPlaces : Std.HashSet String := {}
+  /-- Preserve the supplier and member even through a renamed lexical capture. -/
+  importedPlaces : ImportedPlaces := {}
 
 /-- A handler is lowered in its lexical scope. Its row indices stay
     relative until the procedure appends it after the ordinary exits. -/
@@ -337,9 +339,21 @@ def problem (t : Token) (msg : String) : Compile α := syntaxP (Surface.syntaxEr
 
 /-- A copy or loan has no frame identity of its own. Check an imported
     member before replacing it with a generated slot. Core checks the rest. -/
-def checkImportedPlace (site : Site) (callee formal place : String) : Compile Unit := do
-  if (← get).importedPlaces.contains place then
-    problem (site.token "") s!"frame mismatch calling '{callee}' at '{formal}'"
+def checkImportedPlace (site : Unit → Site) (target : String) (callee : Callable)
+    (formal place : String) : Compile Unit := do
+  let s ← get
+  let some (frame,member) := s.importedPlaces[place]? | return
+  let site := site ()
+  let visible := (Source.preferredNames s.calls.nominals.bindings).getD frame.key frame.name
+  let field := s!"'{visible}.{Surface.spellName member}'"
+  let hint := s!"{field} is an imported frame member. Copy its value to a local first, then pass the local."
+  let role := (callee.frame.logical.bind (·.inputPaths?)).bind (·.lookup formal)
+  let label := role.elim (SourceSlots.operandLabel formal) (".".intercalate ·)
+  let reason := Core.IR.FrameOrigin.mismatch target label callee.origin.location hint
+  let reason := match s.calls.frameOrigins[frame.key]? with
+    | some row => reason ++ Core.IR.FrameOrigin.note row.location s!"Frame '{frame.name}' is declared here."
+    | none => reason ++ s!" The frame is supplied by '{frame.origin}'."
+  throw (LocatedMessage.render (some s.cursor.path) site.sourceLine (.token site.sourceColumn) reason)
 
 def State.isScalar (st : State) (ty : String) : Bool :=
   st.shapes.isScalar ty

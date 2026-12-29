@@ -157,7 +157,7 @@ def Check.checkFrameArg (d : Caller) (requested : Proc) (bindings : List (String
     unless slot.ty == formal.ty.subst bindings && window.isNone do
       throw "a view result needs its exact descriptor type"
   unless IR.FieldIdentity.compatible d.origin slot.brand formal.brand do
-    throw s!"frame mismatch calling '{requested.name}' at '{formal.name}'"
+    throw (IR.FrameOrigin.incompatible requested.name formal.name requested.location)
 
 /-- Visit the issued slots in declaration order. Both lists must end
     together for every argument to have a checked formal position. -/

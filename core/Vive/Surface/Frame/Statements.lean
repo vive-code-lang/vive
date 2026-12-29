@@ -297,10 +297,12 @@ private def initial (path : String) (file : Option String) (declaration : Source
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))
   let origin := file.getD ""
-  let importedPlaces := signature.entry.foldl (init := {}) fun names field => match field with
-    | .group marker =>
-      if (calls.frame? marker).all (·.1.origin == origin) then names else
-        names.insertMany ((calls.framePlaces origin marker).map (·.name))
+  let importedPlaces : ImportedPlaces :=
+    signature.entry.foldl (init := {}) fun names field => match field with
+    | .group marker => match calls.frame? marker with
+      | some (frame,_) => if frame.origin == origin then names else
+        frame.exposed.foldl (fun m n => m.insert n (frame,n)) names
+      | none => names
     | _ => names
   let types := signature.withTypes fun typeOf =>
     Std.HashMap.ofList (formals.filterMap fun f => (typeOf f).map fun ty => (f.name,ty))

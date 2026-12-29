@@ -40,6 +40,7 @@ private def outsideSource (identity path : String) : IO PUnit := do
 
 private structure ImportedHeaders where
   frames : Std.HashMap String FrameSyntax.Frame
+  frameOrigins : Std.HashMap String Source.Line
   shapes : Surface.Frame.RecordShapes
   codes : Surface.Frame.Codes
   tables : Surface.Frame.Tables
@@ -47,6 +48,7 @@ private structure ImportedHeaders where
 private def ImportedHeaders.read (identity : Option String) (deps : List Unit) : Result ImportedHeaders := do
   let home := identity.map fun id => (id,id ++ "/")
   let mut frames : Std.HashMap String FrameSyntax.Frame := {}
+  let mut frameOrigins : Std.HashMap String Source.Line := {}
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut codes : Surface.Frame.Codes := {}
   let mut tables : Surface.Frame.Tables := {}
@@ -58,23 +60,25 @@ private def ImportedHeaders.read (identity : Option String) (deps : List Unit) :
           throw s!"a dependency already contains package '{identity}'"
       for d in file.declarations do
         if d.words.head? == some "frame" then
-          for f in (← Frontend.Layouts.schema (file.file.getD "") {} d).rev do frames := frames.insert f.key f
+          for f in (← Frontend.Layouts.schema (file.file.getD "") {} d).rev do
+            frames := frames.insert f.key f
+            unless f.exposed.isEmpty do frameOrigins := frameOrigins.insert f.key d.header
         shapes ← Source.Headers.importShape shapes d
         codes ← Surface.Frame.CodeColumns.addHeader codes d
         unless d.isPrivate do
           codes := codes.includeVariant d.header
         if let "table" :: name :: _ :: _ := d.words then
           unless tables.contains name do tables ← Source.NumericTables.declare tables d
-  return ⟨frames,shapes,codes,tables⟩
+  return ⟨frames,frameOrigins,shapes,codes,tables⟩
 
 /-- Declarations, aliases and explicit import selections all come from
     the file reader. Imported type layouts remain keyed by exact symbol. -/
 private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.Files)
     (symbols : Source.FileSymbols) (dependencies : Surface.Frame.Callables)
     (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) : Result Source.Files := do
-  let ⟨frames,shapes,codes,tables⟩ := inputs
+  let ⟨frames,frameOrigins,shapes,codes,tables⟩ := inputs
   Source.checkFrameNames frames fun key => (dependencies.typeOrigins.getD key []).head?
-  let dependencies := {dependencies with frames,tables.workers := tables}
+  let dependencies := {dependencies with frames,frameOrigins,tables.workers := tables}
   let codes := {codes with products := Thunk.mk fun _ => Source.Headers.Products.index ⟨shapes,dependencies⟩}
   captured.bindFrameImports none dependencies symbols (fun _ => {}) codes templates retainReaderTypes shapes
 

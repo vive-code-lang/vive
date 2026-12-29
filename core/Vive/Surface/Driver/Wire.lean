@@ -34,8 +34,8 @@ def diagnostic? (message : String) : Option Json :=
     let (file,line) := (splitAtLast? row ':').getD ("",row)
     let line ← line.toNat?
     let col ← col.toNat?
-    let fields := [("code",toJson code),("line",toJson line),("column",toJson col),
-      ("message",toJson (String.intercalate ": " (parts.drop (i+1))))]
+    let reason := String.intercalate ": " (parts.drop (i+1))
+    let fields := [("line",toJson line),("column",toJson col)] ++ CoreRejection.fields code reason
     return json (fields ++ (if file.isEmpty || file == "<source>" then [] else [("source",toJson file)]))
 
 def toolError (message : String) : Json := json [("status","tool-error"),("message",message)]

@@ -35,8 +35,11 @@ class ImportedEffectBounds(unittest.TestCase):
                         else:
                             with self.assertRaises(Diagnostic) as caught:
                                 request('check', path=path)
-                            self.assertEqual(caught.exception.code, 'S_CORE_REJECTED')
-                            self.assertIn(check['expected']['diagnostic'], caught.exception.message)
+                            problem = caught.exception
+                            self.assertEqual(problem.code, check['expected']['diagnostic'])
+                            self.assertEqual(problem.record()['phase'], 'core-admission')
+                            self.assertIn('requires !{spawn}', problem.message)
+                            self.assertIsNone(problem.token.column)
 
     def test_public_omission_leaves_pure_frames_unannotated(self):
         with tempfile.TemporaryDirectory() as d:

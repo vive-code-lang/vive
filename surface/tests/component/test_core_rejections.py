@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.tools import cli, core_interface
+from surface.tools import cli, core_interface, native_frontend
 from surface.tools import context
 
 
@@ -121,6 +121,34 @@ class CoreRejections(unittest.TestCase):
             self.assertEqual((issue['code'], issue['phase'], issue['source'], issue['line']),
                              ('S_CORE_REJECTED', 'core-admission', str(dependency), 2))
             self.assertIn("unknown slot 'missing'", issue['message'])
+            self.assertNotIn('column', issue)
+            with self.assertRaises(native_frontend.Diagnostic) as caught:
+                native_frontend.request('check', path=client)
+            problem = caught.exception
+            self.assertEqual((problem.token.source, problem.token.line, problem.token.column), (str(dependency), 2, None))
+            self.assertIn(f'{dependency}:2: S_CORE_REJECTED:', str(problem))
+
+    def test_frame_origin_keeps_argument_and_declarations(self):
+        with tempfile.TemporaryDirectory(prefix='frame: 7: ') as directory:
+            root = Path(directory).resolve()
+            provider, client = root/'vendor.vive', root/'client.vive'
+            provider.write_text('pub frame Fee n:word\n  expose n\npub fn inspect(x:&word):word => word(x)\n')
+            client.write_text('import vendor (Fee, inspect)\n'
+                              'pub proc relay(%Fee, out?:word) ok(=,out) err(=)\n  out = inspect(&n)\n')
+            with self.assertRaises(native_frontend.Diagnostic) as caught:
+                native_frontend.request('check', path=client)
+            problem = caught.exception
+            self.assertEqual(problem.token, native_frontend.Site('n', 3, 18, str(client)))
+            issue = problem.record()
+            self.assertEqual((issue['code'], issue['category'], issue['rule']),
+                             ('S_FRAME_ORIGIN', 'semantic', 'S-FRAME-001'))
+            self.assertEqual([(r['source'], r['line']) for r in issue['related']],
+                             [(str(provider), 3), (str(provider), 1)])
+            self.assertIn("parameter 'x'", issue['related'][0]['message'])
+            self.assertIn('Copy its value to a local', issue['message'])
+            with self.assertRaises(native_frontend.Diagnostic) as caught:
+                native_frontend.request('provider-snapshot', path=client)
+            self.assertEqual(caught.exception.record(), dict(issue, phase='core-declarations'))
 
     def test_cli_keeps_genuine_tool_error_category_and_exit(self):
         for error in (RuntimeError('build failed'), OSError('missing import'),

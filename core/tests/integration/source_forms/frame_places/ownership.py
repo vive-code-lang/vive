@@ -153,9 +153,26 @@ fn next(edit x:word):word
         client.write_text(source)
         result = subprocess.run([BIN/'vive', 'check', client], capture_output=True, text=True)
         assert result.returncode == (0 if error is None else 1) and (error or '') in result.stderr, (source, result)
+        return result.stderr
 
-    for body in refused.values():
-        check('import vendor (Fee)\n' + readers + header + body, 'frame mismatch')
+    for case, body in refused.items():
+        message = check('import vendor (Fee)\n' + readers + header + body, 'frame mismatch')
+        assert 'S_FRAME_ORIGIN: [S-FRAME-001, semantic]' in message and 'S_SYNTAX' not in message, message
+        if case in ('loan', 'alias', 'left arm', 'right arm', 'before an edit', 'nested capture'):
+            line, text = next((i, row) for i, row in enumerate(client.read_text().splitlines(), 1)
+                              if any(key in row for key in ('inspect(&', 'identity(n,', 'total(n,')))
+            column = text.index('&') + 2 if '&' in text else text.index('(n,') + 2
+            assert f'{client}:{line}:{column}: S_FRAME_ORIGIN:' in message, (case, message)
+            assert 'Copy its value to a local' in message and 'vendor.vive:1: note:' in message, message
+            reply = subprocess.run([BIN/'surfaceCompiler', 'check', client], capture_output=True, text=True)
+            assert reply.returncode == 2, reply
+            issue = json.loads(reply.stderr)['diagnostic']
+            assert (issue['source'], issue['line'], issue['column']) == (str(client), line, column), issue
+            assert (issue['code'], issue['rule'], issue['category']) == ('S_FRAME_ORIGIN', 'S-FRAME-001', 'semantic'), issue
+            callee, supplier = issue['related']
+            assert callee['source'] == str(client) and 'parameter' in callee['message'], issue
+            assert supplier['source'] == str(work / 'vendor.vive') and supplier['line'] == 1, issue
+            assert 'column' not in supplier and 'column' not in callee, issue
         check(vendor + readers + header + body)
     for body in allowed.values():
         check('import vendor (Fee)\n' + readers + header + body)

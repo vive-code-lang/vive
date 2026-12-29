@@ -84,6 +84,8 @@ structure Callables where
   implementations : List Implementation := []
   associated : Associations := {}
   frames : Std.HashMap String FrameSyntax.Frame := {}
+  /-- Declaration rows of exposed fields, keyed by the issued frame name. -/
+  frameOrigins : Std.HashMap String Source.Line := {}
   boundFrames : Thunk (Std.HashSet String) := .pure {}
   packetKeys : Std.HashSet String := {}
   packets : Std.HashMap String Core.PackedFields := {}
@@ -576,6 +578,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
   let emptyOwners := scope.emptyOwners.insertMany declarations.emptyOwners.toList
   let byteLayouts := scope.byteLayouts.union declarations.byteLayouts
   let scope := {scope with grants,typeOrigins,byteLayouts,emptyOwners,aliases := declarations.aliases ++ scope.aliases,
+                            frameOrigins := scope.frameOrigins.insertMany declarations.frameOrigins,
                             hostNames := declarations.hostNames ++ scope.hostNames,
                             associated := scope.associated.combine declarations.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
@@ -627,7 +630,8 @@ def mapOrigins (s : Callables) (e : Expansion) :=
   let own := s.own.map fun _ c =>
     {c with origin := e.locate c.origin, instance? := (e.site? c.origin.number).bind (·.instance?)}
   let locate := fun (_ : String) line => e.locate line
-  {s with own,hidden := s.hidden.map locate,bindings := s.bindings.map locate}
+  {s with own,hidden := s.hidden.map locate,bindings := s.bindings.map locate,
+          frameOrigins := s.frameOrigins.map locate}
 
 end Callables
 

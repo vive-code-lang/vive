@@ -790,6 +790,24 @@ pub proc collect(edit total:word,%Rate)
     invoke(app, error="frame mismatch")
 
 
+def frame_origin_diagnostic(work):
+    provider = package(work, "fees", """pub frame Fee n:word
+  expose n
+pub fn inspect(x:&word):word => word(x)
+""")
+    app = package(work, "payer", """import fees (Fee as Rate, inspect)
+pub proc relay(%Rate, out?:word) ok(=,out) err(=)
+  out = inspect(&n)
+""", "fees")
+    for packed in (False, True):
+        if packed:
+            pack_dependency(provider, app)
+        message = invoke(app, error="S_FRAME_ORIGIN: [S-FRAME-001, semantic]")
+        assert "lib.vive:3:18:" in message and "Copy its value to a local" in message, message
+        assert "fees@1/lib.vive:3: note:" in message and "parameter 'x'" in message, message
+        assert "fees@1/lib.vive:1: note:" in message, message
+
+
 def scoped_frames(work):
     source = """pub frame State n:word
   state live n
@@ -1395,5 +1413,5 @@ if __name__ == "__main__":
     run(static_types, packed_callback_grant)
     run(private_mapper_import, public_templates, fragment_lookups, packed_selection, archive_fragments, handler_scope, private_domain_diagnostic,
         private_constructor_lookup, public_signatures,
-        quoted_import_calls, grouped_imports, owned_members, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
+        quoted_import_calls, grouped_imports, owned_members, frame_origin_diagnostic, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
         generated_columns, supplied_columns, column_dimensions, first_publication, issued_workers, fixed_defaults, dimension_defaults, table_dependencies)

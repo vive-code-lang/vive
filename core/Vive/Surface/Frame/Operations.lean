@@ -187,7 +187,7 @@ private def workerArgument (site : Site) (mode : CallMode) (x : String)
 
 /-- The dispatcher receives the written frame followed by the lexical
     captures. Hidden roles are named for their enclosing places. -/
-def workerFrame (site : Site) (target : String) (c : Callable) (args : List String) :
+def workerFrame (site : Site) (target : String) (c : Callable) (args : List String) (inputSite : String → Site) :
     Compile (String × List (Source.Formal × String)) := do
   let c ← if !c.typeParams.isEmpty && args.contains "_" then do
       let s ← get
@@ -198,7 +198,7 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
       return (f, ← Expressions.resultSlot site (c.frame.withTypes fun kind => (kind f).getD "word") (scratch := true))
     let value ← workerArgument site (c.captureMode f) x f.type
     -- Core sees the original identity when the call keeps the same slot.
-    if value != x then checkImportedPlace site target f.name x
+    if value != x then checkImportedPlace (fun _ => inputSite f.name) target c f.name x
     return (f, value)
   let some closure := (← get).localCalls[target]? | return (c.applied target, actuals)
   let hidden ← closure.actuals.mapM fun (x,mode) => do

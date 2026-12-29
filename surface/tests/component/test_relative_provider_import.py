@@ -18,7 +18,9 @@ class RelativeProviderImport(unittest.TestCase):
             self.assertNotIn('interface', request('provider-sources', path=provider))
             with self.assertRaises(Diagnostic) as caught:
                 request('provider-snapshot', path=provider)
-            self.assertEqual(caught.exception.code, 'S_CORE_REJECTED')
+            self.assertEqual(caught.exception.code, 'S_NAME')
+            self.assertEqual(caught.exception.record()['phase'], 'core-declarations')
+            self.assertEqual(caught.exception.token.text, 'unknown')
             provider.write_text('fn hidden(n:word):word\n  return n\n'
                                 'pub fn mix(n:word):word\n  return n\n')
             for within in (False, True, False):

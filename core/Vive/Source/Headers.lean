@@ -203,6 +203,14 @@ def Context.authored (ctx : Context) (ts : Array Token) :=
   let ts := ctx.authored input
   if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
 
+/-- Keep the declaration with the grant, not with the caller's local alias. -/
+def Context.frameScope (ctx : Context) (s : Scope) (frames : Frontend.Layouts.Registry) (d : Declaration) : Scope :=
+  let next := {s with frames}
+  match frames.rev with
+  | f :: _ => if f.exposed.isEmpty then next else
+    {next with calls.frameOrigins := s.calls.frameOrigins.insert (ctx.types.getD f.name f.name) d.header}
+  | [] => next
+
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
   let row := (({} : Cursor).row text).slice
@@ -211,7 +219,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     let line ← layoutHeader ctx.typeName? r (ctx.line r)
     let slot := Frame.TypeNames.mapSlot fun ty => if ty == "vacant" then ty else ctx.types.annotation ty
     let (_,d) := codeBody text r.after (Blocks.declaration {line with content := .text (line.words.map slot)})
-    return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},#[d])
+    return (ctx.frameScope s (← Frontend.Layouts.schema (ctx.file.getD "") s.frames d) d,#[d])
   if staticTable row then
     let owner? := Frame.ownerAt? ctx.sites
     let definition? := fun t => (owner? t).bind fun issuer => ctx.imported.declaration? issuer.file
@@ -539,7 +547,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
       if scopedFields ws then ctx.group s r else do
         let d := {header := ⟨r.number,.text ws,ctx.file,1⟩,exported := slice.startPos != head.bare.startPos}
         let (_,d) := codeBody slice.str r.after d
-        return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},.skip)
+        return (ctx.frameScope s (← Frontend.Layouts.schema (ctx.file.getD "") s.frames d) d,.skip)
     else if head.fn then ctx.logical s r
     else if head.slots then ctx.slots s r head.proc
     else ctx.declaration s r head
