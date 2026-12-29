@@ -81,6 +81,22 @@ reports. Inspect `failed` for client exits and `error` for missing or
 inconsistent evidence. Check the workflow conclusion separately: a report
 does not attest to the checkout contents or replace the wheel smoke tests.
 
+Before staging a **draft preview**, download all artifacts from that
+same successful run into a fresh directory. From the repository root:
+
+```sh
+wheel_dir=$(mktemp -d)
+gh run download "$run_id" --dir "$wheel_dir"
+python3 -m scripts.check_preview_wheels "$candidate_sha" "$wheel_dir" > "$wheel_dir/SHA256SUMS"
+```
+
+Require exit 0 before using the checksum file. The [wheel reader](../../scripts/check_preview_wheels.py)
+checks all three archives against the selected Git edition, including
+the Python preview version, numeric compiler release, platform tags,
+SDK revision, notices and every `RECORD` entry. A green result verifies
+the downloaded contents, not their origin or native behavior. Linux
+ARM64 still has wheel smoke coverage only.
+
 A target run qualifies its recorded cases and toolchain. For a formal claim,
 read the theorem, modeled operations and assumptions in the
 [coverage report](../../core/design/checked-declarations.md#check-proof-coverage).
