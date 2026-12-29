@@ -250,6 +250,17 @@ def vocabulary_name(row):
         return declaration_name(words[1])
 
 
+def public_workers(project, modules):
+    """Resolve the workers exposed by these modules, including table columns."""
+    tables = {n for m in modules for n in m["tables"].values()}
+    workers = {n for m in modules for n in m["core"].values()} | tables
+    if tables:
+        index = project.call_index
+        workers.update(n for n in index.calls if n.rpartition(".")[0] in tables and n not in index.private)
+    workers.update(n for m in modules for methods in m["inherent"].values() for n in methods.values())
+    return workers
+
+
 def public_interface(project):
     """Resolve the root's exports in either separate source units or one packed image."""
     root = project.packages[-1]
@@ -259,12 +270,7 @@ def public_interface(project):
     def symbols(kind):
         return {n for module in modules.values() for n in module[kind].values()}
 
-    tables = symbols("tables")
-    workers = symbols("core") | tables
-    if tables:
-        index = project.call_index
-        workers.update(n for n in index.calls if n.rpartition(".")[0] in tables and n not in index.private)
-    workers.update(n for m in modules.values() for methods in m["inherent"].values() for n in methods.values())
+    workers = public_workers(project, modules.values())
     types, templates = symbols("nominals"), symbols("templates")
     wanted = {"proc/" + n for n in workers} | {"type/" + n for n in types} | {"template/" + n for n in templates}
     missing = workers | types | templates | symbols("codes")

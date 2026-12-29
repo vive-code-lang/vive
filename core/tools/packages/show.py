@@ -16,7 +16,7 @@ from .compiler import package_compiler
 from .bindings import Workers
 from .contracts import signatures
 from .manifest import encode, public_names, selected_member
-from .review import checked_package, checked_steps, verify
+from .review import checked_package, checked_steps, review_roots, verify
 
 
 def select(project, entry):
@@ -68,7 +68,7 @@ def describe(session, project, args):
         result["examples"] = examples
     if args.callers:
         callers = []
-        roots, _ = images.review_roots(packages)
+        roots, _ = review_roots(project)
         index = project.call_index
         for caller in sorted(index.reachable(roots)):
             method = worker in index.methods.get(caller, ())

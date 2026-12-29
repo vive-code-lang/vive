@@ -7,6 +7,8 @@ import time
 from .admission import sources_current
 from .build import Session
 from .cache import Store, file_stamps, files_current, stamp
+from .contracts import public_workers
+from .images import bounded_worker
 from .manifest import resolve
 
 
@@ -31,6 +33,23 @@ def checked_package(root, features, binary, compiler, work):
 def verify(package, inputs, receipts):
     if not files_current(inputs) or any(not sources_current(pkg, row) for pkg, row in receipts):
         raise ValueError(f"stale package inputs: {package}; rerun the review")
+
+
+def review_roots(project):
+    """Collect local workers, registered operations and the root's public reexports."""
+    root = project.packages[-1]
+    own = project.images.header(root)
+    modules = [m for m in own.get("logical", {}).values() if m["package"] == root.identity]
+    roots = public_workers(project, modules)
+    roots.update(m["signature"]["name"] for m in own["members"])
+    roots.update(name for name, _ in own["methods"])
+
+    # A slice's published symbol names the source, not the checked worker.
+    principals = {s["source"]["name"]: bounded_worker(s)
+                  for pkg in project.packages for s in project.images.header(pkg)["slices"]
+                  if s["source"]["name"] in roots}
+    roots.update(principals.values())
+    return roots, principals
 
 
 def direct_calls(body):

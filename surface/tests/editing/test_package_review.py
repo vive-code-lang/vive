@@ -307,6 +307,14 @@ pub fn main():word
         report = review(self.old, self.new)
         self.assertEqual(report['changed_workers'], ['prices@1/lib.vive::Box_read'])
 
+    def test_reexported_table_column_tracks_the_selected_worker(self):
+        for root, value in ((self.old, 9), (self.new, 7)):
+            _prices(root, f'pub table Price\n  columns amount:u16 fee:u8\n  {value} 3\n'
+                    f'pub table Unused u8\n  {value}\n', 'pub import prices (Price as Rate)\n')
+        report = review(self.old, self.new)
+        self.assertEqual(list(report['changed_contracts']), ['Rate::amount'])
+        self.assertEqual(report['changed_workers'], ['prices@1/lib.vive::Price.amount'])
+
     def test_reexported_slice_effects_use_the_principal_worker(self):
         for root, write in ((self.old, ''), (self.new, '  child[0] = n\n')):
             _prices(root, 'pub fn quantity(edit child:mutslice<word>, n:word=7):word\n'

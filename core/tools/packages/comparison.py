@@ -11,7 +11,7 @@ from .compiler import package_compiler
 from .manifest import encode, public_names
 from .bindings import Workers
 from .layouts import WorkerLayouts
-from .review import checked_package, checked_steps, verify
+from .review import checked_package, checked_steps, review_roots, verify
 
 
 @dataclass
@@ -64,7 +64,7 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
         package = packages[-1]
         images = project.images
         contracts = session.contract(packages, images, None)
-        roots, principals = images.review_roots(packages)
+        roots, principals = review_roots(project)
         names = public_names(package.identity, images.header(package).get('logical', {}), 'core')
         # Effects and call edges use the checked worker, even for an aliased slice.
         exports = {label: principals.get(name, name) for label, name in names}
