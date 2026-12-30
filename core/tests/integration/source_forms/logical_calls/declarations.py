@@ -1237,6 +1237,27 @@ end
         self.source.write_text((rejected + "bind wide<u8,{types}> exact\n").format(types=types))
         self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
 
+        # Twelve actual tuples, not twelve factorial permutations of the
+        # formals. All overrides bypass storage. Missing even the last
+        # override exposes the ordinary default on a non-initial call.
+        args = ["Marker"] + ["word"] * 11
+        keys = [",".join(args[i:] + args[:i]) for i in range(len(args))]
+        overrides = [f"bind wide<u8,{key}> exact\n" for key in keys]
+        for code in (rejected, rejected.replace("return step<R,T,", "return bridge<R,T,") +
+                     "fn bridge<R,T,A,B,C,D,E,F,G,H,I,J,K,L>(n:word):word"
+                     " => step<R,T,A,B,C,D,E,F,G,H,I,J,K,L>(n)\n"):
+            for bindings, allowed in ((overrides, True), (overrides[:-1], False)):
+                self.source.write_text(code.format(types=keys[0]) + "".join(bindings))
+                result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, 0 if allowed else 1, result.stderr)
+                if not allowed:
+                    self.assertIn("storage with an implicit native provider", result.stderr)
+            # Coverage by exact keys alone is not necessary: the default
+            # can itself dispatch to a safe worker on all remaining keys.
+            mixed = code.replace("query<T,Marker>()", "query<A,Marker>()")
+            self.source.write_text(mixed.format(types=keys[1]) + overrides[0])
+            subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
+
     def test_worker_permission_checks_exact_overrides_as_one_tuple(self):
         program = """extern c fn tick() -> value:word = tick_word effect pure
 fn wide<A,B,C,D,E,F,G,H,I,J,K,L>():word => 1

@@ -125,14 +125,22 @@ private def Frontier.canSelect (f : Frontier) (owner : String) (types exact : Li
     return (pending,(seen,false))
   return result.2
 
-/-- Two exact traversals decide the same coverage question. A projection
-    of one position has few symbolic forms even on distinct inputs; with
-    repeated inputs there may instead be very few concrete assignments.
-    Advance them together and stop when either finishes or finds a hole. -/
-private def Frontier.covered (f : Frontier) (request : Request) (row : ProcedureBindings) : Bool := Id.run do
-  if row.targets.isEmpty then return false
-  let keys := Std.HashSet.ofList (row.targets.map Prod.fst)
-  let mut forward : Std.HashMap String (List (String × TypeBindings.Env)) := {}
+private abbrev Assignment := String × TypeBindings.Env
+
+/-- Both traversals enumerate precisely the concrete selections at one
+    call. Repeated inputs can have few assignments even when there are
+    many symbolic permutations. A projection of one position can have
+    the opposite behavior. Stop as soon as either traversal finishes. -/
+private structure Projection where
+  request : Request
+  forward : Std.HashMap String (List Assignment)
+  patterns : List Request
+  actuals : List Assignment
+  seen : Std.HashSet Request := {}
+  known : Std.HashSet Assignment := {}
+
+private def Frontier.project (f : Frontier) (request : Request) : Projection := Id.run do
+  let mut forward : Std.HashMap String (List Assignment) := {}
   let mut names := [request.1]
   let mut relevant : Std.HashSet String := {}
   repeat
@@ -143,29 +151,43 @@ private def Frontier.covered (f : Frontier) (request : Request) (row : Procedure
     for (caller,env) in f.callers[name]?.getD [] do
       forward := Analysis.prependRow forward (caller,name,env)
       names := caller :: names
-  let mut patterns := [request]
-  let mut seen : Std.HashSet Request := {}
-  let mut actuals := [(f.root,f.inputs)]
-  let mut known : Std.HashSet (String × TypeBindings.Env) := {}
+  return {request,forward,patterns := [request],actuals := [(f.root,f.inputs)]}
+
+/-- Yield selections immediately: the first storage witness or denial
+    can settle the query without exhausting even the smaller traversal. -/
+private def Projection.next (p : Projection) (f : Frontier) : Option (Projection × List ProcInstance) := do
+  let ⟨request,forward,q@(owner,site) :: patterns,input@(name,env) :: actuals,seen,known⟩ := p | none
+  let mut patterns := patterns
+  let mut actuals := actuals
+  let mut seen := seen
+  let mut known := known
+  let mut hits := []
+  unless seen.contains q do
+    seen := seen.insert q
+    if site.types.all TypeGrowth.isGround then
+      hits := [site]
+    else
+      if owner == f.root then hits := [site.subst f.inputs]
+      for (caller,args) in f.callers[owner]?.getD [] do
+        patterns := (caller,site.subst args) :: patterns
+  unless known.contains input do
+    known := known.insert input
+    if name == request.1 then
+      let call := request.2.subst env
+      unless hits.contains call do hits := call :: hits
+    for (child,params) in forward[name]?.getD [] do
+      let args := params.map fun (n,t) => (n,t.subst env)
+      actuals := (child,args) :: actuals
+  return (⟨request,forward,patterns,actuals,seen,known⟩,hits)
+
+private def Frontier.covered (f : Frontier) (request : Request) (row : ProcedureBindings) : Bool := Id.run do
+  if row.targets.isEmpty then return false
+  let keys := Std.HashSet.ofList (row.targets.map Prod.fst)
+  let mut projection := f.project request
   repeat
-    let q@(owner,site) :: earlier := patterns | break
-    patterns := earlier
-    unless seen.contains q do
-      seen := seen.insert q
-      if site.types.all TypeGrowth.isGround then
-        unless keys.contains site.types do return false
-      else
-        if owner == f.root && !keys.contains (site.subst f.inputs).types then return false
-        for (caller,env) in f.callers[owner]?.getD [] do
-          patterns := (caller,site.subst env) :: patterns
-    let input@(name,env) :: later := actuals | break
-    actuals := later
-    unless known.contains input do
-      known := known.insert input
-      if name == request.1 && !keys.contains (request.2.subst env).types then return false
-      for (child,params) in forward[name]?.getD [] do
-        let args := params.map fun (n,t) => (n,t.subst env)
-        actuals := (child,args) :: actuals
+    let some (next,hits) := projection.next f | break
+    unless hits.all (fun site => keys.contains site.types) do return false
+    projection := next
   return true
 
 structure DispatchQuery (α : Type) where
@@ -202,6 +224,7 @@ private inductive Task where
   | body (target : ProcInstance)
   | select (site : ProcInstance)
   | lift (work : Frontier)
+  | project (work : Frontier) (projection : Projection)
   | override (work : Frontier) (owner : String) (site : ProcInstance) (types : List Ty)
   | coverage (work : Frontier) (request : Request) (row : ProcedureBindings)
 
@@ -234,15 +257,20 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
       if ← work.canSelect owner site.types types then
         return (.select {site with types} :: rest,state)
       return (rest,state)
+    | .project work projection =>
+      let some (next,hits) := projection.next work | return (rest,state)
+      let resume := Task.project work next :: rest
+      return (hits.foldr (fun i tasks => .select i :: tasks) resume,state)
     | .lift work =>
       let request@(owner,site) :: more := work.pending | return (rest,state)
       if work.seen.contains request then
         return (.lift {work with pending := more} :: rest,state)
+      let resume := Task.lift {work with pending := more, seen := work.seen.insert request} :: rest
+      if site.types.all TypeGrowth.isGround then return (.select site :: resume,state)
       let overrides := (methods.lookup site.name).filter fun b =>
-        !site.types.all TypeGrowth.isGround &&
-          (if b.hasDefault then query.safeDefault site.name else b.receivers.isEmpty && b.families.isEmpty)
+        if b.hasDefault then query.safeDefault site.name else b.receivers.isEmpty && b.families.isEmpty
       if let some row := overrides then
-        let mut tasks := Task.lift {work with pending := more, seen := work.seen.insert request} :: rest
+        let mut tasks := resume
         if !row.hasDefault && query.requireBinding then tasks := .coverage work request row :: tasks
         for (ts,_) in row.targets do
           if query.needed {site with types := ts} then tasks := .override work owner site ts :: tasks
@@ -250,11 +278,7 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
           let direct := site.subst work.inputs
           if query.needed direct then tasks := .select direct :: tasks
         return (tasks,state)
-      let callers := work.callers[owner]?.getD []
-      let pending := callers.foldl (fun xs (name,env) => (name,site.subst env) :: xs) more
-      let resume := Task.lift {work with pending, seen := work.seen.insert request} :: rest
-      if owner == work.root then return (.select (site.subst work.inputs) :: resume,state)
-      return (resume,state)
+      return (.project work (work.project request) :: resume,state)
   result.2
 
 end Vive.Core.CallPolicy
