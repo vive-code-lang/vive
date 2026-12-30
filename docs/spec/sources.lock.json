@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "30c73df4dfdd586f56b4df358627079bb28063da",
+  "reviewed_commit": "d1e89f226b5e63d93a3583d1f61df2fe49efdb2b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Follow public policy overrides for client-owned records even without supplier registrations. Require associated types to agree across calls on the same interface and receiver. No change to Core language, ABI or package format.",
+  "review_reason": "Follow authored slice methods through facade dispatch. Apply inferred structural properties in their selected bodies and project forced policy defaults through recursive calls. Preserve provider operations with a per-entry traversal. No source, ABI or package format change.",
   "paths": [
     ".github/workflows/",
     "Makefile",

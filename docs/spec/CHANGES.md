@@ -71,8 +71,12 @@ through generic storage even if another type argument remains open.
 The selected receiver can also fix storage in its caller. An override
 or numeric bound can exclude a storage path through a helper. An open
 method or public policy default that a client can implement for its
-own record does not hide storage in another call. Calls to the same
-interface on that receiver must agree on its associated types.
+own record does not hide storage in another call. This includes
+slice methods and policies. An inferred requirement such as `key`
+restricts the body that uses it, not an override that skips it.
+Calls to the same interface on that receiver must agree on its
+associated types. Recursive calls keep each public provider operation
+without duplicating the entire report at every step.
 Review stops if the open family search exceeds its type budget,
 including combinations of related calls.
 
@@ -12747,3 +12751,5 @@ Interface review at `830e22c1b3597980c3274a3597279eacde8ee2d5`: Check workers an
 Interface review at `91602bbf2976dbccd4c4b1dceec3402b37716b90`: Preserve the producer graph of a forwarded argument, including evidence shared inside a conditional but not supplied by another match arm. Keep private storage across compatible client-owned method bindings. Bound correlated alternatives and project recursive observations. No change to Core language, ABI or package format.
 
 Interface review at `30c73df4dfdd586f56b4df358627079bb28063da`: Follow public policy overrides for client-owned records even without supplier registrations. Require associated types to agree across calls on the same interface and receiver. No change to Core language, ABI or package format.
+
+Interface review at `d1e89f226b5e63d93a3583d1f61df2fe49efdb2b`: Follow authored slice methods through facade dispatch. Apply inferred structural properties in their selected bodies and project forced policy defaults through recursive calls. Preserve provider operations with a per-entry traversal. No source, ABI or package format change.

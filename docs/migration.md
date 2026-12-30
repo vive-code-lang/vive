@@ -47,7 +47,15 @@ If `forward` also calls a public `permit<Q>` with no binding yet,
 a client can supply `permit` for its own record. The preview still
 reports the change to `close`. A client can also override a public
 `policy fn` for that record, even before the first supplier binding.
-An ordinary generic function does not grant that permission.
+That permission also applies to a public method or policy taking a
+slice, but not to an ordinary generic function. A client cannot
+override a policy for `word` or for a record owned by the supplier.
+
+Check the requirements of the selected body. For example, a call to
+`ref.hash` on `&P` requires `P` to be a key even if the signature
+does not say `P:key`. A resource without key support cannot select
+storage through that body. If only a policy default uses `ref.hash`,
+an override that replaces it need not perform the hash.
 If the same receiver uses `Store<Item>` twice, the associated `Item`
 must agree across both calls, even for different methods. Using
 `Store<Grain>` in one call can therefore fix storage in another.
