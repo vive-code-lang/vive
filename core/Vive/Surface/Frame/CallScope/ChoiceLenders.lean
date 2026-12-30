@@ -113,7 +113,7 @@ structure YieldHint where
   loan : Option Bool
   node? : Option TypeNet.Producer := none
   openType? : Option Core.Ty := none
-  openWorker : Bool := false
+  workerGuard? : Option (Core.Ty → Bool) := none
 
 private def YieldHint.parameter? (hint : YieldHint) := openParameter hint.openType?
 
@@ -148,7 +148,7 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) 
       | _ => false
     if fresh then
       if let some node ← h.yieldNetwork? e then
-        return {ty? := none,loan := some false,node? := some node,openWorker := ← pending}
+        return {ty? := none,loan := some false,node? := some node,workerGuard? := ← pending}
   if let some t ← h.yieldType? e then
     let choice := e.isChoice
     if !scalar && choice && (h.calls.storageType? t).any Callables.choiceView then
@@ -158,17 +158,17 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) 
     let loan ← if choice then h.sharedChoice? e else pure (some (h.calls.reborrows t))
     if choice && loan == some false && h.calls.aggregateInput t then
       if let some node ← h.yieldNetwork? e then
-        return {ty? := none,loan,node? := some node,openWorker := ← pending}
+        return {ty? := none,loan,node? := some node,workerGuard? := ← pending}
     -- A written outer type is not proof that the worker inside a
     -- choice has a width. Check its graph with no other arm present.
-    let openWorker ← pending
-    let node? ← if openWorker || scalar && (h.nestedWidth? e t).isSome then h.yieldNetwork? e true else pure none
-    return {ty? := some (unanchored t),loan,node?,openWorker}
+    let workerGuard? ← pending
+    let node? ← if workerGuard?.isSome || scalar && (h.nestedWidth? e t).isSome then h.yieldNetwork? e true else pure none
+    return {ty? := some (unanchored t),loan,node?,workerGuard?}
   let loan ← h.sharedChoice? e
   return {ty? := none,loan,node? := ← h.yieldNetwork? e (scalar || loan.isNone),
-          openWorker := ← pending}
+          workerGuard? := ← pending}
 where
-  pending := if discarded then h.openYieldWorker e else pure false
+  pending := if discarded then h.yieldWorkerGuard? e else pure none
 
 def YieldRole.hint (r : YieldRole) : YieldHint :=
   {ty? := r.ty?.map unanchored,loan := some r.loan,openType? := r.openType?}
@@ -463,9 +463,15 @@ private def OperandContext.checkDiscarded (h : OperandContext m) (names : Array 
     Except String Unit := do
   unless rows matches _ :: _ :: _ do return
   let hidden := (List.range names.size).filter fun i => names[i]!.text == "_"
-  let openResult := fun (r : YieldHint) => r.openWorker || (r.ty?.isNone && r.openType?.isSome)
-  let some first := hidden.find? (fun i => rows.any fun row => row[i]?.any openResult) | return
   let explain := fun (i : Nat) => s!"Discarded result {i+1} would select a worker type from another match arm. Specify type arguments on the worker or assign inside each arm of a statement match."
+  for row in rows do
+    for i in hidden do
+      let some check := row[i]?.bind (·.workerGuard?) | continue
+      let some dst := types[i]!.bind h.calls.storageType? | throw (explain i)
+      unless check dst do throw (explain i)
+  -- A forwarded result can also obtain evidence from retained columns.
+  let openResult := fun (r : YieldHint) => r.ty?.isNone && r.openType?.isSome
+  let some first := hidden.find? (fun i => rows.any fun row => row[i]?.any openResult) | return
   let retained : List (Array YieldHint) := rows.map fun row => row.mapIdx fun i r =>
     if names[i]?.any (·.text == "_") then {ty? := none,loan := none} else r
   let (solved,widths) ← (h.yieldPlan names.size join retained receivers inferred).mapError (fun _ => explain first)
@@ -483,10 +489,6 @@ private def OperandContext.checkDiscarded (h : OperandContext m) (names : Array 
       -- result widens into its common destination.
       let worker := selected[i]?.bind (·.ty?)
       let some actual := (worker <|> types[i]!).bind h.calls.storageType? | throw (explain i)
-      if hint.openWorker && !actual.referent.isScalar then
-        if let some stable := hint.node?.bind (TypeNet.stableProductWorkers? · actual) then
-          unless stable do throw (explain i)
-          continue
       unless (hint.independent? fields).map Core.Ty.referent == some actual.referent do throw (explain i)
 
 def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)

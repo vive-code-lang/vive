@@ -520,7 +520,8 @@ pub fn caller(k:word):word
 {arms}
   return paid
 """
-        for predicate in ("rate(edit paid) == u16(5)", "u16(5) != rate(edit paid)"):
+        for predicate in ("rate(edit paid) == u16(5)", "u16(5) != rate(edit paid)",
+                          "rate(edit paid) in u16(0)..=u16(7)"):
             arms = [f"    true => ({predicate}) +% 1", "    false => u8(7)"]
             for order in (1, -1):
                 fn = self.export(source.format(arms="\n".join(arms[::order])), [WORD], outputs=1)
@@ -774,6 +775,52 @@ pub fn caller(k:word):word
                 fn = self.export(body, [WORD], outputs=1)
                 assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
                 self.check_framed("sourceProgram")
+
+    def test_discarded_sibling_evidence_is_not_a_fixed_input(self):
+        source = """type Band = range<1,31,u8>
+record Cell<T> data:T derive copy forget
+record Twin<T> a:T b:T derive copy forget
+fn rate<T:integer>(edit paid:word):T
+  paid += T.bit_width
+  return T(5)
+fn buy<T>(edit paid:word):T
+  fail
+fn bit(edit paid:word):bool
+  paid += 7
+  return true
+fn digit(edit paid:word):word
+  paid += 3
+  return 2
+bind buy<bool> bit
+bind buy<word> digit
+pub fn caller(k:word):word
+  paid := 0
+  r := Band(17)
+  other := {peer}
+  _ := match k < 3
+{arms}
+  return paid
+"""
+        nested = "if k == 1 then r else (if k == 0 then {}(edit paid) else true)"
+        for expr, peer, byte, wide in (
+                ("[rate(edit paid),u8(1)]", "[T(7),T(8)]", 8, None),
+                ("[rate(edit paid) +% u8(1),u8(1)]", "[T(7),T(8)]", 8, 8),
+                ("Twin(rate(edit paid),u8(1))", "Twin(T(7),T(8))", 8, None),
+                ("if k == 0 then Cell(rate(edit paid)) else Cell(u8(1))", "Cell(T(7))", 8, None),
+                ("Cell(" + nested.format("rate") + ")", "Cell(T(7))", None, None),
+                ("Cell(" + nested.format("buy") + ")", "Cell(T(7))", 7, 7),
+                (nested.format("buy"), "T(7)", 7, 7)):
+            arms = [f"    true => {expr}", "    false => other"]
+            for width, fee in (("u8", byte), ("word", wide)):
+                for order in (1, -1):
+                    body = source.format(peer=peer.replace("T(", width + "("), arms="\n".join(arms[::order]))
+                    if fee is None:
+                        self.source.write_text(body)
+                        self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                        continue
+                    fn = self.export(body, [WORD], outputs=1)
+                    assert [observe(fn, k) for k in (0, 3)] == [(fee,), (0,)]
+                    self.check_framed("sourceProgram")
 
     def test_discarded_product_keeps_supplied_fields_and_call_receivers(self):
         source = """record Cell<A,B> first:A second:B derive copy forget

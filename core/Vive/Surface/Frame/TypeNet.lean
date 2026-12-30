@@ -44,8 +44,9 @@ structure Node where
 structure Graph where
   nodes : Array Node := #[]
   pending : List (Key × Key × Bool) := []
-  /-- Enabled only for the independent probe of a discarded product. -/
-  workers? : Option (List Key) := none
+  /-- Result parameters still exposed to an enclosing receiver. Only
+      the discarded-expression projection records these keys. -/
+  exposed : List Key := []
 
 /-- An unsupported shape leaves the operand to ordinary type checking. -/
 abbrev Build := StateT Graph Option
@@ -275,13 +276,27 @@ partial_fixpoint
 
 @[inline] private def resolve (inputs : Build α) := (inputs <* drain).run {}
 
-/-- Does this producer supply its own scalar before a receiver or a
-    literal default is considered? Incompatible alternatives need more
-    context even when one of them has a written type. -/
-def fixesScalar (producer : Producer) : Bool := Id.run do
-  let some (k,g) := resolve producer | return false
-  let .ok (some ty) := choose g.nodes[leader g.nodes k]! | return false
-  return ty.head.isScalar
+/-- Observe unresolved parameters immediately after applying the worker's
+    inputs, before a constructor can merge them with sibling fields. -/
+def exposeWorker (value : Producer) : Producer := do
+  let k ← value
+  let nodes := (← get).nodes
+  let order ← liftM <| dependencies nodes [k]
+  for i in order do
+    let .ok ty := choose nodes[i]! | failure
+    if ty.isNone then modify fun g => {g with exposed := i :: g.exposed}
+  return k
+
+/-- A scalar operation can finish selecting its workers locally and
+    convert the result later. A constructor cannot: its fields receive
+    the final element types directly. Preserve each inner boundary. -/
+def scalarBoundary (value : Producer) : Producer := do
+  let outer := (← get).exposed
+  let k ← value
+  drain
+  if let .ok (some ty) := choose (← node (← root k)) then
+    if ty.head.isScalar then modify fun g => {g with exposed := outer}
+  return k
 
 private def Node.predicate (n : Node) :=
   (choose n).toOption.join.any (·.head == .boolean)
@@ -450,31 +465,20 @@ private def replay (ns : Array Node) (i : Key) : Option Producer := do
     that still need their nominal type. Copies share no inference variables. -/
 def summarize (value : Producer) : Option Producer := do
   let (i,net) ← (retain value).run {}
-  let build ← replay net.nodes i
-  return do
-    let k ← build
-    if let some workers := (← get).workers? then
-      modify fun g => {g with workers? := some (k :: workers)}
-    return k
+  replay net.nodes i
 
-/-- A fresh record can widen an unrelated field. Compare only the
-    parameters that reach a worker, before and after supplying the
-    receiving product. A fixed input or local arithmetic width cannot
-    be selected again by the consumer. A default can, so check it. -/
-def stableProductWorkers? (value : Producer) (dst : Ty) : Option Bool := do
-  let (out,g) ← (value <* drain).run {workers? := some []}
-  let some (k :: ks) := g.workers? | none
-  let order ← dependencies g.nodes ((k :: ks).map (leader g.nodes))
-  let mut pending := []
-  for i in order do
-    let .ok fixed := choose g.nodes[i]! | return false
-    if fixed.isNone then pending := i :: pending
-  if pending.isEmpty then return true
-  let .ok before := assemble g.nodes pending | return false
-  let receive : Build Unit := do link out (← known dst)
-  let some (_,received) := (receive <* drain).run g | return false
-  let .ok after := assemble received.nodes pending | return false
-  return before == after
+/-- A sibling can determine a default in the independent expression
+    without fixing the worker when the product is given a destination.
+    Compare exactly those applications, not the whole storage type. -/
+def workerGuard? (value : Producer) : Option (Ty → Bool) := Id.run do
+  let some (out,g) := resolve value | return some (fun _ => false)
+  if g.exposed.isEmpty then return none
+  let .ok before := assemble g.nodes g.exposed | return some (fun _ => false)
+  return some fun dst => Id.run do
+    let receive : Build Unit := do link out (← known dst)
+    let some (_,received) := (receive <* drain).run g | return false
+    let .ok after := assemble received.nodes g.exposed | return false
+    return before == after
 
 /-- All outputs of a forwarded worker start from the same inputs.
     Copy only the constraints reachable from the requested output. -/

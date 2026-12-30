@@ -547,10 +547,10 @@ private def bindInputs (c : Callable) (row : List (Core.Ty × Producer)) :
   return bindings
 
 private inductive Access where
-  | hold | value | borrow | window | selected
+  | hold | value | borrow | window | selected | discard
 
 private def Access.peels (mode : Access) (elem : Core.Ty) :=
-  (mode matches .borrow | .window) || ((mode matches .value | .selected) && (elem.isScalar || (elem matches .var _)))
+  (mode matches .borrow | .window) || ((mode matches .value | .selected | .discard) && (elem.isScalar || (elem matches .var _)))
 
 private def suppliedType (read : Access) (ty : Core.Ty) : Producer :=
   let t := match ty with
@@ -638,6 +638,9 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     let body : m (Option Producer) := do
       let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args receiver | return none
       let inputs ← h.inputProducers c slots fun mode (item,value) =>
+        -- Constructor fields receive the product's element types. An
+        -- actual call checks its inputs before exposing its result.
+        let mode := if !worker && (read matches .discard) && (mode matches .value) then Access.discard else mode
         if let some x := value then child x mode
         else pure ((h.declared item).bind (h.netFixed .value ∘ fixedType))
       let some row := inputs | return none
@@ -646,6 +649,7 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     let output ← h.reuse (.worker h.valueType?.isSome) e <| do
       let some value ← body | return none
       return TypeNet.summarize value
+    if read matches .discard then return output.map TypeNet.exposeWorker
     if !read.peels elem && (result matches .ref _) then
       let some build := output | return none
       return some <| do
@@ -659,7 +663,7 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     if operandRange? x.val matches some .scope | some (.fields _) then
       fields := none :: fields
     else
-      let some build ← child x .value | return none
+      let some build ← child x (if read matches .discard then .discard else .value) | return none
       fields := some build :: fields
   return some <| do
     let ids ← fields.reverse.mapM fun f => f.mapM id
@@ -730,6 +734,8 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
   | .call {text := "if word", ..} ⟨[_,x,y]⟩ => do
     let some a ← h.network read x | return none
     let some b ← h.network read y | return none
+    if read matches .discard then
+      return some <| TypeNet.scalarBoundary do TypeNet.alternative true (← a) (← b)
     return some <| do
       let i ← a
       let j ← b
@@ -738,6 +744,13 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
   | e@(.call t ⟨args⟩) => h.networkCall read e t args fun x mode => h.network mode x.val
   | e@(.binary op x y) => do
     unless arithmeticOperator op.text do return ← h.netOrdinary read e
+    if read matches .discard then
+      -- A cached spelling for a prefix does not identify its workers.
+      let some a ← h.network read x | return none
+      if (IntegerOp.shift? op.text).isSome then
+        return some <| TypeNet.scalarBoundary (a >>= TypeNet.numericOperand)
+      let some b ← h.network read y | return none
+      return some <| TypeNet.scalarBoundary do TypeNet.arithmetic (← a) (← b)
     let (inspect,first,rest) ← h.arithmeticParts (.binary op x y) op ⟨x,by simp_wf; omega⟩ ⟨y,by simp_wf; omega⟩
     if inspect then
       let t ← h.inspect none e
@@ -758,6 +771,8 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
       return i
   | e@(.unary _ x) => do
     unless arithmeticInput e do return ← h.netOrdinary read e
+    if read matches .discard then
+      return (← h.network read x).map fun a => TypeNet.scalarBoundary (a >>= TypeNet.numericOperand)
     unless ← h.contextualOperand e do
       let t ← h.inspect none e
       if t.spelling?.isSome || integerAtom e then return h.netFixed read t
@@ -771,38 +786,32 @@ decreasing_by
 def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) (scalar := false) :=
   h.network (if scalar then .selected else .hold) e
 
-/-- A worker can be fixed by its inputs, or by an enclosing selection
-    before that selection widens. Check at each of those boundaries:
-    other values in the same arm may still need the destination. -/
-def OperandContext.openYieldWorker (h : OperandContext m) (e : Expr) (inChoice := false) : m Bool :=
-  match e with
+/-- Only follow operands that can receive type information from the
+    result. A comparison, membership test or shift count is independent. -/
+private def OperandContext.hasYieldWorker (h : OperandContext m) : Expr → m Bool
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
-    unless (← h.openYieldWorker a true) || (← h.openYieldWorker b true) do return false
-    -- Solve a contiguous selection once, not once per nested suffix.
-    if inChoice then return true
-    return !(← h.yieldNetwork? e true).any TypeNet.fixesScalar
-  | e@(.call t ⟨args⟩) => do
+    if ← h.hasYieldWorker a then return true
+    h.hasYieldWorker b
+  | .call t ⟨args⟩ => do
+    if membership t.text then return false
     if let some (c,_) ← h.lexicalCallee? t args then
-      unless c.onlyResult?.any (needsTypeArgument c.typeParams ∘ unanchored) do return false
-      return !(← h.yieldNetwork? e true).any TypeNet.fixesScalar
-    args.attach.anyM fun x => h.openYieldWorker x.val
-  | .binary op a b => do
-    -- A predicate's operands are checked without the Boolean's receiver.
+      return c.onlyResult?.any (needsTypeArgument c.typeParams ∘ unanchored)
+    args.attach.anyM fun x => h.hasYieldWorker x.val
+  | e@(.binary op a b) => do
     if predicateSyntax e then return false
-    -- A shift count never receives the data operand's width. For other
-    -- arithmetic, solve the operands before the product field widens.
-    let left ← h.openYieldWorker a
-    if (IntegerOp.shift? op.text).isSome then return left
-    unless left || (← h.openYieldWorker b) do return false
-    unless arithmeticOperator op.text do return true
-    let some x ← h.yieldNetwork? a true | return true
-    let some y ← h.yieldNetwork? b true | return true
-    return !TypeNet.fixesScalar (do TypeNet.arithmetic (← x) (← y))
-  | .unary op x => if op.text == "!" then pure false else h.openYieldWorker x
+    if ← h.hasYieldWorker a then return true
+    if (IntegerOp.shift? op.text).isSome then return false
+    h.hasYieldWorker b
+  | .unary op x => if op.text == "!" then pure false else h.hasYieldWorker x
   | _ => pure false
-termination_by sizeOf e
+termination_by e => sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
+
+def OperandContext.yieldWorkerGuard? (h : OperandContext m) (e : Expr) : m (Option (Core.Ty → Bool)) := do
+  unless ← h.hasYieldWorker e do return none
+  let some value ← h.network .discard e | return some (fun _ => false)
+  return TypeNet.workerGuard? value
 
 /-- Partially determined constructors can supply different type
     arguments even when no single arm supplies an entire type. -/
