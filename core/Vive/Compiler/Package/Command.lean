@@ -354,12 +354,30 @@ private def cleanupClosure (p : Checked) (roots : List ProcInstance) (budget : N
     instances := worker :: instances
     let some q := procs[worker.name]? | throw s!"unknown procedure '{worker.name}'"
     let bindings := q.decl.params.zip worker.types
+    unless worker.types.isEmpty do
+      -- Preparing a generic instance copies its frame and redirects
+      -- the instruction sites. Charge that work before building aliases.
+      if remaining < q.code.size then throw cleanupLimit
+      remaining := remaining - q.code.size
+      for slot in q.decl.slots do
+        remaining ← chargeType 128 remaining (slot.ty.subst bindings)
     for (name,types) in ← q.callSites do
       let child := ProcInstance.ofCall name types bindings
       remaining ← chargeCall remaining child
       pending := (some worker,child) :: pending
   let failed := Dependents.members edges missing
   return (instances.filter (!failed.contains ·), targets.filter fun _ target => !failed.contains target)
+
+/-- An exact binding consumes its dispatch keys. A generic worker may
+    keep a key in a slot, including in a callee. Use admission's actual
+    frame projection and requirement reducer for both cases. -/
+private def cleanupFrames (p : Checked) (roots : List ProcInstance) (budget : Nat) :
+    Result (Requirements.Context × Std.HashMap ProcInstance ProcInstance) := do
+  let (instances,targets) ← cleanupClosure p roots budget
+  let (safety,visits,_) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
+  let frames := Std.HashMap.ofList (instances.zip visits)
+  let ctx ← Requirements.Context.forInference safety visits []
+  return (ctx, targets.map fun _ target => frames[target]!)
 
 /-- Only a complete substitution fixes padding, bank forwarding or a
     worker's effect. Resolve those obligations together on the checked graph. -/
@@ -370,21 +388,15 @@ private def cleanupChecks (units : List Unit) (budget : Nat)
   let roots := goals.filterMap fun
     | .isolated app | .workerSafe app | .restricted app _ | .sharedBank app _ => some app
     | _ => none
-  let (instances,targets) ← cleanupClosure p roots budget
-  let procs := p.proceduresByName
-  let banks := deferredIndex fun _ => BankEffects.index procs
-  let policies := Thunk.mk fun _ => p.callPolicies instances
-  let allowed := fun (effects : CallRestrictions) (app : ProcInstance) =>
-    targets.contains app && effects.callEffect app.name app.types == .safe && !effects.external app.types
+  let frames := Thunk.mk fun _ => cleanupFrames p roots budget
   let results ← goals.mapM fun goal => do
     match goal with
     | .bytePlain t => return (ObjectShape.opening p.records (.view false t) .bytes).isOk
-    | .sharedBank app i => return targets.contains app && (BankEffects.shared p.methods banks.get (app,i) (fun _ => false)).isOk
-    | .workerSafe app => return allowed (← policies.get).workers app
-    | .isolated app => return allowed (← policies.get).isolation app
-    | .restricted app policy =>
-      let limits ← policies.get
-      return allowed limits.workers app && (Effects.check ⟨p,procs,limits.isolation⟩ app policy).isOk
+    | .isolated app | .workerSafe app | .restricted app _ | .sharedBank app _ =>
+      let (ctx,targets) ← frames.get
+      let some frame := targets[app]? | return false
+      let use := Requirements.Use.direct (goal.map id (fun _ => frame)) "" "cleanup"
+      return (Requirements.reduce ctx frame.name use matches .ok [])
     | _ => throw "unexpected cleanup condition"
   return toJson results
 

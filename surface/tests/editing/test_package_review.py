@@ -821,6 +821,37 @@ pub fn mixed<P>():word
   return x +% either<P>() +% reserve<Grain,P>()
 ''', 'allowed, blocked, mixed', ['reserve', 'allowed', 'mixed'])
 
+    def test_native_dispatch_key_is_not_worker_storage(self):
+        # The same nominal reaches exact and generic workers. Only
+        # storing it in the worker's transitive frame blocks permission.
+        self.check_open_storage('''method select<P>(out?:word) ok = out err =
+fn safe():word => 9
+bind select<Grain> safe
+fn send<P>():word => 5
+bind send<Grain> safe
+fn relay<P>():word => send<P>()
+fn store<P>():word
+  using cells := slots.init<P>(1)
+  return 2
+fn inner<P>():word => store<P>()
+pub fn exact<P>():word
+  isolated invoke send<P>(x)?
+  return x +% select<P>() +% reserve<P,word>()
+pub fn forwarded<P>():word
+  isolated invoke relay<P>(x)?
+  return x +% select<P>() +% reserve<P,word>()
+pub fn permitted<P>():word
+  permit[] invoke relay<P>(x)?
+  return x +% select<P>() +% reserve<P,word>()
+pub fn blocked<P>():word
+  isolated invoke inner<P>(x)?
+  return x +% select<P>() +% reserve<Spare,word>()
+pub fn unsafe<P>():word
+  permit[] invoke inner<P>(x)?
+  return x +% select<P>() +% reserve<Spare,word>()
+''', 'Grain, exact, forwarded, permitted, blocked, unsafe',
+                                ['reserve', 'exact', 'forwarded', 'permitted'], public_grain=True)
+
     def test_missing_dormant_binding_excludes_only_its_own_guard(self):
         # Isolation still checks the written call. No executable edge
         # selected narrow, so it must be settled in the permission batch.
