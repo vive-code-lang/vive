@@ -43,7 +43,7 @@ jobs:
           echo "VIVE_BENCH_LAKE=$RUNNER_TEMP/$name/bin/lake" >> "$GITHUB_ENV"
       - name: Build native, source and proof readers
         working-directory: core
-        run: '"$VIVE_BENCH_LAKE" build vive nativeC surfaceCompiler viveCoverage packageCore'
+        run: '"$VIVE_BENCH_LAKE" build vive nativeC surfaceCompiler viveCoverage packageCore +Vive.Core.Check.Declared.Permissions'
       - name: Check package repair, dispatch and checked formatting
         run: |
           python core/tests/integration/packages/interop_discovery.py
@@ -79,6 +79,7 @@ jobs:
             declarations.Declarations.test_contextual_view_names \
             declarations.Declarations.test_edit_defaults \
             declarations.Declarations.test_modes_in_shared_frame_states \
+            declarations.Declarations.test_worker_permission_follows_storage_not_a_dispatch_key \
             windows.Windows.test_discarded_windows_share_their_element_type || status=$?
           python -m unittest -v results.Results -k discard -k fresh_match_width \
             -k match_resolves_shared -k linked_product -k partial_product -k single_yield || status=$?
