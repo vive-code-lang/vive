@@ -65,6 +65,58 @@ pub proc hold<P,Q>(item:P,value?:word) ok = value err =
   call charge<P,Grain,word> value ?
   return ok
 end
+opaque record Marker dispose via finish_marker item:word
+fn finish_marker(x:word)
+  note(x)
+  fault()
+fn idle():word
+  using cells := slots.init<Marker>(1)
+  return 1
+pub proc retained<P>(item:P,value?:word) ok = value err =
+  call idle value ?
+  drop value
+  call charge<P,Grain,word> value ?
+  return ok
+end
+method small<P>(out?:word) ok = out err =
+bind small<i8> bypass
+pub fn narrow<P:integer>(x:P):word
+  if x == 128
+    return 0
+  return small<P>() +% reserve<Flour,P>()
+method large<P>(out?:word) ok = out err =
+bind large<word> bypass
+pub record Pair<T> repr C small:u8 big:T
+pub fn padded<P>(data:view<Pair<P>>):word
+  let raw:bytes
+  view.open raw data 0 1 ?
+  drop raw
+  return large<P>() +% reserve<Flour,P>()
+fn unsafe_leaf():word
+  note(1)
+  return 2
+fn send<P>():word => 2
+bind send<word> unsafe_leaf
+pub fn blocked<P>():word
+  isolated invoke send<P>(x)?
+  return x +% large<P>() +% reserve<Flour,P>()
+pub policy proc announce<Q,S>(value?:word) ok = value err =
+  call reserve<S,word> value ?
+  drop value
+  fault
+end
+bind announce<Choice,Flour> bypass
+fn later<Q>():word
+  t := Ticket(1)
+  match try announce<Q,Flour>()
+    ok(x) =>
+      unpack t n
+      return x +% n
+    err =>
+      unpack t id
+      return id
+bind later<Choice> bypass
+pub fn twice<Q>():word => announce<Q,Flour>() +% later<Q>()
 pub fn hashed<P>(p:&P):word
   let h:word
   ref.hash(h, p)
@@ -148,6 +200,12 @@ pub fn refined<P>():word
     # A new nonfaulting notify can release hold's unwind obligation.
     # Replacing cost cannot bypass double's own key requirement.
     files[exports] = b'pub import grain (Ticket, hold, notify, cost, double)\n'
+    exports.write_bytes(files[exports])
+    check(facade, [close])
+    # Only retained can select storage here. An implicit hook's status
+    # is discarded. A literal, padding, isolation and a repeated policy
+    # choice each independently exclude a change to sift.
+    files[exports] = b'pub import grain (Ticket, retained, narrow, Pair, padded, blocked, announce, twice)\n'
     exports.write_bytes(files[exports])
     check(facade, [close])
     # One Store receiver must agree on Item at all call sites.
