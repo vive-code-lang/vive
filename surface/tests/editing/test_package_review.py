@@ -776,6 +776,35 @@ end
                             self.assertEqual(outcome.returncode, 1, outcome.stderr)
                             self.assertIn('has no implicit disposer', outcome.stderr)
 
+    def test_nested_policy_calls_must_agree_on_the_selected_tuple(self):
+        # later either overrides Price or needs a nonfaulting notify.
+        # A sibling cannot use the default for that very same tuple,
+        # regardless of which call introduces the Ticket first.
+        self.check_open_storage('''resource Ticket id:word
+pub record Price amount:word derive copy forget
+pub policy proc notify<Q,S>(value?:word) ok = value err =
+  call reserve<S,word> value ?
+  drop value
+  fault
+end
+fn safe():word => 9
+bind notify<Price,Grain> safe
+fn later<Q>():word
+  t := Ticket(1)
+  match try notify<Q,Grain>()
+    ok(x) =>
+      unpack t n
+      return x +% n
+    err =>
+      unpack t id
+      return id
+bind later<Price> safe
+pub fn first<Q>():word => notify<Q,Grain>() +% later<Q>()
+pub fn last<Q>():word => later<Q>() +% notify<Q,Grain>()
+pub fn distinct<Q>():word => notify<Q,Spare>() +% later<Q>()
+''', 'Grain, Price, notify, first, last, distinct',
+                                ['reserve', 'notify', 'distinct'], worker='discard', public_grain=True)
+
     def test_implicit_hook_does_not_propagate_a_call_fault(self):
         # Both workers depend on release_marker. Only the explicit
         # invocation can propagate its fault to a caller holding Ticket.

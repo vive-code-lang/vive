@@ -58,6 +58,10 @@ def _groups(calls, observers, excluded):
     return groups.values()
 
 
+# These roles carry equations through pending choices, not worker calls.
+_CLAIMS = ('associated', 'supplied', 'default')
+
+
 class _Projection(NamedTuple):
     observation: str
     inputs: tuple
@@ -92,7 +96,7 @@ def _client_policy(sig):
 class _Search:
     def __init__(self, headers, index, records, hooks, members, storage, parents, facts):
         self.records, self.hooks = records, hooks
-        self.members, self.storage = members, storage
+        self.index, self.members, self.storage = index, members, storage
         self.parents = parents
         self.budget = FamilyBudget()
         self.queue = []
@@ -282,7 +286,16 @@ class _Search:
         # Saturate ordinary calls before dispatching. Siblings share the
         # same variables regardless of the order of sites in the body.
         pending = list(state.sites.items())
-        claims = [(role, site) for role, site in pending if role[1] == 'associated']
+        claims, decisions = [], {}
+        for role, site in pending:
+            name, mode, types = role
+            if mode == 'associated':
+                claims.append((role, site))
+            elif mode in ('supplied', 'default'):
+                # A later substitution may identify two earlier calls.
+                if decisions.setdefault((name, types), mode) != mode:
+                    state.branches.append(set())
+                    return
         if len(claims) > 1:
             # A later dispatch may have identified two previously distinct
             # receivers. Propagate their equations to every pending observer
@@ -335,7 +348,7 @@ class _Search:
                     select(hook, site)
 
         for (name, mode, types), site in pending:
-            if mode == 'associated':
+            if mode in _CLAIMS:
                 continue
             if mode == 'stored':
                 observe(name, types, site)
@@ -395,20 +408,31 @@ class _Search:
                 state.branches.append(set())
                 return
             bounds, excluded = valid
-        # Claims connect a receiver to all its associated operands but
-        # do not themselves select a worker or initiate another dispatch.
+        # Remember a public policy decision across deferred dispatch. It
+        # matters until the last possible revisit, or while two opposite
+        # choices could still be equated by a sibling's substitution.
+        if decisions and dispatch:
+            future = selected_workers(self.index.calls, (n for n, _ in dispatch), self.index.methods)
+            supplied = {n for (n, _), choice in decisions.items() if choice == 'supplied'}
+            defaults = {n for (n, _), choice in decisions.items() if choice == 'default'}
+            future.update(supplied & defaults)
+            claims.extend((role, site) for role, site in pending
+                          if role[1] in ('supplied', 'default') and role[0] in future)
         calls = [((n, 'call', args + tuple(duties)), site) for (n, args), (site, duties) in dispatch.items()]
         calls.extend(claims)
         for group in _groups(calls, observers, excluded):
             (name, mode, operands), site = group[0]
-            if mode == 'associated':
+            if mode in _CLAIMS:
                 continue
-            arity = len(self.members[name]['signature']['params'])
+            sig = self.members[name]['signature']
+            arity = len(sig['params'])
             types, held = operands[:arity], operands[arity:]
             alternatives = set()
             state.branches.append(alternatives)
             width = 1 + sum(len(role[2]) for role, _ in group)
-            if name in self.client_policies and types[0].kind == 'var':
+            open_receiver = name in self.client_policies and types[0].kind == 'var'
+            decision = decisions.get((name, types))
+            if open_receiver and decision != 'default':
                 # Core.Methods.registrar: a client can supply this method
                 # only for its own nominal. Keep that obligation on the
                 # receiver through all siblings; there is no local worker.
@@ -417,10 +441,14 @@ class _Search:
                                    self.budget.substitute({}), self.budget)
                 if valid is not None:
                     tasks = group[1:]
-                    if tasks and len(types) > 1 and self.members[name]['signature']['interfaceMember']:
+                    if tasks and len(types) > 1 and sig['interfaceMember']:
                         tasks.append(((name, 'associated', types), site))
+                    if tasks and sig['policyDefault'] and not decision:
+                        tasks.append(((name, 'supplied', types), site))
                     alternatives.add(self.enter(tasks, *valid))
 
+            if decision == 'supplied':
+                continue
             for target, args, bindings, guards in routes(self.methods[name], types, self.budget, bounds):
                 # Reserve before propagating a choice across the frontier.
                 # Individually shallow choices can form a huge product.
@@ -434,6 +462,8 @@ class _Search:
                 selected = ((name, 'body', args + held) if target is None else
                             (target, 'call', tuple(map(apply, args + held))))
                 tasks.append((selected, site))
+                if target is None and open_receiver and sig['policyDefault'] and not decision:
+                    tasks.append(((name, 'default', types), site))
                 alternatives.add(self.enter(tasks, *valid))
 
     def run(self, roots, direct):
