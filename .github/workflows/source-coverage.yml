@@ -88,7 +88,7 @@ jobs:
         run: |
           "$VIVE_BENCH_LAKE" build +ViveProofs.Parser.Logical.Syntax +ViveProofs.Parser.Total.Atoms \
             +ViveProofs.Parser.Layout.SetList +ViveProofs.Parser.Layout.Origin \
-            +ViveProofs.Parser.Logical.Membership \
+            +ViveProofs.Parser.Logical.Membership +ViveProofs.Parser.Arguments.Order \
             +ViveProofs.CoreSyntax.Headers.Logical +ViveProofs.CoreSyntax.Headers.Slots \
             +ViveProofs.CoreSyntax.Import.Methods \
             +ViveProofs.CoreSyntax.Comments.Inventory +ViveProofs.Parser.Headers.Groups \
