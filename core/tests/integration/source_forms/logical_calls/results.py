@@ -785,6 +785,10 @@ fn separate<V:integer,W:integer>(edit paid:word):Pair<V,Cell<W>>
   return Pair(1,Cell(2))
 fn split<T,U>(row:Pair<T,U>) -> a:T b:U
   return row.first, row.second
+fn fixed<T>(row:Pair<T,Cell<u8>>) -> a:T b:Cell<u8>
+  return row.first, row.second
+fn linked<T>(row:Pair<T,Cell<T>>) -> a:T b:Cell<u8>
+  return row.first, Cell(u8(7))
 pub fn caller(k:word):word
   paid := 0
   other := Cell(u8(3))
@@ -793,19 +797,22 @@ pub fn caller(k:word):word
   return 100 *% paid +% word(kept.data)
 """
         for order in (1, -1):
-            for worker, peer, width in (
-                ("mirror", "u8", 8), ("mirror", "word", 8),
-                ("separate<word,u8>", "u8", 64), ("separate<word>", "u8", 64),
-                ("separate<u8>", "word", 8), ("separate", "u8", None),
+            for callee, worker, peer, expected in (
+                ("split", "mirror", "u8", 802), ("split", "mirror", "word", 802),
+                ("split", "separate<word,u8>", "u8", 6402), ("split", "separate<word>", "u8", 6402),
+                ("split", "separate<u8>", "word", 802), ("split", "separate", "u8", None),
+                ("fixed", "mirror", "word", 802), ("fixed", "separate<word>", "u8", 6402),
+                ("fixed", "separate", "u8", None), ("linked", "separate<u8>", "word", 807),
+                ("linked", "mirror", "u8", None),
             ):
-                arms = [f"    true => split({worker}(edit paid))", f"    false => {peer}(1), other"]
+                arms = [f"    true => {callee}({worker}(edit paid))", f"    false => {peer}(1), other"]
                 text = source.format(arms="\n".join(arms[::order]))
-                if width is None:
+                if expected is None:
                     self.source.write_text(text)
                     self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
                 else:
                     fn = self.export(text, [WORD], outputs=1)
-                    self.assertEqual([observe(fn, k) for k in (0, 1)], [(100 * width + 2,), (3,)])
+                    self.assertEqual([observe(fn, k) for k in (0, 1)], [(expected,), (3,)])
                     self.check_framed("sourceProgram")
 
     def test_discarded_product_compares_only_worker_parameters(self):

@@ -984,7 +984,9 @@ def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Arr
     h.network (if mode matches .value then .selected else mode) e) | return none
   let graph := bindInputs c row
   let types := c.successResults.toArray.map fun f => f.type.bind (h.calls.formalType? c)
-  if (c.typeParams matches [_]) && (row matches [] | [_]) then
+  -- Even one argument can pin a parameter through a sibling field.
+  -- Only an empty input graph has no equations to project.
+  if row.isEmpty then
     return some {nodes := types.map fun t => t.map fun ty => do TypeNet.term (← graph) ty}
   return TypeNet.projections graph types
 

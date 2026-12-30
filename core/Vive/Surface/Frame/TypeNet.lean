@@ -598,7 +598,6 @@ def suppliedField? (shapes : RecordShapes) (value : Producer) : Option FieldValu
     without a top-level formal gets a row-local name, never the spelling
     of an outer parameter. Equal defaults do not introduce equations. -/
 private def inputAliases (args : Bindings) (nodes : Array Node) : Option TypeBindings.Env := do
-  if args.size < 2 then return []
   let entries := args.toList
   let names := Std.HashMap.ofList <| entries.map fun (name,k) => (leader nodes k,name)
   let types ← (assembleWith nodes (entries.map Prod.snd) fun k n => do
