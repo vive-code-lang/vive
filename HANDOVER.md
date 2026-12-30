@@ -65,7 +65,7 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `c206a0ddda89263258d74b0d22225a48590e0b32`, draft 523 / contract 535; reviewed source `4c023c9014`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52733538633), source coverage and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
+| Preview | `8b89c1c0739acdfa8d402b66513bc1c2423270ca`, draft 523 / contract 535; reviewed source `864e8da0a7`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52754868562), source coverage and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
 | Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) on the earlier `89395ec095` Linux x86-64 wheel installed offline. | **VERIFIED locally on that revision only**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Release repairs use the dedicated `vive-repair28` worktree. The original `vive` at `c2e0c89101` and `vive-count-four` at `725f6afbb8` are historical controls. | Preserve other worktrees and unowned changes. Verify the intended branch and upstream before landing. |
@@ -91,10 +91,10 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
 - [Draft changes](docs/spec/CHANGES.md) and [migration choices](docs/migration.md):
   explicit signed members, mode names, discarded worker selection and
   indentation. Keep automatic fixes limited to compiler-identified sites.
-- [Checkout results through `4c023c9014`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8218328778):
-  83 SDK tests, 14 signature tests, nine provider controls, normal and
-  optimized migration, 73 source cases, 108 paired compatibility cases,
-  the policy proofs, 28 proof targets and both readers passed. These do not
+- [Checkout results through `864e8da0a7`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8221643174):
+  84 SDK tests, 14 signature tests, nine provider controls, normal and
+  optimized migration, 76 source cases, 108 paired compatibility cases,
+  the policy proofs, 29 proof targets and both readers passed. These do not
   qualify an installed wheel. Check all operations in the provider report,
   not just the number of grants. `Operations.paths` starts from the
   selected graph and ends before grant labelling.
@@ -104,6 +104,7 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
   `show FILE#NAME` must select the authored handler. A packed registration
   on a local type does not make the supplier's implementation local.
 - [Blood 0.0.26 and 0.0.27](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8210738666)
+  and [0.0.28](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8219047995)
   passed the same four public programs against draft 522. Keep these
   observations separate from measured model work and the replacement SDK.
 - Checked and declared-only `vive show`, offline `vive guide`, typed frame
@@ -238,6 +239,10 @@ withdrew `31d91f7ac6`. Keep concrete byte windows checked through
 specialization. Determine storage from slots even with a partly known
 type tuple, without expanding unrelated recursive permutations.
 A shared input can equate open results. Identical defaults cannot.
+The [competing default review](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8218480066)
+withdrew `c206a0ddda`. Do not publish an unconditional permission based
+on one exact binding. Check inspection and dormant guards on the selected
+worker, and nested input fields on both independent and linked results.
 
 None of those withdrawn wheel runs qualify a preview. Require four new
 independent decisions against the exact replacement, including an assessment
@@ -253,7 +258,7 @@ reviewer or a recorded deferral when the decision owner is unavailable.
 ## 7. First action and roadmap
 
 **First action: evaluate the [#520](https://github.com/vive-code-lang/vive/issues/520)
-release checks and independent decisions on `c206a0ddda`, not moving main.**
+release checks and independent decisions on `8b89c1c073`, not moving main.**
 Before publishing, recheck the draft target and all four asset hashes.
 After approval and publication, verify the tag and repeat the
 [release checks](docs/spec/CPU.md#release-checks) on fresh downloads.
