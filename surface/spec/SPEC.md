@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a5b8461823ff7e1c60a6a2492d56481ca255028e`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ce818a2d370990c29cb04d4b1ec246d1c16ebad2`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -348,8 +348,11 @@ caller, including those forwarded by private helpers. If a parameter
 requires both `key` and `ord` unconditionally, `key` covers both.
 Requirements and the types they expose contribute to the fingerprint.
 An obligation that depends on a hidden implementation can name the public call as
-`selectedCall`. The header-only `signature` query reports any written
-bounds on remaining parameters in `type_bounds`.
+`selectedCall`. A recursive worker can report both a direct binding
+and a `selectedCall` on itself. For example, a call that swaps two
+type arguments must also satisfy the bindings reached after the swap.
+The header-only `signature` query reports any written bounds on
+remaining parameters in `type_bounds`.
 
 The optional `bindings` array covers methods and overrides reached by
 the selected calls or their nominal receivers. Each entry has a public
@@ -666,6 +669,8 @@ for each public member. For a callable, `definition` identifies
 the original public worker, `frame` pins the interface and
 `providers` pins the reached native authorities. Saving only
 `frame` permits a change of worker behind the same interface.
+Pin `requires` to check changes to caller obligations, including a
+new binding needed after recursive calls reorder their type arguments.
 A buyer can separately pin the public `type`, `signature`,
 `template`, `table` or `codes` of an ordinary or issued declaration.
 
@@ -3109,6 +3114,12 @@ arm. Widen only after the call. With `Pair<V,Cell<W>>`, that field
 fixes only `W`. Pin `V` separately if it would depend on a discarded
 peer. For example, `separate<word>(edit paid)` can fix `V` and leave
 `W` for the retained result.
+
+A single parameter can also be fixed by a nested input. Passing
+`Pair<V,Cell<V>>` to `fixed<T>(row:Pair<T,Cell<u8>>)` fixes `V` to
+`u8` and therefore fixes `T` to `u8`. Passing `Pair<V,Cell<W>>`
+fixes `W` to `u8` but leaves `T` linked to `V`. A wider peer at a
+discarded result cannot select `V` in the second call.
 
 A scalar expression can fix the workers in that expression before
 its result widens. It does not settle a worker in a different field

@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a5b8461823ff7e1c60a6a2492d56481ca255028e`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ce818a2d370990c29cb04d4b1ec246d1c16ebad2`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2244,6 +2244,13 @@ An explicit drop contributes an unconditional disposal duty. An ordinary error e
 
 Worker transfer and incoming joined reads contribute mobility and shared-element requirements respectively. Calling an abstract method requires a binding for its concrete type tuple.
 
+A recursive call can reach a different tuple. Suppose `rotate<P,A,B>`
+calls `pick<P,A,B>` and recurses as `rotate<P,B,A>`. A binding for
+`pick<Plain,word,u8>` alone does not cover `pick<Plain,u8,word>`.
+The declaration can report the direct binding and a `selectedCall`
+on `rotate` instead of listing every ordering. Check the implementations
+reached from the actual arguments, including any exact overrides.
+
 An ordinary call substitutes its actual types into the callee's requirements. Recursion propagates requirements seeded by a use, so a cycle that only forwards an argument leaves that argument unconstrained. Explicit `:key` and `:ord` bounds also apply when the body leaves the parameter unused. A declaration query exposes the residual requirements. A fixed nominal receiver contributes its implementation’s duties through ordinary forwarding calls. If an exact override could still win, the query names an application to check once its types are concrete. An external query names the public caller when the choice is private. A query inside the defining module can name the private method. Core checks the concrete body selected for that tuple and enforces the author's declared bounds. All binding selection happens before native emission. [Checked declaration interface](../design/checked-declarations.md)
 
 #### Static procedure bindings
@@ -3150,6 +3157,12 @@ The package cannot promise `workerSafe`, `isolated` or an empty effect
 bound for `relay` on the strength of that binding. Check `relay<word>`
 and `relay<u8>` separately. Apply the same selection when inspecting a
 call or checking a written permission in an unreachable block.
+Inspection distinguishes a known refusal from an unresolved selection.
+A selected fault reports `mayFault: true`, `workerSafe: false` and
+`isolated: false`. An unavailable binding leaves the answers that
+depend on it unknown. A fault on another path remains decisive in
+either branch order. Adding a second caller of the same concrete
+worker does not settle a missing binding or change a known answer.
 
 A helper can introduce a native argument even if the caller supplies
 only a plain receiver. For example, `pick<R,Grain>` can select
@@ -3389,6 +3402,17 @@ that defines the binding. An exact binding for the outer tuple still
 takes priority. A compiled supplier MUST retain the choices it relies
 on at both steps. Check those choices against the final bindings when
 combining suppliers.
+
+A pinned `requires` list covers recursive binding substitutions.
+For example, changing `rotate<P,A,B>` to call `rotate<P,B,A>` can
+require a second implementation of `pick`. Retaining the initial
+`pick<P,A,B>` is not enough. This applies through helpers and
+reexports, whether the supplier is source or a compiled package.
+A binding needed only under additional selections is covered by the
+same unconditional binding. Recursive rules describe the calls of
+each selected worker, not the paths to it. When different tuples
+reach one worker, `worker#0`, `worker#1` and so on refer to its local
+type parameters by position. They are not names in client source.
 
 A declaration or reexport MUST promise `faultFree`, `workerSafe` or
 `isolated` only when every worker the application can select supports
@@ -6229,10 +6253,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/a5b8461823ff7e1c60a6a2492d56481ca255028e/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/ce818a2d370990c29cb04d4b1ec246d1c16ebad2/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show a5b8461823ff7e1c60a6a2492d56481ca255028e:core/Vive/Core/Check.lean
+git show ce818a2d370990c29cb04d4b1ec246d1c16ebad2:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

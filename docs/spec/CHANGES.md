@@ -61,6 +61,8 @@ would otherwise change its effects. If one input equates two worker
 parameters, a retained result can determine both, including through
 a nested field. Keep that worker and any explicit argument when
 widening another result. Matching literal defaults alone do not link them.
+A fixed field of a single input can also determine another field's
+width when the supplier uses the same parameter for both.
 A primitive can read an
 imported word without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
@@ -93,6 +95,13 @@ An exact binding that removes storage for one tuple does not make
 the generic caller isolated. Inspect each selected implementation,
 including for a call written in a dormant block. A plain receiver
 can select a worker with native storage supplied by a helper.
+Distinguish a selected fault from an unknown binding in inspection.
+Recursive calls keep the resource origins of returned values on each
+exit. If recursion reorders method arguments, the declaration can carry
+a `selectedCall` alongside the direct binding. Check each ordering
+the worker reaches, not just the one written by its caller. Review
+`requires` pins on recursive workers and their reexports for newly
+visible binding substitutions.
 An unrelated binding cannot change this decision or exempt a concrete
 byte window from its padding and value restrictions.
 Calls to the same interface on that receiver must agree on its
@@ -12786,3 +12795,5 @@ Interface review at `4c023c90142cf3766472ce9077a258c8de0a0be3`: Check byte windo
 Interface review at `864e8da0a75e8d3b717863c5bb7c6a94c4b70cb3`: Review nested input equations and selected storage promises across package declarations, call inspection and dormant guards.
 
 Interface review at `a5b8461823ff7e1c60a6a2492d56481ca255028e`: Trace native storage through symbolic receivers and retain fixed or shared input fields when emitting widened scalar results.
+
+Interface review at `ce818a2d370990c29cb04d4b1ec246d1c16ebad2`: Check nested supplier widths, recursive bindings and permits, and dormant worker selection at each written call. Preserve caller duties through package reexports.
