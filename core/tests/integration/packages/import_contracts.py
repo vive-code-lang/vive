@@ -2399,6 +2399,23 @@ pub fn main():word
     verify(conditional.replace("pick<U>()", "leaf<K,U>()"), "quote.requires now needs")
     invoke(client, error="no implementation for")
 
+    # Moving a default call into the implementation preserves its guard
+    # in entry coordinates. A different second operand can select the
+    # default instead of the bound leaf even if pick still uses U.
+    moved = conditional.replace("pick<U>()", "leaf<U,K>()")
+    exact = moved.replace("bind pick<word> fixed\n", "").replace("leaf<word,u8>", "leaf<word,bool>")
+    for after, different in ((moved, "K,U"), (exact, "U,U")):
+        before = after.replace("leaf<U,K>()", "7").replace(
+            "=> Version.item<R,A,B>(p)", "=> leaf<A,B>() +% Version.item<R,A,B>(p)")
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 16
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        verify(after)
+        assert invoke(client, "run", "--entry", "main")["result"] == 9
+        verify(after.replace("leaf<U,K>()", f"leaf<{different}>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
     # A=B follows only from selecting this family. Either caller spelling
     # already establishes pick<T>, but neither establishes pick<K>.
     for name, roles in (("A", "T,word"), ("B", "word,T")):

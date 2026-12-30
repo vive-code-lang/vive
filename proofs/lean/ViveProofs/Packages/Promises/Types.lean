@@ -242,8 +242,14 @@ private theorem call_fixed (q : ProcInstance) (fixed actual : TypeBindings.Env)
 private theorem views_trans {a b c : Need.BindingView} (pre : a.covers b p q)
     (post : b.covers c q r) : a.covers c p r := by
   simp only [Need.BindingView.covers,Bool.and_eq_true,List.all_eq_true,List.contains_iff_mem,
-    beq_iff_eq] at *
-  refine ⟨⟨fun g hg => post.1.1 g (pre.1.1 g hg),?_⟩,?_⟩
+    List.mem_map,beq_iff_eq] at *
+  refine ⟨⟨?_,?_⟩,?_⟩
+  · intro g hg
+    obtain ⟨h,hh,eq⟩ := pre.1.1 g hg
+    obtain ⟨k,hk,match_⟩ := post.1.1 h hh
+    have step := congrArg (fun u => ProcInstance.subst u (Need.resolved c.equations)) eq
+    simp only [call_fixed _ _ _ post.1.2] at step
+    exact ⟨k,hk,match_.trans step⟩
   · rintro ⟨n,t⟩ mem
     have eq := pre.1.2 (n,t) mem
     simp only [Need.retained,beq_iff_eq] at eq ⊢

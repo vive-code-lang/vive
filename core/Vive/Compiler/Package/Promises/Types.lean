@@ -154,8 +154,9 @@ def retained (actual : TypeBindings.Env) (binding : String × Ty) : Bool :=
     to make them agree. This also keeps condition-only operands pinned. -/
 def BindingView.covers (old next : BindingView) (prior call : ProcInstance) : Bool :=
   let actual := resolved next.equations
-  old.conditions.all next.conditions.contains && old.equations.all (retained actual) &&
-    prior.subst actual == call.subst actual
+  let selected := next.conditions.map (·.subst actual)
+  old.conditions.all (fun guard => selected.contains (guard.subst actual)) &&
+    old.equations.all (retained actual) && prior.subst actual == call.subst actual
 
 def bindingCovered (prior : ProcInstance) (hs : List ProcInstance) (call : ProcInstance)
     (gs : List ProcInstance) : Bool :=
