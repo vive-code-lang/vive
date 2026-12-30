@@ -1016,6 +1016,36 @@ pub fn caller(vvlocal_5_3_0:word) -> y:word
         assert json.loads(result) == {"status": "ok", "result": 10}
         self.check_framed()
 
+    def test_worker_permission_follows_storage_not_a_dispatch_key(self):
+        source = """opaque record Marker dispose via cleanup item:word
+fn cleanup(x:word)
+  return
+{worker}
+fn apply<P>():word
+  {guard} invoke pair<P>(x)?
+  return x
+pub fn caller():word => apply<Marker>()
+{extra}"""
+        exact = """method pair<P>(out?:word) ok = out err =
+fn target():word => 9
+bind pair<Marker> target"""
+        stored = """fn inner<Q>():word
+  using cells := slots.init<Q>(1)
+  return 5
+fn pair<P>():word => inner<P>()"""
+        override = """fn unrelated<P>():word => 1
+fn idle():word => 4
+bind unrelated<word> idle
+"""
+        for extra in ("", override):
+            for guard in ("isolated", "permit[]"):
+                for worker, expected in (("fn pair<P>():word => 7", 7), (exact, 9)):
+                    self.source.write_text(source.format(worker=worker, guard=guard, extra=extra))
+                    result = subprocess.check_output([VIVE, "run", self.source, "caller"])
+                    self.assertEqual(json.loads(result), {"status": "ok", "result": expected})
+                self.source.write_text(source.format(worker=stored, guard=guard, extra=extra))
+                self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
+
     def test_typed_exits(self):
         fn = self.export("""fn byte_limits n:word -> first last:u8 count:word ! count code:u8 limit:word
   if n > 255 fail n, 2, 255

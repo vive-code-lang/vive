@@ -1,6 +1,7 @@
 import Vive.Core.AdmissionInstances
 import Vive.Core.Instantiation.Diagnostic
 import Vive.Core.Instantiation.Reader
+import Vive.Core.Requirements
 import Vive.Core.TypeBindings
 import Vive.Core.TypeGrowth.Calls
 import Vive.Core.ScalarInputs
@@ -280,11 +281,23 @@ def Checked.methodRoots (p : Checked) : List ProcInstance :=
 theorem Checked.ordinary_subset (p : Checked) : p.ordinaryRoots ⊆ p.methodRoots :=
   fun _ h => List.mem_append_left _ h
 
+/-- A nominal with a native provider can be a dispatch key without
+    occupying any worker slot. In that case the worker's checked frame,
+    not the presence of an unrelated override, decides permission. -/
+private def Checked.needsWorkerFrames (p : Checked) : Bool :=
+  !p.methods.preparesInstances && Requirements.hasWorkers p &&
+    let native := CallPolicy.Storage.resolve p.records
+    let uses := fun (ts : List Ty) => ts.any (CallPolicy.nativeInput native)
+    p.procs.any fun q => q.decl.callback.any (uses ·.2) || q.code.any fun
+      | .step (.call _ ts ..) .. => uses ts
+      | _ => false
+
 /-- Generic calls can forward loans. For scalar inputs, the concrete
     instance also determines whether a read or the original of a private
     copy is preserved. -/
 def Checked.needsLogicalInstances (p : Checked) : Bool :=
   let captured := p.procs.any (·.decl.callbackLoans)
+  let workers := deferredIndex fun _ => p.needsWorkerFrames
   -- Numeric templates can prove reads through the original call graph.
   -- Shared actuals and storage can acquire new obligations at an instance.
   let scalarGraph := deferredIndex fun _ => p.procs.all fun q =>
@@ -319,7 +332,7 @@ def Checked.needsLogicalInstances (p : Checked) : Bool :=
         seen := seen.insert s.ty
     return false
   p.procs.any fun q => !q.decl.params.isEmpty &&
-    ((q.decl.args.any (abstractInput q.decl) && calls.get.contains q.decl.name && unresolved.get) ||
+    (workers.get || (q.decl.args.any (abstractInput q.decl) && calls.get.contains q.decl.name && unresolved.get) ||
      (dependentLoan q.decl && arena.get && calls.get.contains q.decl.name))
 
 private abbrev allInstances (p : Checked) := visitRoots p p.methodRoots
