@@ -176,12 +176,7 @@ class _Search:
         names, masks = [root], []
         incoming = defaultdict(list)
 
-        def add(key, target, mode, args, held=()):
-            observation = mode.observation if isinstance(mode, _Projection) else mode
-            if mode == 'call' and target in self.risky:
-                observation = 'fault'
-            if observation == 'fault':
-                args += held
+        def project(key, observation, target, mode, args):
             mask = _Projection(observation, tuple(sorted(v.value for v in variables(args))), key[1])
             views = building[key]
             if mask not in views:
@@ -192,6 +187,18 @@ class _Search:
             if role not in views[mask]:
                 self.budget.reserve(1 + len(args))
                 views[mask][role] = None
+
+        def add(key, target, mode, args, held=()):
+            observation = mode.observation if isinstance(mode, _Projection) else mode
+            if mode == 'call' and target in self.risky:
+                observation = 'fault'
+            project(key, observation, target, mode, args)
+            if observation == 'fault':
+                # A fault can escape to an outer caller. A resident is
+                # local to this call, independent of the other residents.
+                # Keep the full selector for each, never their product.
+                for ty in held:
+                    project(key, 'resident', target, mode, args + (ty,))
 
         for key in names:
             name, fixed = key
@@ -304,7 +311,8 @@ class _Search:
             # a value. Forget renamings before visiting recursive calls, but
             # still check bounds on their original, possibly shared variables.
             _, mode, args = role
-            if (not correlated and isinstance(mode, _Projection) and mode.observation not in ('bound', 'fault')
+            if (not correlated and isinstance(mode, _Projection)
+                    and mode.observation not in ('bound', 'fault', 'resident')
                     and any(t.open for t in args)):
                 role, = canonical((role,), (), (), self.budget)[0]
             if role not in state.sites:
@@ -373,14 +381,7 @@ class _Search:
                     elif action == 'stored':
                         observe(name, (apply(args[0]),), site)
                     else:
-                        actual = tuple(map(apply, args))
-                        if held:
-                            # Keep guard operands out of the callee's type
-                            # tuple. A recursive path can encounter one
-                            # resident repeatedly but it owes only one drop.
-                            split = (len(action.inputs) if isinstance(action, _Projection)
-                                     else len(self.members[child]['signature']['params']))
-                            actual = actual[:split] + tuple(dict.fromkeys((*actual[split:], *held)))
+                        actual = tuple(map(apply, args)) + held
                         role = child, action, actual
                         if action == 'call' and not any(t.open for t in actual):
                             state.branches.append({self.enter([(role, site)])})

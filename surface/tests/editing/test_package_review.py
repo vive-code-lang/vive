@@ -887,6 +887,24 @@ pub fn forward<A,B,C,D,E,F,G,H>(n:word):word
   return forward<B,A,C,D,E,F,G,H>(n - 1)
 ''', 'Choice, forward', ['reserve', 'choose', 'forward'])
 
+    def test_rotated_residents_share_a_fault_not_a_tuple(self):
+        # All eight residents are live across panic and the recursive
+        # calls. Their disposal does not depend on their order.
+        places = ''.join(f'  using xs{t} := slots.init<{t}>(1)\n' for t in 'ABCDEFGH')
+        self.check_open_storage(f'''pub record Choice derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Choice,_,_> reserve
+proc panic(out?:word) ok = out err =
+  fault
+end
+pub fn forward<A,B,C,D,E,F,G,H>(n:word):word
+{places}  if n == 0
+    return panic() +% choose<A,Grain,word>()
+  if n == 1
+    return forward<B,C,D,E,F,G,H,A>(0)
+  return forward<B,A,C,D,E,F,G,H>(n - 1)
+''', 'Choice, forward', ['reserve', 'choose', 'forward'])
+
     def test_fixed_policy_receivers_project_through_generic_helpers(self):
         # A fresh receiver can skip the default, but word and an integer
         # parameter cannot. The rotation never changes what fee stores.
