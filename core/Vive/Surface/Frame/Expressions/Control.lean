@@ -273,7 +273,7 @@ def refreshSelections : Compile Unit := do
   -- Repeated static rows share source positions, even when their operands differ.
   unless (← get).producers.isEmpty do modify fun s => {s with producers := {}}
   if (← get).cursor.values?.any (·.selected?.isSome) then
-    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames}}
+    modify fun s => {s with cursor := {s.cursor with values? := s.selectedNames}}
 
 def filteredBody (body : Compile Unit) : Compile Unit := do
   let key ← peek

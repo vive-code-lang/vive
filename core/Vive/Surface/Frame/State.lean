@@ -192,6 +192,9 @@ abbrev Openings := Std.HashMap String (Nat × Bool)
 /-- Restored together on leaving a lexical block. -/
 structure State.Scope where
   bindings : Std.HashMap String String := {}
+  /-- The physical children of an opening belong to its lexical arm,
+      including during deferred inference and delivery. -/
+  projections : Std.HashMap String String := {}
   scope : Std.HashSet String := {}
   scopeNames : List Source.ScopedPlace := []
   nested : Bool := false
@@ -277,7 +280,6 @@ structure State.Storage where
   scopedPlaces : List Source.ScopedPlace := []
   /-- Labels for fresh storage. Arm-specific names of an existing place stay lexical. -/
   slotLabels : List (String × String) := []
-  projections : Std.HashMap String String := {}
   choiceLenders? : Option ChoiceLenders := none
   discardedWord? : Option String := none
   unwindOrder : UnwindOrder := {}

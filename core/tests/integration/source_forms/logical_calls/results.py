@@ -925,6 +925,39 @@ pub fn caller(k:word):word
                     assert [observe(fn, k) for k in (0, 1)] == [(19,), (0,)]
                     self.check_framed("sourceProgram")
 
+    def test_discarded_yield_keeps_opened_payloads_and_exposed_fields(self):
+        source = """record Row n:word derive copy forget
+record Inner row:Row derive copy forget
+record Wrap box(row):Inner derive copy forget
+variant Packet = Empty | Full payload:{payload} derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee = T.bit_width +% self.n
+  return T(0)
+pub fn caller(k:word):word
+  fee := 0
+  packet := Packet.Full({initial})
+  _ := match k == 0
+{arms}
+  return fee
+"""
+        wrap = "Wrap(Inner(Row(3)))"
+        for payload, initial, receiver in (
+                ("Row", "Row(3)", "packet.payload"),
+                ("Wrap", wrap, "packet.payload.row"),
+                ("Wrap", wrap, "packet.payload.box.row"),
+                ("Wrap", wrap, "held.row"),
+                ("array<Wrap,2>", f"[{wrap},Wrap(Inner(Row(4)))]", "packet.payload[0].row")):
+            for order in (1, -1):
+                for peer in ("word(7)", "u16(7)"):
+                    arms = ["    true =>\n      with edit packet as Full(held)?\n"
+                            f"        yield {receiver}.rate(edit fee)", f"    false => {peer}"]
+                    body = source.format(payload=payload, initial=initial, arms="\n".join(arms[::order]))
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                    fn = self.export(body.replace(".rate(", ".rate<u16>("), [WORD], outputs=1)
+                    assert [observe(fn, k) for k in (0, 1)] == [(19,), (0,)]
+                    self.check_framed("sourceProgram")
+
     def test_discarded_receiver_uses_the_formal_borrow(self):
         source = """record Box<T> item:T derive copy forget
 fn Box_read<T:integer>(self:&Box<T>,edit fee:word):T

@@ -574,7 +574,7 @@ def syntaxContext : Read SyntaxContext := do
   let s ← get
   let codes := c.source.environment.codes
   let values := c.calls.valueNames? c.source.environment.shapes c.source.body.logical.qualifier (Surface.Frame.declaresLocal c.localCalls)
-  let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings s.scope.fieldNames
+  let values := c.source.environment.shapes.selectionNames values (operandContext c s).declared
   return ⟨values,c.origin,s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
     fun t => ((c.targetAt t).bind c.calls.lookup).toOption.join, inputViews c s, none,

@@ -314,7 +314,9 @@ private def initial (path : String) (file : Option String) (declaration : Source
     (scope.insertMany signature.inputRoots)
   let typeName? := calls.typeName? (Dimension.declared env.codes)
   let values := calls.valueNames? shapes logical.qualifier
-  let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
+  let values? := if shapes.usesSelectors reserved then
+      shapes.selectionNames values (fun e => shapes.placeEvidence (shapes.placeType? types) e)
+    else values
   {
     cursor := {
       path,tokens,placeNames := scope,placeVisible := calls.placeVisible

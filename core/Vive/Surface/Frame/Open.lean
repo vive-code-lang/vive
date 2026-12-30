@@ -108,7 +108,6 @@ def openPlace (body : Compile Unit) : Compile Unit := do
   captureUse root (if consume && rest.isEmpty then .take else .edit)
   let pattern ← openingPattern
   scopedBody do
-    let projections := (← get).projections
     let mut slot := root
     for field in rest do
       openFields site slot {} false
@@ -117,6 +116,5 @@ def openPlace (body : Compile Unit) : Compile Unit := do
       slot := child
     openFields site slot pattern consume
     body
-    modify fun s => {s with projections}
 
 end Vive.Surface.Frame

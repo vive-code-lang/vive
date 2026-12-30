@@ -756,15 +756,6 @@ def RecordShapes.selectionNames (shapes : RecordShapes) (symbols : Option ValueN
     shapes.owner? (← declared base) access
   some {(symbols.getD {}) with selected? := some select}
 
-/-- Resolve child selections using the same place and index types as calls.
-    The closure holds the lexical names visible when this statement starts. -/
-def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
-    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {}) : Option ValueNames :=
-  let find := fun root =>
-    shapes.placeType? types (bindings.getD root root) <|>
-      shapes.indexedAliasType? aliases root
-  shapes.selectionNames symbols (fun e => shapes.placeEvidence find e)
-
 structure Sibling.Window where
   start : String
   count : String
