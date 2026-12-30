@@ -19,6 +19,8 @@ structure CallRestrictions where
   nativeTypes : CallPolicy.Storage.Index := {}
   /-- Distinguish intrinsic restrictions from those depending on a selected method. -/
   openEffects : Option OpenCallEffects := none
+  /-- Bodies whose resource transfer has no type-dependent calls or events. -/
+  plainTransfer : Thunk (String → Bool) := Thunk.pure (fun _ => false)
 
 def CallRestrictions.contains (r : CallRestrictions) (name : String) (types : List Ty) : Bool :=
   r.selected.getD ⟨name, types⟩ (r.blocked.contains name)

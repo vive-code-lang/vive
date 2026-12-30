@@ -285,27 +285,77 @@ private def Program.methodInputs (p : Program) (methods : MethodTable)
           inputs := inputs.insert (app,values.map (applyValue args c.pc))
   return inputs.toList
 
-/-- Only dispatch and providers inspect substituted types when computing
-    resource origins. A plain helper still needs its full transfer on each
-    exit, but its callers can reuse that transfer for every type tuple. -/
-private def typedFlows (ctx : Context) := deferredIndex fun _ => Id.run do
-  let mut roots := CallPolicy.Methods.choices ctx.program.methods
-  let mut edges := []
-  for q in ctx.program.procs do
-    if q.decl.nativeLeaf.isSome then roots := q.decl.name :: roots
-    for (name,_) in q.callSites.toOption.getD [] do
-      edges := (q.decl.name,name) :: edges
-  return Dependents.members edges roots
+private def programFor (q : CheckedProc) (bindings : TypeBindings.Env)
+    (callee : ProcInstance → Infer Flow) : Infer Program := do
+  let d := q.decl
+  if d.capabilities.used then throw s!"unknown protocol effects of '{d.sourceName}'"
+  let live := (← liftM q.bodyFlow).live
+  let mut sites := Array.replicate q.code.size Dispatch.plain
+  let mut joins := []
+  for h : pc in [:live.size] do
+    unless live[pc] do continue
+    match q.code[pc]! with
+    | .step .choice .. | .step (.protocol _) .. => throw s!"unknown protocol effects of '{d.sourceName}'"
+    | .step (.call name types args windows) y n =>
+      let target := ProcInstance.ofCall name types bindings
+      let next ← callee target
+      sites := sites.set! pc (.call ⟨pc,target,next,args,!windows.isEmpty⟩ y n)
+    | .step .joinStart .. => joins := (← liftM (Parallel.site q pc)) :: joins
+    | _ => pure ()
+  for j in joins do
+    let .call left .. := sites[j.leftPC]! | unreachable!
+    let .call right .. := sites[j.rightYes]! | unreachable!
+    sites := sites.set! j.gate (.join j left right)
+  return ⟨q,Slot.addresses d.slots.toArray,sites⟩
 
-private partial def analyze (ordered : Bool) (ctx : Context) (typed : Thunk (Std.HashSet String))
-    (request : ProcInstance) (openBody := false) : Infer Flow := do
+/-- No dispatch, providers or events occur in this region. Start with no
+    returning paths. Each discovered exit adds a path or removes an origin
+    that no longer agrees across all paths. Only its callers need revisiting. -/
+private partial def recursiveTransfer (ctx : Context) (root : String) : Infer Flow := do
+  let key := fun name => ProcInstance.mk name []
+  let memo ← get
+  let fresh := fun name => !(memo[key name]? matches some (.inferred ..))
+  let sites := fun name => ctx.procs[name]!.callSites
+  let names ← liftM <| Analysis.Reachable.reachableFromRoots [root] fun name => do
+    return (← sites name).filterMap fun (n,_) => if fresh n then some n else none
+  let mut callers : Std.HashMap String (List String) := {}
+  let empty : Flow := {yes := none, no := none}
+  for name in names do
+    for (n,_) in ← liftM (sites name) do
+      if fresh n then callers := Analysis.prependRow callers (n,name)
+  for name in names do
+    modify fun state => state.insert (key name) (.inferred empty [])
+  let read : String → Infer Flow := fun name => do
+    let some (.inferred flow _) := (← getThe Memo)[key name]? | unreachable!
+    pure flow
+  let mut pending := names.reverse
+  let mut queued := Std.HashSet.ofList names
+  repeat
+    let name :: rest := pending | break
+    pending := rest
+    queued := queued.erase name
+    let p ← programFor ctx.procs[name]! [] (fun target => read target.name)
+    let flow := p.summarize false p.states
+    let old ← read name
+    if flow.yes == old.yes && flow.no == old.no then continue
+    modify fun state => state.insert (key name) (.inferred flow [])
+    for n in callers[name]?.getD [] do
+      unless queued.contains n do
+        pending := n :: pending
+        queued := queued.insert n
+  read root
+
+private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInstance)
+    (openBody := false) : Infer Flow := do
   let inst ← if openBody then pure request else liftM (ctx.program.selectMethod request)
-  let key := if openBody || inst.types.isEmpty || ctx.isolation.blocked.contains inst.name ||
-      typed.get.contains inst.name then inst else {inst with types := []}
+  let plain := !openBody && !inst.types.isEmpty && !ctx.isolation.blocked.contains inst.name &&
+    ctx.isolation.plainTransfer.get inst.name
+  let key := if plain then {inst with types := []} else inst
   match (← get)[key]? with
   | some (.inferred f _) => return f
   | some (.refused why) => throw why
   | some .active =>
+    if plain then return ← recursiveTransfer ctx inst.name
     let d := (ctx.procs.get! inst.name).decl
     if ctx.isolation.callEffect inst.name inst.types == .safe then return unknown d d.requiredReadOnly
     throw s!"recursive effects of '{d.sourceName}' are unresolved"
@@ -320,7 +370,7 @@ private partial def analyze (ordered : Bool) (ctx : Context) (typed : Thunk (Std
     if openBody && (ctx.program.methods.lookup target.name).isSome then
       let decl := ctx.procs[target.name]!.decl
       pure (unknown decl decl.requiredReadOnly)
-    else analyze ordered ctx typed target openBody
+    else analyze ordered ctx target openBody
   try
     if let some (.linked w) := d.nativeLeaf then
       if let some f := w.resourceFlow then
@@ -335,26 +385,7 @@ private partial def analyze (ordered : Bool) (ctx : Context) (typed : Thunk (Std
         let flow ← callee (.ofCall name types bindings)
         return (flow,ctx.procs[name]!.decl.args.length)
       return ← finish (← liftM (provider ordered q inst.types callback)) []
-    if d.capabilities.used then throw s!"unknown protocol effects of '{d.sourceName}'"
-    let live := (← liftM q.bodyFlow).live
-    let mut sites := Array.replicate q.code.size Dispatch.plain
-    let mut joins := []
-    for h : pc in [:live.size] do
-      unless live[pc] do continue
-      match q.code[pc]! with
-      | .step .choice .. | .step (.protocol _) .. => throw s!"unknown protocol effects of '{d.sourceName}'"
-      | .step (.call name types args windows) y n =>
-        let target := ProcInstance.ofCall name types bindings
-        let next ← callee target
-        sites := sites.set! pc (.call ⟨pc,target,next,args,!windows.isEmpty⟩ y n)
-      | .step .joinStart .. => joins := (← liftM (Parallel.site q pc)) :: joins
-      | _ => pure ()
-    -- Resolve callees in source order before linking the checked worker pairs.
-    for j in joins do
-      let .call left .. := sites[j.leftPC]! | unreachable!
-      let .call right .. := sites[j.rightYes]! | unreachable!
-      sites := sites.set! j.gate (.join j left right)
-    let p : Program := ⟨q,Slot.addresses d.slots.toArray,sites⟩
+    let p ← programFor q bindings callee
     let states := p.states
     let f := p.summarize ordered states
     if openBody then return ← finish f (p.methodInputs ctx.program.methods states (← get))
@@ -364,12 +395,12 @@ private partial def analyze (ordered : Bool) (ctx : Context) (typed : Thunk (Std
     throw e
 
 def infer (ctx : Context) (inst : ProcInstance) (ordered := true) : Result Flow :=
-  (analyze ordered ctx (typedFlows ctx) inst).run.run' {}
+  (analyze ordered ctx inst).run.run' {}
 
 /-- For a source contract, stop at methods whose implementations have
     separate rows. Concrete admission always follows the selected body. -/
 def body (ctx : Context) (call : ProcInstance) : Option (Flow × List (ProcInstance × State)) :=
-  let (_,memo) := (analyze false ctx (typedFlows ctx) call true).run.run {}
+  let (_,memo) := (analyze false ctx call true).run.run {}
   match memo[call]? with
   | some (.inferred f inputs) => some (f,inputs)
   | _ => none
@@ -382,13 +413,12 @@ def published (ctx : Context) (roots : List String) : Std.HashMap String Flow :=
   unless ctx.program.procs.any (fun q => q.decl.providerEffect.isSome ||
       (isolation.blocked.contains q.decl.name && q.code.any (·.nonblockingEffect?.isSome)) ||
       (match q.decl.nativeLeaf with | some (.linked w) => w.resourceFlow.isSome | _ => false)) do return {}
-  let typed := typedFlows ctx
   let mut memo := {}
   let mut table := {}
   for name in roots do
     let q := ctx.procs.get! name
     if !q.decl.params.isEmpty || q.decl.isMethod then continue
-    let (result,next) := (analyze true ctx typed ⟨name,[]⟩).run.run memo
+    let (result,next) := (analyze true ctx ⟨name,[]⟩).run.run memo
     memo := next
     if let .ok f := result then table := table.insert name f
   return table

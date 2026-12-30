@@ -91,6 +91,7 @@ jobs:
             declarations.Declarations.test_worker_permission_projects_invariant_and_equal_dispatch_keys \
             declarations.Declarations.test_worker_permission_does_not_expand_unrelated_requests \
             declarations.Declarations.test_permit_reuses_plain_transfers_but_keeps_dispatch_and_resource_identity \
+            declarations.Declarations.test_permit_tracks_recursive_result_origins_after_permuting_types \
             windows.Windows.test_discarded_windows_share_their_element_type || status=$?
           python -m unittest -v results.Results -k discard -k fresh_match_width \
             -k match_resolves_shared -k linked_product -k partial_product -k single_yield || status=$?

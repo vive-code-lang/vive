@@ -44,12 +44,24 @@ def CallPolicy.openEffects (p : Checked) (direct : List String) (edges : List (S
   let methods := p.methods.filter fun (n,_) => dependent.contains n
   return some ⟨.ofList methods,intrinsic,dependent⟩
 
+/-- Keep the dependency index with the admission batch. Many permits can
+    inspect the same helpers, but they all see the same checked edges. -/
+private def plainTransfers (p : Checked) (edges : List (String × String)) :=
+  deferredIndex fun _ => Id.run do
+    let mut roots := CallPolicy.Methods.choices p.methods
+    for q in p.procs do
+      if q.decl.nativeLeaf.isSome || q.code.any (·.nonblockingEffect?.isSome) then
+        roots := q.decl.name :: roots
+    let dependent := Dependents.members edges roots
+    return fun name => !dependent.contains name
+
 /-- Propagate local exclusions across selected instances and open methods. -/
 def CallPolicy.propagate (p : Checked) (instances : List ProcInstance) (s : Sources) : Result CallRestrictions := do
   let decisions ← CallPolicy.decisions p instances s.direct
   let blocked := s.blocked
   let openEffects := CallPolicy.openEffects p s.direct s.edges blocked
-  return {blocked, nativeTypes := s.native, instances := decisions, openEffects}
+  return {blocked, nativeTypes := s.native, instances := decisions, openEffects,
+          plainTransfer := plainTransfers p s.edges}
 
 def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (policy : CallPolicy) :
     Result CallRestrictions := do

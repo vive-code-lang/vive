@@ -1263,6 +1263,33 @@ end
         self.source.write_text(program.replace("sync@n", "sync@other"))
         self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
 
+    def test_permit_tracks_recursive_result_origins_after_permuting_types(self):
+        program = """extern c threadsafe fn tick(id:word) -> value:word = tick_word effect sync@id
+fn step<A,B>(n d:word) -> a b:word
+  if d == 0 return n,n
+  x y := step<B,A>(n,d -% 1)
+  return n,x
+fn relay<A,B>(n other:word):word
+  first second := step<A,B>(n,other)
+  return tick(second)
+pub proc caller in n:word other:word answer?:word ok answer err -
+  set answer 1
+  drop n
+  drop other
+  return ok
+dormant:
+  call.permit[sync@n] relay<word,u8> n other answer ?
+  return ok
+end
+"""
+        reverse = program.replace("return n,x", "return y,n").replace("tick(second)", "tick(first)")
+        for source in (program, reverse):
+            self.source.write_text(source)
+            subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
+            for bad in (source.replace("sync@n", "sync@other"), source.replace("n,d -% 1", "d,d -% 1")):
+                self.source.write_text(bad)
+                self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
+
     def test_worker_permission_does_not_expand_unrelated_requests(self):
         # Two transfers generate every permutation, but never reach a native slot.
         self.source.write_text("""opaque record Marker dispose via cleanup item:word
