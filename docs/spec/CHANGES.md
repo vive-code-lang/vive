@@ -16,9 +16,10 @@ Under VC-002, VC-003, VC-012, S-LEX-001 and S-FRAME-001:
   `[5, -2, 9]` for three values or `[(5 -2), 9]` for subtraction.
 - Quote a mode word used as a name before another input in an unfinished
   group. Use a comma before a new `view` group. Check arity and modes.
-- A discard cannot select a generic worker from a peer arm, even when
-  `_` is the only result. Pin the affected call or assign in each arm
-  of a statement match. Recheck edits and refusal at the chosen widths.
+- A discard cannot select a generic worker from a peer arm, even inside
+  a nested choice. In `_:T := match ...`, each arm receives `T` directly.
+  Pin the affected call or assign in each arm of a statement match.
+  Recheck edits and refusal at the chosen widths.
 
 [Migration and checked comparisons](../migration.md) -
 [Caller observations](../../surface/authoring/compatibility_trial.py)
@@ -42,8 +43,9 @@ instructions or the package format. Scalar storage may widen after a
 retained field fixes the worker. A primitive can read an imported word
 without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
-keeps duplicate declaration sites. Migration compares private dispatch
-targets by type tuple, not just the set of worker bodies.
+keeps separate declaration sites, including a type and a code family
+with the same name. Migration follows reexports, checked record layouts
+and private dispatch targets by type tuple, not just worker bodies.
 
 ## Draft 522 / contract 534 — Check frame ownership before a call copies or lends a place
 
@@ -12696,3 +12698,5 @@ Interface review at `b4fadd80ad310715eaabf9f2df613ffe4e42edad`: Review VC-018 di
 Interface review at `d295bec9c899c47f214f0ab653cae8d15fb0af1a`: Review VC-018 package previews: resolve private migration and formatting workspaces on aliased temporary volumes while retaining direct user inputs and relative dependencies.
 
 Interface review at `d7788e2f0bc22d237057ce87449a5e487642ffcf`: Review draft 523 enforcement: resolve discarded match workers independently of storage, distinguish primitive reads and worker origins, preserve signed member boundaries, and check package discovery and typed private dispatch.
+
+Interface review at `039e51054899f45e944cf8d93717db1c77ee7ecf`: Review 039e510548: typed all-discard arms receive the written width, nested open workers reject peer evidence, and the correspondence checker agrees. Repair discovery preserves distinct headers. Checked review follows reexports, slice principals and selected layouts; no Core storage or package encoding change.

@@ -1192,11 +1192,14 @@ For `item count := match kind`, supply both results together with
 `yield move job, n` or forward a call that returns both. Each position
 gets its type from all the arms. Use
 `item count = match kind` to update two existing places.
-With `_ count = match kind`, the first position still takes its type
-from the arms. Its calls run and can refuse. If no arm supplies a
-width for `debit(.(n), edit fee)`, write `debit<word>(.(n), edit fee)`
-to charge at word width. Use `debit<u8>` to keep a byte charge beside
-a word peer.
+With `_ count = match kind`, the arms share storage for the first
+position. Its calls still run and can refuse, but another arm's
+discarded value cannot choose the worker. Write `debit<word>(.(n), edit fee)`
+to charge at word width or `debit<u8>` to keep a byte charge.
+For `_ := match kind`, pin an open worker even inside a nested `if`.
+For `_:word := match kind`, each arm receives `word` directly.
+`_ count:word := match kind` keeps one value in `count`, so the
+ordinary single-result width rules apply.
 Each integer column can set the width of a calculation or a generic
 call before widening into its place. If one arm gives `u8(7), u16(9)`
 and another gives `255 +% 1, 255 +% 1`, the latter gives 0 and 256,

@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "d7788e2f0bc22d237057ce87449a5e487642ffcf",
+  "reviewed_commit": "039e51054899f45e944cf8d93717db1c77ee7ecf",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Review draft 523 enforcement: resolve discarded match workers independently of storage, distinguish primitive reads and worker origins, preserve signed member boundaries, and check package discovery and typed private dispatch.",
+  "review_reason": "Review 039e510548: typed all-discard arms receive the written width, nested open workers reject peer evidence, and the correspondence checker agrees. Repair discovery preserves distinct headers. Checked review follows reexports, slice principals and selected layouts; no Core storage or package encoding change.",
   "paths": [
     ".github/workflows/",
     "Makefile",

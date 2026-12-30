@@ -428,6 +428,13 @@ The same rule applies when `_ := match ...` discards the only result.
 If `rate(edit paid)` depends on a peer's `u8(7)` for its width, write
 `rate<u8>(edit paid)` to keep the eight-bit worker. Moving that peer
 to the first arm does not supply a type argument.
+Check inside nested `if` expressions too: a range that excludes zero
+cannot determine a width for an alternative that includes `false`.
+
+With `_:word := match ...`, the same unpinned call now selects the
+64-bit worker even beside a byte. Pin `rate<u8>(edit paid)` if the
+eight-bit charge was intended. In `_ kept:word := match ...`, `kept`
+retains the initializer, so a byte arm can still select a byte worker.
 
 For a multi-result match, removing a result name can hide a change of
 worker. In the [billing example](../core/tests/integration/source_forms/logical_calls/results.py)

@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `d7788e2f0bc22d237057ce87449a5e487642ffcf`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `039e51054899f45e944cf8d93717db1c77ee7ecf`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -2386,6 +2386,8 @@ can ignore an output common to both exits and a separate refusal code. The calle
 the status and keeps the edits on both exits. A slot named `_` remains
 an ordinary place. [Core eligibility](../../core/spec/SPEC.md#staging-and-discarding-results)
 
+<a id="discarded-match-results"></a>
+
 Each `_` in a result or field list discards one eligible value without binding a name.
 In `_ middle _ := triple(x)` and `unpack row _ middle _`, the first and last
 slots keep their separate types and only `middle` becomes a local.
@@ -2397,6 +2399,11 @@ In `_ middle _ := match tag` or `_ middle _ = match tag`, all
 [yielding arms](#match-values) determine common storage for discarded slots.
 A discard MUST NOT select a worker using type information from another arm.
 This includes `_ := match ...` with just one result, in either arm order.
+A type suggested by an outer `if` is not enough if a nested worker
+still needs the other match arm to choose its type.
+In `_:T := match ...`, each arm receives `T` directly: no other arm
+can supply a narrower computing width. The same applies if every name
+sharing the annotation is `_`. An explicit worker type still wins.
 If a retained field fixes a worker's type, its discarded scalar result
 can still widen to the common storage type without changing the worker.
 If one arm supplies a scalar value and another selects between scalar
@@ -3016,6 +3023,9 @@ or forwards a single call with both results. For example, an arm can
 end in `yield move item, count`. A shared annotation in `a b:T := match tag`
 selects one value of type `T` and copies it to `b`, just like an
 ordinary [grouped initializer](#update-places-and-branch-on-a-condition).
+`_ b:T := match tag` retains that value and uses the ordinary
+single-result rules below. When no copy is retained, use the
+[typed discard rule](#discarded-match-results) instead.
 
 A value after `=>` supplies the arm's result. In an indented arm, use `yield value` to supply it or `yield match ...` to select it in a nested match. Each path must yield or transfer control. `yield fail` follows the enclosing refusal handler. Write `if done yield value` or `if stopped yield fail` for a conditional exit from the arm. `return` and `fail` take the function's own exits. The destination is resolved outside the match. A new name becomes visible after the match. An annotation or an existing place fixes the receiving type.
 
