@@ -795,6 +795,41 @@ pub fn padded<P>(data:view<Pair<P>>):word => project(data) +% large<P>() +% rese
 pub fn partial<P>(data:view<P>):word => project(data) +% refined<P>() +% reserve<Spare,P>()
 ''', 'Pair, packed, padded, partial', ['reserve', 'packed'])
 
+    def test_byte_projection_checks_specialized_slots(self):
+        root = self.work / 'views'
+        root.mkdir()
+        (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="views"\nversion="1"\n')
+        source = '''pub record Pair<T> repr C small:u8 big:T
+fn project<T>(data:view<T>):word
+  let raw:bytes
+  view.{op} raw data 0 1 ?
+  drop raw
+  return 1
+pub fn probe(data:view<{element}>):word => project(data)
+'''
+        # Selecting a different generic can introduce aliases for project.
+        binding = '''fn choose<T>():word => 0
+fn exact():word => 1
+bind choose<u8> exact
+pub fn other():word => choose<u8>()
+'''
+        path = root / 'lib.vive'
+        for extra in ('', binding):
+            for op, element, error in (
+                ('open', 'Pair<u8>', None),
+                ('open', 'Pair<word>', 'no padding'),
+                ('int_bytes', 'u8', None),
+                ('int_bytes', 'Pair<u8>', 'not an integer type'),
+                ('int_bytes', 'range<0,9>', 'unrestricted fields'),
+            ):
+                with self.subTest(op=op, element=element, binding=bool(extra)):
+                    path.write_text(source.format(op=op, element=element) + extra)
+                    outcome = subprocess.run([ROOT / 'vive', 'package', 'check', root, '--cache',
+                                              self.work / 'cache'], text=True, capture_output=True)
+                    self.assertEqual(outcome.returncode, 1 if error else 0, outcome.stderr)
+                    if error:
+                        self.assertIn(error, outcome.stderr)
+
     def test_isolation_depends_on_the_selected_worker(self):
         self.check_open_storage('''method small<P>(out?:word) ok = out err =
 method large<P>(out?:word) ok = out err =

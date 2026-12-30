@@ -72,7 +72,8 @@ private def Site.operation? (q : CheckedProc) (method? : String → Option Proce
   | .object (.fill _ i _) => return property .duplicate (ty i) "array.fill"
   | .object (.view _ src _ _ ⟨_, .toBytes⟩) =>
     let .view _ elem := ty src | none
-    guard (!TypeGrowth.isGround elem)
+    -- Admission aliases substitute the slots, not the original opening.
+    -- A ground element may be reaching its first concrete layout check.
     return Use.direct (.bytePlain elem) loc "view.open"
   | .clear i => return property .forget (ty i) "clear"
   | .hash _ i => return property .key (ty i) "value.hash"
@@ -165,13 +166,12 @@ theorem Site.equalUse {pc : Nat} (src : q.decl.slots[i]!.ty = .slice t) :
 
 /-- A reachable integer projection contributes both duties to the caller. -/
 theorem Site.integerProjection {q : CheckedProc} {pc i : Nat} (src : q.decl.slots[i]!.ty = .view mutable_ t)
-    (open_ : TypeGrowth.isGround t = false)
     (marked : q.decl.body[pc]!.words.head? = some "view.int_bytes") :
     let ins : Instr := .step (.object (.view dst i start count ⟨layout,.toBytes⟩)) yes no
     ∃ site, select procs faults ins pc = some site ∧
       Use.direct (.property .integer t) q.decl.body[pc]!.location "view.int_bytes" ∈ site.uses q p ∧
       Use.direct (.bytePlain t) q.decl.body[pc]!.location "view.open" ∈ site.uses q p := by
   refine ⟨_,rfl,?_⟩
-  simp [Site.uses,Site.operation?,Use.direct,guard,src,open_,marked,-List.getElem!_eq_getElem?_getD]
+  simp [Site.uses,Site.operation?,Use.direct,src,marked,-List.getElem!_eq_getElem?_getD]
 
 end Vive.Core.Requirements
