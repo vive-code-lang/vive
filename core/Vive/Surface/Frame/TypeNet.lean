@@ -232,7 +232,8 @@ private def Node.numericRequest (n : Node) := n.needs.any (fun | .fields "" vs _
 private def choose (n : Node) : Except Need (Option Application) := do
   let candidates := n.typed
   let v :: vs := candidates | return n.ty
-  if (n.computed && (n.integer || n.integerBound) || n.numericRequest) && candidates.all (· == .boolean) then return n.ty
+  if v == .boolean && (n.computed && (n.integer || n.integerBound) || n.numericRequest) &&
+      vs.all (· == .boolean) then return n.ty
   let prefer := fun a b => if fits a b then b else a
   let app := n.ty.getD {head := vs.foldl prefer v}
   unless app.args.isEmpty do throw Need.evidence
@@ -303,15 +304,21 @@ def scalarBoundary (value : Producer) : Producer := do
   drain
   let i ← root k
   let n ← node i
-  let compact := n.ty.isNone && n.needs.isEmpty && (n.typed matches _ :: _ :: _)
+  let compact := n.ty.isNone && (n.typed matches _ :: _ :: _)
   -- Replayed workers prepend fresh keys. A closed scalar prefix
   -- contributes just its selected type to the next operator, even
   -- when the next operand introduces another open worker.
   if !compact && (← get).exposed.head? == outer.head? then return i
-  if let .ok (some ty) := choose n then
+  match choose n with
+  | .ok (some ty) =>
     if ty.head.isScalar then
       if compact then write i {n with typed := [ty.head]}
       modify fun g => {g with exposed := outer}
+  | .ok none =>
+    -- With typed operands this can only be a run of predicates beside
+    -- an open number. Keep one constraint, not a Boolean destination.
+    if compact then write i {n with typed := [.boolean]}
+  | .error _ => pure ()
   return i
 
 private def Node.predicate (n : Node) :=

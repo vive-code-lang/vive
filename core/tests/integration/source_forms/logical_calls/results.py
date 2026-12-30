@@ -867,6 +867,29 @@ pub fn caller(k:word):word
                 assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
                 self.check_framed("sourceProgram")
 
+    def test_discarded_open_scalar_prefixes_keep_their_workers(self):
+        source = """record Twin<T> a:T b:T derive copy forget
+fn pass<T:integer>(edit fee:word, n:T):T
+  fee += T.bit_width
+  return n
+pub fn caller(k:word):word
+  fee := 0
+  other := Twin({peer}(7),{peer}(8))
+  _ := match k == 0
+    true => Twin(pass(edit fee,1), {prefix})
+    false => other
+  return fee
+"""
+        for prefix, fee in (
+                ("if k == 1 then true else (" * 8 + "1" + ")" * 8, 64),
+                (".(1) +% k" + " +% pass(edit fee,1) +% k" * 8, 576)):
+            fn = self.export(source.format(peer="word", prefix=prefix), [WORD], outputs=1)
+            assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
+            self.check_framed("sourceProgram")
+        self.source.write_text(source.format(peer="u8", prefix="if k == 1 then true else "
+                                             "(if k == 2 then true else 1)"))
+        self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+
     def test_discarded_conversion_uses_the_actual_numeric_context(self):
         source = """record Bill value:word extra:word=0 derive copy forget
 record Penny value:u8 extra:word=0 derive copy forget
