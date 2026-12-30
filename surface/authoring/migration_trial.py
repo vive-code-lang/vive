@@ -24,7 +24,7 @@ def disposer_preview(facade, invoke):
     true => rate(edit fee)
     false => u8(7)
   note(fee)"""
-    supplier = f"""opaque record Grain dispose via close item:word
+    supplier = f"""pub opaque record Grain dispose via close item:word
 opaque record Flour dispose via sift item:word
 extern c fn note(x:word) = grain_release
 fn rate<T:integer>(edit fee:word):T
@@ -45,9 +45,22 @@ method choose<P,S,T>(out?:word) ok = out err =
 bind choose<Choice,_,_> reserve
 fn bypass():word => 19
 bind choose<Choice,Flour,word> bypass
+bind choose<word,Flour,u8> bypass
 pub fn forward<T>():word => reserve<Grain,T>()
 pub fn selected<P>():word => choose<P,Grain,word>()
 pub fn overridden<P>():word => choose<P,Flour,word>()
+fn relay<P>():word => choose<P,Flour,u8>()
+bind relay<Choice> bypass
+pub fn guarded<P>():word => relay<P>()
+pub fn bounded<P:integer>():word => choose<P,Flour,u8>()
+method finish<P,A,B>(out?:word) ok = out err =
+fn done<A,B>():word => 19
+bind finish<Grain,_,_> done
+pub fn refined<P>():word
+  let cells:slots<P>
+  slots.init cells 1 ?
+  drop cells
+  return finish<P,word,word>()
 """
     files = {
         facade / 'vive.toml': (b'[package]\nname="facade"\nversion="1"\nlanguage="1"\n'
@@ -82,8 +95,14 @@ pub fn overridden<P>():word => choose<P,Flour,word>()
     workers = check(facade, [close])
     # Expose the open receiver without the direct path. The compatible
     # Choice implementation stores Grain, but the Flour override does not.
-    files[facade / 'lib.vive'] = b'pub import grain (Choice, selected, overridden)\n'
-    (facade / 'lib.vive').write_bytes(files[facade / 'lib.vive'])
+    exports = facade / 'lib.vive'
+    files[exports] = b'pub import grain (Choice, selected, overridden)\n'
+    exports.write_bytes(files[exports])
+    check(facade, [close])
+    # Only finish fixes the caller's P to Grain. Neither an overridden
+    # relay nor an integer receiver can use the Choice route to store Flour.
+    files[exports] = b'pub import grain (Grain, Choice, guarded, bounded, refined)\n'
+    exports.write_bytes(files[exports])
     check(facade, [close])
     return workers
 
