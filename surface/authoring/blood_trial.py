@@ -313,7 +313,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--vive', default='vive', type=executable)
     parser.add_argument('--blood', default='blood', type=executable)
-    parser.add_argument('--blood-release', choices=('0.0.26', '0.0.27'), default='0.0.26',
+    parser.add_argument('--blood-release', choices=('0.0.26', '0.0.27', '0.0.28'), default='0.0.26',
                         help='Require this compiler release; defaults to the original 0.0.26 control.')
     args = parser.parse_args()
     os.environ.update(BLOOD_TOOLCHAIN='local', BLOOD_OFFLINE='1')
