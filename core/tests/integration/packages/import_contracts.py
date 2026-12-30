@@ -2552,6 +2552,33 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
         verify(moved.replace("=> 7", f"=> pick<{other}>()"), "quote.requires now needs")
         invoke(client, error="no implementation for")
 
+    def removal(arguments, payload, instance):
+        base = tri.split("pub fn quote")[0].replace("pick<X,Y>", "pick<X>").replace(
+            "pick<word,bool>", f"pick<{instance}>").replace("pick<U,V>()", "pick<U>()").replace(
+            "Version<T,V,T>", "Version<T,V,V>")
+        base += "pub fn quote<R,A,B>(p:&R):word => "
+        calls = [f"Version.item<R,{args}>(p)" for args in arguments]
+        (client / "lib.vive").write_text(cell.replace("Cell(n)", f"Cell({payload},n,true)").replace(
+            "quote(&x)", f"quote<Cell<{instance},word,bool>,word,word>(&x)"))
+        before = base + " +% ".join(calls) + "\n"
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 9 * len(calls)
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        for index in range(len(calls)):
+            after = base + " +% ".join(calls[:index] + calls[index+1:]) + "\n"
+            verify(after)
+            assert invoke(client, "run", "--entry", "main")["result"] == 9 * (len(calls) - 1)
+            verify(after.replace("pick<U>()", "pick<K>()"), "quote.requires now needs")
+            invoke(client, error="no implementation for")
+
+    # Both positions can be written A or B. Which mixed term is present
+    # in the approval must not depend on which route is removed first.
+    removal(["Cell<A,B,bool>,A,B", "Cell<B,A,bool>,A,B"], "Cell(n,n,true)",
+            "Cell<word,word,bool>")
+    removal(["Cell<A,A,B>,A,B", "Cell<B,A,A>,A,B"], "Cell(n,n,n)",
+            "Cell<word,word,word>")
+
     # T is a constructor containing P. Either associated position can
     # fix P later. Neither position fixes the unrelated receiver tag.
     for shape, value, argument, target in [

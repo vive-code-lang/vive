@@ -114,48 +114,55 @@ def applies (prior next : Option (List ReadTrigger)) : Bool :=
 /-- Each entry application fixes one position of the local binder.
     Adding a default guard can name another position without changing
     the evidence already present for the first. -/
-private def coordinates (guards : List ProcInstance) : List (Ty × Ty) := Id.run do
-  if guards.tail.isEmpty then return []
+private def coordinates (guards : List ProcInstance) : List (Ty × Ty) × List ProcInstance := Id.run do
+  if guards.tail.isEmpty then return ([],guards)
   for scope in guards do
     let names := localParams scope.name scope.types.length
     unless scope.types == names.map Ty.var do continue
-    let mut fields := []
-    for g in guards do
-      unless g.name == scope.name && g.types.length == names.length do continue
-      let [field] := (scope.types.zip g.types).filter (fun (a,b) => a != b) | continue
-      -- Only caller terms are entry coordinates. A local reference
-      -- in a recursive default condition is not an assignment.
-      unless field.2.anyTerm scope.types.contains do fields := field :: fields
-    return fields
-  return []
+    let field? := fun (g : ProcInstance) => do
+      guard (g.name == scope.name && g.types.length == names.length)
+      let [field] := (scope.types.zip g.types).filter (fun (a,b) => a != b) | none
+      -- A local reference in a recursive default is not an assignment.
+      guard (!field.2.anyTerm scope.types.contains)
+      return field
+    return guards.foldl (init := ([],[])) fun (fields,conditions) g =>
+      match field? g with
+      | some field => (field :: fields,conditions)
+      | none => (fields,g :: conditions)
+  return ([],guards)
 
 inductive BindingFact where
   | method (name : String) (arity : Nat)
-  | component (position : List Nat) (shape : Ty)
+  | condition (application : ProcInstance)
+  | component (parameter : Option Ty) (position : List Nat) (shape : Ty)
   deriving DecidableEq
 
 /-- Keep every argument and constructor at its own path. A known local
     parameter also denotes the caller term at that path. Independent
     coordinates must not require a product of equivalent call tuples. -/
 def bindingForms (call : ProcInstance) (guards : List ProcInstance) : List BindingFact := Id.run do
-  let fields := coordinates guards
-  let mut facts := [BindingFact.method call.name call.types.length]
-  let mut pending := call.types.zipIdx.map fun (t,i) => ([i],t)
+  let (fields,conditions) := coordinates guards
+  let mut facts := BindingFact.method call.name call.types.length :: conditions.map BindingFact.condition
+  -- Default applications are actual conditions. Equivalent spellings
+  -- of one parameter are evidence about its shape, not separate calls.
+  -- Keep that evidence even for parameters used only by a condition.
+  let mut pending : List (Option Ty × List Nat × Ty) := fields.map fun (param,t) => (some param,[],t)
+  for t in call.types, i in [:call.types.length] do pending := (none,[i],t) :: pending
   repeat
-    let (path,t) :: rest := pending | break
+    let (param,path,t) :: rest := pending | break
     pending := rest
     let shape ← match t with
       | .named n args =>
-        for a in args, i in [:args.length] do pending := (i :: path,a) :: pending
+        for a in args, i in [:args.length] do pending := (param,i :: path,a) :: pending
         pure (Ty.named n (List.replicate args.length .word))
       | .var _ =>
         for (localTy,actual) in fields do
-          if localTy == t then pending := (path,actual) :: pending
+          if localTy == t then pending := (param,path,actual) :: pending
         pure t
       | _ =>
-        if let some a := t.inner? then pending := (0 :: path,a) :: pending
+        if let some a := t.inner? then pending := (param,0 :: path,a) :: pending
         pure (t.withInner .word)
-    facts := .component path shape :: facts
+    facts := .component param path shape :: facts
   return facts
 
 def covered (old : List Need) : Need → Bool
@@ -170,8 +177,7 @@ def covered (old : List Need) : Need → Bool
         | _ => false
   | .limit n => IntegerNeed.covered (old.filterMap limit?) n
   | .binding call gs => old.any fun
-    | .binding prior hs => hs.all gs.contains &&
-        (bindingForms prior hs).all (bindingForms call gs).contains
+    | .binding prior hs => (bindingForms prior hs).all (bindingForms call gs).contains
     | _ => false
   | .property k t gs => old.any fun
     | .property p u hs => t == u && provides p k && hs.all gs.contains
