@@ -284,6 +284,42 @@ pub fn main(k:word):word
   return fee
 ''', ['0'], fee, revised
 
+    for kind, method, fee, revised in [('open', 'rate', 67, refused), ('fixed', 'rate<u16>', 19, None)]:
+        yield f'delayed:{kind}', f'''record Row n:word derive copy forget
+variant Packet = Empty | Full row:Row derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee = T.bit_width +% self.n
+  return T(0)
+pub fn main(k:word):word
+  fee := 0
+  packet := Packet.Full(Row(3))
+  _ := match k == 0
+    false => word(7)
+    true =>
+      with edit packet as Full(held)?
+        yield packet.row.{method}(edit fee)
+  return fee
+''', ['0'], fee, revised
+
+    # The old parser could select the exposed child from the binding,
+    # but lost the very same path from the explicitly opened parent.
+    yield 'opened:exposed', '''record Row n:word derive copy forget
+record Inner row:Row derive copy forget
+record Wrap box(row):Inner derive copy forget
+variant Packet = Empty | Full payload:Wrap derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee = T.bit_width +% self.n
+  return T(0)
+pub fn main(k:word):word
+  fee := 0
+  packet := Packet.Full(Wrap(Inner(Row(3))))
+  with edit packet as Full(held)?
+    _ := match k == 0
+      true => packet.payload.row.rate<u16>(edit fee)
+      false => word(7)
+  return fee
+''', ['0'], ('S_NAME', 'unexpected qualified name', 'packet.payload.row.rate'), 19
+
     for kind, call in [('method', 'r.read(edit fee)'), ('function', 'Box_read(r,edit fee)')]:
         yield f'borrowed:{kind}', f'''record Box<T> item:T derive copy forget
 fn Box_read<T:integer>(self:&Box<T>,edit fee:word):T
