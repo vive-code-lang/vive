@@ -1071,6 +1071,15 @@ pub fn caller():word => apply<word>()
                             result = subprocess.check_output([VIVE, "run", self.source, "caller"])
                             self.assertEqual(json.loads(result), {"status": "ok", "result": 7})
 
+    def check_inspected_worker(self, body, target, allowed):
+        self.source.write_text(body + f"pub fn caller():word => {target}()\n")
+        line = body.count("\n") + 1
+        point = json.loads(subprocess.check_output([VIVE, "inspect", self.source, "caller", f"line:{line}"]))
+        call, = [site["call"] for site in point["sites"] if site["call"]]
+        for result in (point, call):
+            for field in ("isolated", "workerSafe"):
+                self.assertEqual(result["effects"][field], allowed)
+
     def test_worker_permission_selects_nested_storage_for_inspection_and_dormant_calls(self):
         source = """opaque record Marker dispose via cleanup item:word
 fn cleanup(x:word)
@@ -1084,13 +1093,7 @@ fn pair<P>():word => inner<P>()
 """
         for choice, allowed in (("word", False), ("Marker", True)):
             body = source.format(choice=choice)
-            self.source.write_text(body + "pub fn caller():word => pair<Marker>()\n")
-            line = body.count("\n") + 1
-            point = json.loads(subprocess.check_output([VIVE, "inspect", self.source, "caller", f"line:{line}"]))
-            call, = [site["call"] for site in point["sites"] if site["call"]]
-            for field in ("isolated", "workerSafe"):
-                self.assertEqual(point["effects"][field], allowed)
-                self.assertEqual(call["effects"][field], allowed)
+            self.check_inspected_worker(body, "pair<Marker>", allowed)
             self.source.write_text(body + """pub proc caller in out?:word ok out err -
   set out 1
   return ok
@@ -1105,15 +1108,47 @@ end
             else:
                 self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
 
+    def test_worker_permission_tracks_constants_behind_a_receiver(self):
+        body = """record Policy derive copy forget
+record Plain derive copy forget
+opaque record Marker dispose via cleanup item:word
+fn cleanup(x:word)
+  return
+fn inner<Q>():word
+  using cells := slots.init<Q>(1)
+  return 5
+fn idle<Q>():word => 9
+method pick<R,Q>(out?:word) ok = out err =
+bind pick<Policy,_> inner
+bind pick<Plain,_> idle
+fn relay<R>():word => pick<R,Marker>()
+"""
+        for receiver, allowed in (("Policy", False), ("Plain", True)):
+            target = f"relay<{receiver}>"
+            self.check_inspected_worker(body, target, allowed)
+            self.source.write_text(body + f"""pub fn caller():word
+  isolated invoke {target}(out)?
+  return out
+""")
+            if allowed:
+                result = subprocess.check_output([VIVE, "run", self.source, "caller"])
+                self.assertEqual(json.loads(result), {"status": "ok", "result": 9})
+            else:
+                self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
+
     def test_worker_permission_skips_dormant_dispatch_without_storage(self):
         self.source.write_text("""opaque record Marker dispose via close item:word
 fn close(x:word)
   return
-fn query<X>():word => 7
+fn query<X,Y>():word
+  using cells := slots.init<Y>(1)
+  return 7
 fn exact():word => 2
-bind query<word> exact
+bind query<word,u8> exact
+bind query<word,Marker> exact
+fn closed<T>():word => query<T,Marker>()
 fn step<A,B,C,D,E,F,G,H,I,J,K,L>(n:word):word
-  if n == 0 return query<A>()
+  if n == 0 return query<A,u8>() +% closed<word>()
   return step<B,C,D,E,F,G,H,I,J,K,L,A>(n - 1) +% step<B,A,C,D,E,F,G,H,I,J,K,L>(n - 1)
 pub proc caller in n:word answer?:word ok answer err -
   set answer 1

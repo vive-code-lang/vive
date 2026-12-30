@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Reachable.Fold
+import Vive.Analysis.Worklist
 import Vive.Core.CallEffects.Faults
 import Vive.Core.CallEffects.Methods
 import Vive.Core.CallEffects.Storage
@@ -35,6 +35,31 @@ private def application (methods : MethodLookup) (possible : Bool)
     return w
   | .exact _ | .missing => none
 
+/-- A symbolic receiver has no selected implementation yet. For the
+    possible-flow graph, follow its registered workers at their actual
+    arity: a receiver consumes the first argument, a family unpacks it.
+    Exact bindings never forward parameters. -/
+private def alternatives (methods : MethodLookup) (possible : Bool)
+    (i : ProcInstance) : List ProcInstance := Id.run do
+  if let some w := application methods possible i then return [w]
+  unless possible do return []
+  let receiver :: rest := i.types | return []
+  let some b := methods.lookup i.name | return []
+  if b.hasDefault || i.types.all TypeGrowth.isGround then return []
+  let mut workers := []
+  for (key,name) in b.receivers do
+    if TypeGrowth.isGround receiver && receiver != key then continue
+    if (methods.target? name rest).isNone then
+      workers := ProcInstance.mk name rest :: workers
+  for (name,f) in b.families do
+    let args ← match receiver with
+      | .named n args => if n == name then pure args else continue
+      | .var _ => pure (f.params.map fun _ => receiver)
+      | _ => continue
+    if (methods.target? f.target args).isNone then
+      workers := ProcInstance.mk f.target args :: workers
+  return workers
+
 private abbrev Parameter := String × String
 
 /-- A parameter matters if it occurs in a frame, or flows to such a
@@ -42,7 +67,7 @@ private abbrev Parameter := String × String
     permutations visit formals, never the product of their actual types. -/
 private def project (workers : List CheckedProc) (methods : MethodLookup) (possible : Bool) :
     String → List Ty → List Ty := Id.run do
-  let select := application methods possible
+  let select := alternatives methods possible
   let params := Std.HashMap.ofList (workers.map fun q => (q.decl.name,q.decl.params))
   let mut slots : List Parameter := []
   let mut calls : List (Parameter × Parameter) := []
@@ -53,19 +78,19 @@ private def project (workers : List CheckedProc) (methods : MethodLookup) (possi
         slots := (q.decl.name,n) :: slots
     -- Collection itself propagates a body-flow failure to the caller.
     for (name,ts) in q.callSites.toOption.getD [] do
-      let some w := select ⟨name,ts⟩ | continue
-      for arg in w.types, formal in params.getD w.name [] do
-        for (n,_) in TypeGrowth.variables arg do
-          calls := ((q.decl.name,n),(w.name,formal)) :: calls
+      for w in select ⟨name,ts⟩ do
+        for arg in w.types, formal in params.getD w.name [] do
+          for (n,_) in TypeGrowth.variables arg do
+            calls := ((q.decl.name,n),(w.name,formal)) :: calls
   let needed := Dependents.members calls slots
-  return fun name ts => Id.run do
-    let some w := select ⟨name,ts⟩ | return []
-    return ((params.getD w.name []).zip w.types).filterMap fun (n,t) =>
+  return fun name ts => (select ⟨name,ts⟩).flatMap fun w =>
+    ((params.getD w.name []).zip w.types).filterMap fun (n,t) =>
       if needed.contains (w.name,n) then some t else none
 
 private structure Choices where
   variableCalls : Std.HashSet String
   constants : Std.HashSet String
+  carries : String → List Ty → Bool
   children : Std.HashMap String (List String × List (String × List Ty))
 
 /-- An exact override can interrupt parameter flow. Record which
@@ -76,41 +101,48 @@ private def choices (workers : List CheckedProc) (bindings : MethodTable)
   let mut edges := (Methods.collect bindings).2
   let mut children : Std.HashMap String (List String × List (String × List Ty)) := {}
   let mut sources := []
-  let mut frames := []
   let possible := deferredIndex fun _ => project workers methods true
+  let carries := fun name (ts : List Ty) => ts.any native && (possible.get name ts).any native
   for q in workers do
     if q.decl.params.isEmpty then continue
     let n := q.decl.name
-    if q.decl.slots.any (fun slot => !TypeGrowth.isGround slot.ty) then
-      frames := n :: frames
-    let sites := (q.callSites.toOption.getD []).filter (!·.2.isEmpty)
+    -- The local declaration check settles closed sites once, including
+    -- any constants hidden behind their selected implementations.
+    let sites := (q.callSites.toOption.getD []).filter (!·.2.all TypeGrowth.isGround)
     if sites.isEmpty then continue
     children := children.insert n (q.decl.params,sites)
     for (name,ts) in sites do
       edges := (n,name) :: edges
-      if ts.any native && (possible.get name ts).any native then
-        sources := n :: sources
-  -- A selector with no path to a parameterized slot cannot change
-  -- storage, even if its caller permutes every argument recursively.
-  let stores := Dependents.members edges frames
-  let varying := (Methods.choices bindings).filter stores.contains
-  return ⟨Dependents.members edges varying,Dependents.members edges sources,children⟩
+      if carries name ts then sources := n :: sources
+  return ⟨Dependents.members edges (Methods.choices bindings),
+          Dependents.members edges sources,carries,children⟩
+
+/-- A native argument matters only if that position can feed storage.
+    Other parameters, even those of a stored sibling, are not a reason
+    to specialize recursive permutations. -/
+private def Choices.relevant (routes : Choices) (i : ProcInstance) :=
+  routes.constants.contains i.name || routes.carries i.name i.types
 
 /-- Replay only a narrowed dispatch path. A fixed subtree already
     projects its relevant formals; no concrete walk is needed there.
     Never enter unrelated calls just because a generic has an override. -/
 private def selected (routes : Choices) (methods : MethodLookup) (native : Ty → Bool)
     (fixed : String → List Ty → List Ty) (root : ProcInstance) : List Ty :=
-  let next : ProcInstance → Result (List ProcInstance) := fun i => .ok <| Id.run do
-    unless routes.variableCalls.contains i.name do return []
-    let some (params,sites) := routes.children[i.name]? | return []
+  let start : Std.HashSet ProcInstance × List Ty := ({},[])
+  let result := Analysis.Worklist.run [root] start fun i rest (seen,_) => do
+    if seen.contains i then return (rest,(seen,[]))
+    -- One actual slot suffices to exclude the worker. Do not expand
+    -- the rest of a recursive frontier after finding that witness.
+    if let some t := (fixed i.name i.types).find? native then return ([],(seen,[t]))
+    unless routes.variableCalls.contains i.name do return (rest,(seen,[]))
+    let some (params,sites) := routes.children[i.name]? | return (rest,(seen,[]))
     let env := params.zip i.types
-    return sites.filterMap fun (name,ts) => do
+    let children := sites.filterMap fun (name,ts) => do
       let child ← application methods false (.ofCall name ts env)
-      guard (child.types.any native || routes.constants.contains child.name)
+      guard (routes.relevant child)
       return child
-  (Analysis.Reachable.collectFromRoots [root] id next fun i =>
-    (fixed i.name i.types).filter native).toOption.getD []
+    return (children ++ rest,(seen.insert i,[]))
+  (result.toOption.map Prod.snd).getD []
 
 def index (records : List Record) (workers : List CheckedProc) (bindings : MethodTable) : Index :=
   let providers := resolve records
@@ -124,7 +156,7 @@ def index (records : List Record) (workers : List CheckedProc) (bindings : Metho
     let args := fixed.get n ts
     if bindings.isEmpty || args.any native || !ts.all TypeGrowth.isGround then return args
     let some root := application methods false ⟨n,ts⟩ | return []
-    unless routes.get.variableCalls.contains root.name do return args
+    unless routes.get.variableCalls.contains root.name && routes.get.relevant root do return args
     return selected routes.get methods native fixed.get root
   ⟨providers,inputs,pending⟩
 
