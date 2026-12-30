@@ -172,11 +172,17 @@ def YieldRole.hint (r : YieldRole) : YieldHint :=
 
 def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Array Expr)
     (actual : Nat → m (Option String)) : m (Array YieldHint) := do
-  let roles ← h.fixedResults (← h.yieldRoles c args) actual
-  let hints := roles.toArray.map YieldRole.hint
-  unless hints.any (·.ty?.isNone) do return hints
-  let some graph ← h.yieldGraph? c args | return hints
-  return (hints.zip graph).map fun (hint,node?) =>
+  let roles ← h.yieldRoles c args
+  unless roles.any (·.ty?.isNone) do return roles.toArray.map YieldRole.hint
+  let graph ← h.yieldGraph? c args
+  -- Share only equalities established by this call's inputs. Apply
+  -- retained place constraints to the resulting worker parameters.
+  let aliases := graph.elim [] (·.aliases)
+  let roles := if aliases.isEmpty then roles else roles.map fun r =>
+    {r with openType? := r.openType?.map (·.subst aliases)}
+  let hints := (← h.fixedResults roles actual).toArray.map YieldRole.hint
+  let some g := graph | return hints
+  return (hints.zip g.nodes).map fun (hint,node?) =>
     if hint.ty?.isSome then hint else {hint with node?}
 
 private def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) : Except String (Option String) := do

@@ -741,6 +741,39 @@ pub fn caller(k:word):word
             assert [observe(fn, k) for k in (0, 1)] == [(1,), (2,)]
             self.check_framed("sourceProgram")
 
+    def test_discarded_forward_uses_input_equalities_not_equal_widths(self):
+        source = """record Pair<T,U> first:T second:U derive copy forget
+fn mirror<V:integer>(edit paid:word):Pair<V,V>
+  paid = V.bit_width
+  return Pair(1,2)
+fn separate<V:integer,W:integer>(edit paid:word):Pair<V,W>
+  paid = V.bit_width
+  return Pair(1,2)
+fn split<T:integer,U:integer>(row:Pair<T,U>) -> a:T b:U
+  return row.first, row.second
+pub fn caller(k:word):word
+  paid := 0
+  _ kept := match k == 0
+{arms}
+  return 100 *% paid +% word(kept)
+"""
+        for order in (1, -1):
+            for item, peer, paid in (
+                    ("mirror", "u8(1), u8(2)", 8),
+                    ("mirror", "u8(1), word(2)", 64),
+                    ("mirror", "word(1), u8(2)", None),
+                    ("separate", "u8(1), u8(2)", None),
+                    ("separate<u8,u8>", "word(1), u8(2)", 8)):
+                arms = [f"    true => split({item}(edit paid))", f"    false => {peer}"]
+                text = source.format(arms="\n".join(arms[::order]))
+                if paid is None:
+                    self.source.write_text(text)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                else:
+                    fn = self.export(text, [WORD], outputs=1)
+                    self.assertEqual([observe(fn, k) for k in (0, 1)], [(100 * paid + 2,), (2,)])
+                    self.check_framed("sourceProgram")
+
     def test_discarded_product_compares_only_worker_parameters(self):
         source = """record Cell<T> data:T derive copy forget
 record Box<T> item:T derive copy forget

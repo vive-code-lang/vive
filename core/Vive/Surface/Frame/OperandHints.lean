@@ -978,15 +978,15 @@ def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
 /-- Project individual results from one input graph. An unresolved
     conversion in one parameter cannot take a default from another. -/
 def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Array Expr) :
-    m (Option (Array (Option TypeNet.Producer))) := do
+    m (Option TypeNet.Projections) := do
   let some slots := h.writtenOperands? c.frame.logical c.inputs (·.name) args.toList | return none
   let some row ← h.inputProducers c slots (fun mode (e,_) =>
     h.network (if mode matches .value then .selected else mode) e) | return none
   let graph := bindInputs c row
   let types := c.successResults.toArray.map fun f => f.type.bind (h.calls.formalType? c)
   if (c.typeParams matches [_]) && (row matches [] | [_]) then
-    return some (types.map fun t => t.map fun ty => do TypeNet.term (← graph) ty)
-  return some (TypeNet.projections graph types)
+    return some {nodes := types.map fun t => t.map fun ty => do TypeNet.term (← graph) ty}
+  return TypeNet.projections graph types
 
 private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))
     (outputs : List (Source.Formal × Option String) := []) :

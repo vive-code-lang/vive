@@ -589,16 +589,32 @@ def suppliedField? (shapes : RecordShapes) (value : Producer) : Option FieldValu
   let (out,g) <- resolve value
   return .supplied out g (guardFor? shapes out g)
 
-/-- All outputs of a forwarded worker start from the same inputs.
-    Copy only the constraints reachable from the requested output. -/
-def projections (inputs : Build Bindings) (types : Array (Option Ty)) : Array (Option Producer) :=
-  let snapshot := deferredIndex fun _ => resolve do
+/-- A single input can equate different formals of a forwarding call.
+    Keep those identities when projecting its outputs independently:
+    `Pair<V,V>` supplied to `Pair<T,U>` makes T and U one parameter.
+    Equal defaults or widths alone do not create an equation. -/
+private def inputAliases (args : Bindings) (nodes : Array Node) : TypeBindings.Env := Id.run do
+  if args.size < 2 then return []
+  let mut names : Std.HashMap Key String := {}
+  let mut aliases := []
+  for (name,key) in args do
+    let k := leader nodes key
+    if let some p := names[k]? then aliases := (name,Ty.var p) :: aliases
+    else names := names.insert k name
+  return aliases
+
+structure Projections where
+  nodes : Array (Option Producer)
+  aliases : TypeBindings.Env := []
+
+/-- Resolve one input graph. Replay only the constraints reachable
+    from the requested output, without defaulting any other output. -/
+def projections (inputs : Build Bindings) (types : Array (Option Ty)) : Option Projections := do
+  let ((args,keys),g) ← resolve do
     let args ← inputs
-    types.mapM fun t => t.mapM (term args)
-  types.mapIdx fun i t => t.map fun _ net => do
-    let (keys,g) ← snapshot.get
-    let key := keys[i]!.get!
-    (← replay g.nodes (leader g.nodes key)) net
+    return (args,← types.mapM fun t => t.mapM (term args))
+  let nodes := keys.map fun key => key.bind fun k => replay g.nodes (leader g.nodes k)
+  return ⟨nodes,inputAliases args g.nodes⟩
 
 /-- Positions sharing an open parameter in one arm remain linked
     through all other arms. Parameter names are local to each arm. -/
