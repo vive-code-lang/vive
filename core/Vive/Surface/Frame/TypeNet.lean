@@ -593,17 +593,17 @@ def suppliedField? (shapes : RecordShapes) (value : Producer) : Option FieldValu
   let (out,g) <- resolve value
   return .supplied out g (guardFor? shapes out g)
 
-/-- Reconstruct the shapes shared by inputs without closing their leaves.
-    Passing Pair<V,Cell<V>> to Pair<T,U> makes U = Cell<T>. A leaf that
-    has no top-level formal gets a row-local name, never the spelling of
-    an outer parameter. Equal defaults do not introduce equations. -/
+/-- Preserve supplied leaves without choosing defaults for open ones.
+    Passing Pair<V,Cell<V>> to Pair<T,U> makes U = Cell<T>. A variable
+    without a top-level formal gets a row-local name, never the spelling
+    of an outer parameter. Equal defaults do not introduce equations. -/
 private def inputAliases (args : Bindings) (nodes : Array Node) : Option TypeBindings.Env := do
   if args.size < 2 then return []
   let entries := args.toList
   let names := Std.HashMap.ofList <| entries.map fun (name,k) => (leader nodes k,name)
   let types ← (assembleWith nodes (entries.map Prod.snd) fun k n => do
-    if let some t := n.ty then
-      if !t.args.isEmpty then return t
+    if let some t ← choose n then
+      unless t.head matches .var _ do return t
     let name := names[k]?.getD s!"#input{k}"
     return {head := .var name}).toOption
   return (entries.zip types).filterMap fun ((name,_),t) =>

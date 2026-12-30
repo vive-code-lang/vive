@@ -793,8 +793,12 @@ pub fn caller(k:word):word
   return 100 *% paid +% word(kept.data)
 """
         for order in (1, -1):
-            for worker, width in (("mirror", 8), ("separate<word,u8>", 64), ("separate", None)):
-                arms = [f"    true => split({worker}(edit paid))", "    false => u8(1), other"]
+            for worker, peer, width in (
+                ("mirror", "u8", 8), ("mirror", "word", 8),
+                ("separate<word,u8>", "u8", 64), ("separate<word>", "u8", 64),
+                ("separate<u8>", "word", 8), ("separate", "u8", None),
+            ):
+                arms = [f"    true => split({worker}(edit paid))", f"    false => {peer}(1), other"]
                 text = source.format(arms="\n".join(arms[::order]))
                 if width is None:
                     self.source.write_text(text)

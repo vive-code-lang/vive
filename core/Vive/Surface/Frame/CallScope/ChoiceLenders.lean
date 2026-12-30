@@ -18,17 +18,34 @@ private def openParameter (ty : Option Core.Ty) : Option String := do
   let .var name := (← ty).referent | none
   return name
 
-def OperandContext.yieldRoles (h : OperandContext m) (c : Callable) (args : Array Expr) : m (List YieldRole) := do
+/-- Planning and emission must agree on the input equations before
+    either reader sees a widened destination for a scalar result. -/
+private def OperandContext.yieldEvidence (h : OperandContext m) (c : Callable) (args : Array Expr) :
+    m (List YieldRole × Option TypeNet.Projections) := do
   let chosen ← h.yieldCall c args.toList
   let refused := Std.HashSet.ofList (chosen.failureResults.map (·.name))
   let results := chosen.successResults
   -- Until an output is known, keep the worker formal in its own scope.
   let formals := if chosen.typeParams.isEmpty || chosen.typeParams == c.typeParams then results else c.successResults
-  return results.zipWith (fun f formal =>
+  let roles : List YieldRole := results.zipWith (fun f formal =>
     let hint := chosen.inputHint f
     let ty := if hint.isSome then f.type.bind (h.calls.formalType? chosen)
       else formal.type.bind (h.calls.formalType? c)
     ⟨ty matches some (.ref _),refused.contains f.name,hint,if hint.isNone then ty else none⟩) formals
+  unless roles.any (·.ty?.isNone) do return (roles,none)
+  let graph ← h.yieldGraph? c args
+  let aliases := graph.elim [] (·.aliases)
+  if aliases.isEmpty then return (roles,graph)
+  let projected := roles.map fun r => Id.run do
+    let some formal := r.openType? | return r
+    let ty := formal.subst aliases
+    if Core.TypeGrowth.isGround ty then
+      return {r with ty? := some (h.calls.spelling ty),openType? := none,loan := ty matches .ref _}
+    return {r with openType? := some ty}
+  return (projected,graph)
+
+def OperandContext.yieldRoles (h : OperandContext m) (c : Callable) (args : Array Expr) : m (List YieldRole) := do
+  return (← h.yieldEvidence c args).1
 
 /-- A destination shared with refusal and the fields of a structured
     result keep their declared types on publication. They can fix an
@@ -172,14 +189,8 @@ def YieldRole.hint (r : YieldRole) : YieldHint :=
 
 def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Array Expr)
     (actual : Nat → m (Option String)) : m (Array YieldHint) := do
-  let roles ← h.yieldRoles c args
+  let (roles,graph) ← h.yieldEvidence c args
   unless roles.any (·.ty?.isNone) do return roles.toArray.map YieldRole.hint
-  let graph ← h.yieldGraph? c args
-  -- Share only equalities established by this call's inputs. Apply
-  -- retained place constraints to the resulting worker parameters.
-  let aliases := graph.elim [] (·.aliases)
-  let roles := if aliases.isEmpty then roles else roles.map fun r =>
-    {r with openType? := r.openType?.map (·.subst aliases)}
   let hints := (← h.fixedResults roles actual).toArray.map YieldRole.hint
   let some g := graph | return hints
   return (hints.zip g.nodes).map fun (hint,node?) =>
