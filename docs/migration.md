@@ -435,6 +435,13 @@ widening the choice to `word` does not change that worker. Likewise,
 `if p then pick() else true` can fix `pick<bool>()` within one arm
 without using the other arm's discarded value.
 
+In a discarded `Pair(rate(edit paid) +% u8(1), 1)`, the byte operand
+fixes the eight-bit worker. A peer may still give the second field a
+type. Replacing `u8(1)` with `1` leaves the first calculation at its
+`word` default. If a peer would narrow it, name the worker explicitly.
+In `(rate(edit paid) == u16(5)) +% 1`, the comparison selects the
+16-bit worker regardless of the width of the sum.
+
 With `_:word := match ...`, the same unpinned call now selects the
 64-bit worker even beside a byte. Pin `rate<u8>(edit paid)` if the
 eight-bit charge was intended. In `_ kept:word := match ...`, `kept`

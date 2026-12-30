@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "34f2f7b76956a8a0b5ef3a4b02011cb24568c350",
+  "reviewed_commit": "53aa4a8a92f1237ad79b3e4875a145276b0a4d04",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Preserve scalar workers fixed by inputs, implementation selection or local choices before widening a discard. Keep shift counts independent. Include implicit and indexed method receivers in forwarded row evidence. Resolve authored slice selectors and retain checked bodies across opaque aliases. No change to Core instructions, the package format or the draft pair.",
+  "review_reason": "Review 34f2f7b769..53aa4a8a92: preserve local arithmetic, comparison and shift widths while checking discarded product workers, not unrelated fields. Select local handlers by authored header, not adapter order. Both corrections enforce draft 523 without new syntax, Core instructions or package changes.",
   "paths": [
     ".github/workflows/",
     "Makefile",

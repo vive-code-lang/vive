@@ -41,13 +41,17 @@ This draft does not lock language 1 or change the native ABI.
 Corrections within draft 523 enforce these rules without changing Core
 instructions or the package format. Scalar storage may widen after an
 input, an associated type, a local choice or a retained field fixes the
-worker. A shift count is independent of the result's width. A forwarded
+worker. A shift count and a comparison's operands are independent of the
+result's width. In a fresh product a peer can type a separate field,
+but cannot specialize the discarded worker. A forwarded
 method result uses its receiver for both execution and source-frame
 checking. A primitive can read an imported word
 without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
 keeps separate declaration sites, including a type and a code family
-with the same name. Migration follows reexports, checked record layouts
+with the same name. `vive show` with `FILE#NAME` selects the declared
+edit handler rather than a generated adapter that calls it.
+Migration follows reexports, checked record layouts
 and private dispatch targets by type tuple, not just worker bodies.
 
 ## Draft 522 / contract 534 — Check frame ownership before a call copies or lends a place
@@ -12705,3 +12709,5 @@ Interface review at `d7788e2f0bc22d237057ce87449a5e487642ffcf`: Review draft 523
 Interface review at `039e51054899f45e944cf8d93717db1c77ee7ecf`: Review 039e510548: typed all-discard arms receive the written width, nested open workers reject peer evidence, and the correspondence checker agrees. Repair discovery preserves distinct headers. Checked review follows reexports, slice principals and selected layouts; no Core storage or package encoding change.
 
 Interface review at `34f2f7b76956a8a0b5ef3a4b02011cb24568c350`: Preserve scalar workers fixed by inputs, implementation selection or local choices before widening a discard. Keep shift counts independent. Include implicit and indexed method receivers in forwarded row evidence. Resolve authored slice selectors and retain checked bodies across opaque aliases. No change to Core instructions, the package format or the draft pair.
+
+Interface review at `53aa4a8a92f1237ad79b3e4875a145276b0a4d04`: Review 34f2f7b769..53aa4a8a92: preserve local arithmetic, comparison and shift widths while checking discarded product workers, not unrelated fields. Select local handlers by authored header, not adapter order. Both corrections enforce draft 523 without new syntax, Core instructions or package changes.
