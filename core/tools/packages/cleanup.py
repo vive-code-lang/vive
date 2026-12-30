@@ -3,7 +3,7 @@
 from collections import defaultdict
 from typing import NamedTuple
 
-from .applications import FamilyBudget, canonical, conditions, routes, variables
+from .applications import FamilyBudget, associated_bindings, canonical, conditions, routes, variables
 from .images import selected_workers
 
 
@@ -200,6 +200,26 @@ class _Search:
         # Saturate ordinary calls before dispatching. Siblings share the
         # same variables regardless of the order of sites in the body.
         pending = list(state.sites.items())
+        claims = [(role, site) for role, site in pending if role[1] == 'associated']
+        if len(claims) > 1:
+            # A later dispatch may have identified two previously distinct
+            # receivers. Propagate their equations to every pending observer
+            # before forgetting a completed component, even the last one.
+            bindings = associated_bindings(((self.members[n]['signature'], ts)
+                                            for (n, _, ts), _ in claims), self.budget)
+            if bindings is None:
+                state.branches.append(set())
+                return
+            if bindings:
+                self.budget.reserve(sum(1 + len(role[2]) for role in state.sites))
+                apply = self.budget.substitute(bindings)
+                valid = conditions(self.records, state.bounds, state.excluded, apply, self.budget)
+                if valid is None:
+                    state.branches.append(set())
+                    return
+                tasks = [((n, mode, tuple(map(apply, ts))), site) for (n, mode, ts), site in pending]
+                state.branches.append({self.enter(tasks, *valid)})
+                return
         correlated = any(mode != 'stored' and name in self.dispatch for name, mode, _ in state.sites)
         bounds = set(state.bounds)
         calls, observers = [], []
@@ -232,6 +252,8 @@ class _Search:
                     select(hook, site)
 
         for (name, mode, types), site in pending:
+            if mode == 'associated':
+                continue
             if mode == 'stored':
                 observe(name, types, site)
             elif mode == 'call' and name in self.methods:
@@ -271,8 +293,13 @@ class _Search:
                 state.branches.append(set())
                 return
             bounds, excluded = valid
+        # Claims connect a receiver to all its associated operands but
+        # do not themselves select a worker or initiate another dispatch.
+        calls.extend(claims)
         for group in _groups(calls, observers, excluded):
-            (name, _, types), site = group[0]
+            (name, mode, types), site = group[0]
+            if mode == 'associated':
+                continue
             alternatives = set()
             state.branches.append(alternatives)
             width = 1 + sum(len(role[2]) for role, _ in group)
@@ -284,7 +311,10 @@ class _Search:
                 valid = conditions(self.records, bounds | {('client', types[0])}, excluded,
                                    self.budget.substitute({}), self.budget)
                 if valid is not None:
-                    alternatives.add(self.enter(group[1:], *valid))
+                    tasks = group[1:]
+                    if tasks and len(types) > 1 and self.members[name]['signature']['interfaceMember']:
+                        tasks.append(((name, 'associated', types), site))
+                    alternatives.add(self.enter(tasks, *valid))
 
             for target, args, bindings, guards in routes(self.methods[name], types, self.budget, bounds):
                 # Reserve before propagating a choice across the frontier.

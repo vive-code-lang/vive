@@ -545,21 +545,64 @@ pub fn second<P,Q>():word => approve<Q>() +% choose<P,Grain,Q>()
 pub fn blocked<P,Q>():word => ordinary<Q>() +% choose<P,Spare,Q>()
 ''', 'Choice, permit, approve, ordinary, first, second, blocked', ['reserve', 'choose', 'first', 'second'])
 
-        client = self.work / 'client'
-        client.mkdir()
-        (client / 'lib.vive').write_text('''import shop (Choice, permit, approve, first, second)
+        self.check_storage_client('''import shop (Choice, permit, approve, first, second)
 record Buyer derive copy forget
 fn consent():word => 1
 bind permit<Buyer> consent
 bind approve<Buyer> consent
 pub fn buy():word => first<Choice,Buyer>() +% second<Choice,Buyer>()
-''')
+''', 40)
+
+    def check_storage_client(self, source, expected):
+        client = self.work / 'client'
+        client.mkdir()
+        (client / 'lib.vive').write_text(source)
         for dependency in ('"../new"', '{artifact="../new/shop.vpkg"}'):
             with self.subTest(dependency=dependency):
                 (client / 'vive.toml').write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
                                                   f'[dependencies]\nshop={dependency}\n')
                 self.assertEqual(self.driver('run', 'cache', '--entry', 'buy', '--inputs', root=client),
-                                 {'status': 'ok', 'result': 40})
+                                 {'status': 'ok', 'result': expected})
+
+    def test_client_interface_members_agree_on_associated_storage(self):
+        # Both repetitions and sibling members imply T = Grain. The
+        # unrelated Offer can still associate word with that same buyer.
+        # The private relay delays the second Store use until dispatch.
+        self.check_open_storage('''pub interface Store<Item>
+  fn prepare(self:&Self):word
+  fn price(self:&Self):word
+pub interface Offer<Item>
+  fn quote(self:&Self):word
+record Choice derive copy forget
+fn bypass(p:&Choice):word => 0
+fn relay<P>(p:&P):word => Store.price<P,Grain>(p)
+bind relay<Choice> bypass
+pub fn repeated<P,T>(p:&P):word
+  _ := Store.prepare<P,T>(p)
+  _ := Store.prepare<P,Grain>(p)
+  return reserve<T,word>()
+pub fn siblings<P,T>(p:&P):word
+  _ := Store.prepare<P,T>(p)
+  _ := Offer.quote<P,word>(p)
+  _ := relay<P>(p)
+  return reserve<T,word>()
+pub fn blocked<P>(p:&P):word
+  _ := Store.prepare<P,u8>(p)
+  _ := Store.price<P,word>(p)
+  return reserve<Spare,word>()
+''', 'Grain, Store, Offer, repeated, siblings, blocked', ['reserve', 'repeated', 'siblings'], public_grain=True)
+        self.check_storage_client('''import shop (Grain, Store, Offer, repeated, siblings)
+record Buyer amount:word derive copy forget
+fn cost(self:&Buyer):word => self.amount
+impl Store<Grain> for Buyer
+  prepare = cost
+  price = cost
+impl Offer<word> for Buyer
+  quote = cost
+pub fn buy():word
+  buyer := Buyer(3)
+  return repeated<Buyer,Grain>(&buyer) +% siblings<Buyer,Grain>(&buyer)
+''', 38)
 
     def test_open_receiver_excludes_an_overridden_caller_tuple(self):
         # Only Choice can select reserve. It skips relay's body but

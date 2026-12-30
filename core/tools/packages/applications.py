@@ -165,6 +165,20 @@ def _solve(left, right, budget):
     return {var: fixed[var] for var in links}
 
 
+def associated_bindings(claims, budget):
+    """One associated tuple per interface and receiver, across all its methods."""
+    known = {}
+    left, right = [], []
+    for sig, types in claims:
+        key = sig['origin'], sig['interfaceMember']['protocol'], types[0]
+        prior = known.setdefault(key, types)
+        if prior != types:
+            budget.reserve(len(types))
+            left.extend(prior[1:])
+            right.extend(types[1:])
+    return _solve(left, right, budget) if left else {}
+
+
 def _bounds(records, requirements, budget):
     """Reduce declared bounds to the parameters observed by Core.Property.step."""
     pending = list(requirements)
