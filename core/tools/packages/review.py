@@ -7,8 +7,8 @@ import time
 from .admission import sources_current
 from .build import Session
 from .cache import Store, file_stamps, files_current, stamp
-from .contracts import public_workers
-from .images import bounded_worker
+from .contracts import issuing_file, public_workers
+from .images import bounded_worker, method_targets
 from .manifest import resolve
 
 
@@ -41,8 +41,16 @@ def review_roots(project):
     own = project.images.header(root)
     modules = [m for m in own.get("logical", {}).values() if m["package"] == root.identity]
     roots = public_workers(project, modules)
-    roots.update(m["signature"]["name"] for m in own["members"])
-    roots.update(name for name, _ in own["methods"])
+    # A packed unit contains the entire supplier graph. Embedding a
+    # dependency neither exports its other entries nor makes them callers.
+    prefix = root.identity + "/"
+    local = {sig["name"] for m in own["members"]
+             if issuing_file(sig := m["signature"]).startswith(prefix)}
+    roots.update(local)
+    # A local registration can implement an imported method even when
+    # no local body calls it. Packed registrations have merged by method.
+    roots.update(name for name, bindings in own["methods"]
+                 if not root.binary or any(n in local for n in method_targets(bindings)))
 
     # A slice's published symbol names the source, not the checked worker.
     principals = {s["source"]["name"]: bounded_worker(s)

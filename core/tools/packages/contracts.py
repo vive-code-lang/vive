@@ -13,6 +13,11 @@ def signatures(image):
     yield from (s["source"] for s in image["slices"])
 
 
+def issuing_file(sig):
+    """Instantiated declarations can originate in a supplier's template."""
+    return sig.get("issuedIn") or sig["origin"]
+
+
 def local_signatures(image, label, file=None):
     """Match authored declarations, not adapters sharing their source location."""
     declarations = set()
@@ -31,7 +36,7 @@ def local_signatures(image, label, file=None):
     # worker's start slots (Core.ExclusiveSlices.namedChildren).
     adapters = {name for s in image["slices"] for _, name in s["entries"]}
     for sig in signatures(image):
-        issuer = sig.get("issuedIn") or sig["origin"]
+        issuer = issuing_file(sig)
         if file is not None and issuer != file:
             continue
         source = sig["sourceName"]

@@ -336,6 +336,17 @@ pub fn main():word
                 self.assertEqual(change['callers'], report['changed_workers'])
                 self.assertTrue(change['code'])
 
+    def test_packing_does_not_add_unexported_supplier_roots(self):
+        for root, delta in ((self.old, 1), (self.new, 2)):
+            _prices(root, 'pub fn price(x:word):word => x\n'
+                    f'pub fn hidden(x:word):word => price(x) +% {delta}\n',
+                    'pub import prices (price)\n')
+            self.driver('pack', 'cache', '--body', '*', '-o', root / 'shop.vpkg', root=root)
+        for old, new in ((self.old, self.new), (self.old / 'shop.vpkg', self.new / 'shop.vpkg')):
+            report = review(old, new, explain_steps=True)
+            self.assertEqual(report['changed_workers'], [])
+            self.assertEqual(report['changed_steps'], [])
+
     def test_reexported_type_tracks_only_its_inherent_workers(self):
         for root, extra in ((self.old, ''), (self.new, ' +% 1')):
             _prices(root, 'pub record Box n:word derive copy forget\n'

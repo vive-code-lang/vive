@@ -4,6 +4,8 @@ from io import StringIO
 import json
 from pathlib import Path
 import shlex
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -18,10 +20,10 @@ class PackageShow(unittest.TestCase):
         (self.root / "vive.toml").write_text('[package]\nlanguage="1"\nname="prices"\nversion="1"\n')
         self.source = self.root / "lib.vive"
 
-    def show(self, entry, *flags, status=0):
+    def show(self, entry, *flags, status=0, project=None):
         out, err = StringIO(), StringIO()
         with redirect_stdout(out), redirect_stderr(err):
-            code = main([entry, "--project", str(self.root), *flags])
+            code = main([entry, "--project", str(project or self.root), *flags])
         self.assertEqual(code, status, err.getvalue())
         if status:
             self.assertEqual(out.getvalue(), "")
@@ -207,13 +209,24 @@ pub fn broken(n:word):word => missing(n)
         rates.mkdir()
         (rates / "vive.toml").write_text('[package]\nlanguage="1"\nname="rates"\nversion="1"\n')
         (rates / "lib.vive").write_text("pub fn price(x:word):word => x\n"
-                                        "pub fn buy(x:word):word => price(x)\n"
-                                        "pub fn sell(x:word):word => price(x)\n")
+                                        "pub fn rate<T>(x:T):T => x\n"
+                                        "pub fn buy(x:word):word => price(rate(x))\n"
+                                        "pub fn sell(x:word):word => price(word(rate(u8(x))))\n")
         with (self.root / "vive.toml").open("a") as manifest:
             manifest.write('[dependencies]\nrates="rates"\n')
-        self.source.write_text("pub import rates (price, buy as purchase)\n")
-        report = self.show("price", "--callers", "--json")
-        caller, = report["callers"]
-        self.assertEqual(caller["procedure"], "rates@1/lib.vive::buy")
-        site, = caller["calls"]
-        self.assertEqual(site["callee"], "rates@1/lib.vive::price")
+        self.source.write_text("pub import rates (price, buy as purchase, rate)\n")
+        archive = self.root / "facade.vpkg"
+        subprocess.check_output([sys.executable, "-B", "-m", "core.tools.packages.build",
+                                 "pack", self.root, "--cache", self.root / "cache", "--body", "*", "-o", archive],
+                                cwd=Path(__file__).resolve().parents[3])
+        for project in (self.root, archive):
+            report = self.show("price", "--callers", "--json", project=project)
+            caller, = report["callers"]
+            self.assertEqual(caller["procedure"], "rates@1/lib.vive::buy")
+            site, = caller["calls"]
+            self.assertEqual(site["callee"], "rates@1/lib.vive::price")
+            expanded = self.show("rate", "--expanded", "--json", project=project)
+            self.assertEqual(expanded["specializations"]["applications"],
+                             [dict(caller=caller["procedure"], types=["word"])])
+            error = json.loads(self.show("sell", "--json", project=project, status=2))
+            self.assertEqual(error["message"], "unknown package procedure 'sell'")

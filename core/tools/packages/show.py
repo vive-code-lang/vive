@@ -14,7 +14,7 @@ from .. import input_parser
 from .build import compiler_binary, signature_query
 from .compiler import package_compiler
 from .bindings import Workers
-from .contracts import local_signatures
+from .contracts import issuing_file, local_signatures
 from .manifest import encode, public_names, selected_member
 from .review import checked_package, checked_steps, review_roots, verify
 
@@ -26,12 +26,15 @@ def select(project, entry):
     if any(name == entry for name, _ in public_names(root.identity, image.get("logical", {}), "core")):
         return selected_member(root, image, entry)[0], entry
     path, sep, name = entry.rpartition("#")
-    issuer = root.identity + "/" + path if sep else None
+    prefix = root.identity + "/"
+    issuer = prefix + path if sep else None
     local = {}
     for decl in local_signatures(image, name, issuer):
-        file = decl.get("issuedIn") or decl["origin"]
+        file = issuing_file(decl)
+        if not file.startswith(prefix):
+            continue
         label = decl["sourceName"].rpartition(".")[2]
-        local[decl["name"]] = file.removeprefix(root.identity + "/") + "#" + label
+        local[decl["name"]] = file.removeprefix(prefix) + "#" + label
     if not local:
         raise ValueError(f"unknown package procedure {entry!r}")
     if len(local) > 1:
@@ -62,11 +65,13 @@ def describe(session, project, args):
                   without_refusal=member["withoutRefusal"], may_fault=member["mayFault"], calls=workers.calls(body))
     if args.examples:
         result["examples"] = examples
-    if args.callers:
-        callers = []
+    if args.callers or (args.expanded and decl["params"]):
         roots, _ = review_roots(project)
         index = project.call_index
-        for caller in sorted(index.reachable(roots)):
+        reachable = index.reachable(roots)
+    if args.callers:
+        callers = []
+        for caller in sorted(reachable):
             method = worker in index.methods.get(caller, ())
             if method or worker in index.calls.get(caller, ()):
                 sites = workers.calls(body if caller == worker else workers.body(caller), worker)
@@ -76,6 +81,7 @@ def describe(session, project, args):
         result["steps"] = checked_steps(body) if body is not None else None
         if decl["params"]:
             applications = [dict(caller=workers.label(n), types=types) for n, m in workers.members.items()
+                            if n in reachable
                             for callee, types in zip(m["calls"], m.get("callTypes") or ()) if callee == worker]
             result["specializations"] = dict(status="unsupported", reason="select a concrete caller of the generic",
                                              applications=applications)
