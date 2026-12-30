@@ -158,6 +158,17 @@ def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) 
 def Callee.supplied (c : Callee) (given : List Input) : List Input :=
   c.positionalInputs ((c.grouped given).toOption.getD given)
 
+/-- Reconstruct the call row before probing result roles. Ordinary
+    method syntax omits the receiver; indexed syntax already includes
+    its place, but not the borrow or edit selected by the method. -/
+def Callee.yieldArgs (c : Callee) (args : Array Expr) : Array Expr := Id.run do
+  if let some (place,mode) := c.receiver then
+    let first := if mode.isEmpty then place else Expr.unary (c.written.toSite.token mode) place
+    return #[first] ++ args
+  if c.indexedMode.isEmpty then return args
+  let place := args[0]!
+  return args.set! 0 (.unary (place.site.token c.indexedMode) place)
+
 structure BoundInputs where
   supplied : List Input
   inferred : List Input

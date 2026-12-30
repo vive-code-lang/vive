@@ -703,6 +703,23 @@ pub fn caller(k n:word):word
         assert observe(fn, 1, 256)[0] == 64
         self.check_framed("sourceProgram")
 
+    def test_discarded_forwarded_result_uses_method_receiver(self):
+        source = """record Box<T> item:T derive copy forget
+fn Box_pair<T>(self:&Box<T>) -> value:T, n:word
+  return self.item, 1
+pub fn caller(k:word):word
+  b := Box(u8(5))
+  rows := [b]
+  _ kept := match k == 0
+    true => {expression}
+    false => u8(7), word(2)
+  return kept
+"""
+        for expr in ("Box_pair(&b)", "b.pair()", "rows[0].pair()"):
+            fn = self.export(source.format(expression=expr), [WORD], outputs=1)
+            assert [observe(fn, k) for k in (0, 1)] == [(1,), (2,)]
+            self.check_framed("sourceProgram")
+
     def test_discarded_product_keeps_supplied_fields_and_call_receivers(self):
         source = """record Cell<A,B> first:A second:B derive copy forget
 fn tag<T:integer>(n:word,edit paid:word) -> x:T y:Cell<word,T>

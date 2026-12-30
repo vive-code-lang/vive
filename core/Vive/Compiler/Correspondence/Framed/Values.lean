@@ -836,7 +836,7 @@ def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := fals
   if scalarPrefix && callee.signature.successResults.length == 1 then return none
   let given ← callee.writtenInputs (args.toList.map term)
   if yielding then
-    let roles ← (operandContext (← read) (← get)).yieldRoles callee.signature args
+    let roles ← (operandContext (← read) (← get)).yieldRoles callee.signature (callee.yieldArgs args)
     if let some slots ← yieldRow roles (fun slots => callee.apply given (some slots)) then
       return some slots.toList
   some <$> callee.apply given dest
