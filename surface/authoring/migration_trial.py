@@ -16,8 +16,8 @@ def require(condition, evidence):
 def disposer_preview(facade, invoke):
     grain = facade / 'grain'
     grain.mkdir(parents=True)
-    # Both private hooks change specialization. Only Grain is fixed in
-    # forward<T>; the empty slots need not run either disposer at runtime.
+    # Both hooks change specialization. Only Grain reaches storage through
+    # these exports. Empty slots need not run a disposer at runtime.
     hook = """fn {name}(x:word)
   fee := 0
   _:word := match x == 0
@@ -40,7 +40,14 @@ fn reserve<S,T>():word
   slots.init other 1 ?
   drop other
   return 19
+pub record Choice derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Choice,_,_> reserve
+fn bypass():word => 19
+bind choose<Choice,Flour,word> bypass
 pub fn forward<T>():word => reserve<Grain,T>()
+pub fn selected<P>():word => choose<P,Grain,word>()
+pub fn overridden<P>():word => choose<P,Flour,word>()
 """
     files = {
         facade / 'vive.toml': (b'[package]\nname="facade"\nversion="1"\nlanguage="1"\n'
@@ -72,7 +79,13 @@ pub fn forward<T>():word => reserve<Grain,T>()
 
     close = 'grain@1/lib.vive::close'
     check(grain, [close, 'grain@1/lib.vive::sift'])
-    return check(facade, [close])
+    workers = check(facade, [close])
+    # Expose the open receiver without the direct path. The compatible
+    # Choice implementation stores Grain, but the Flour override does not.
+    files[facade / 'lib.vive'] = b'pub import grain (Choice, selected, overridden)\n'
+    (facade / 'lib.vive').write_bytes(files[facade / 'lib.vive'])
+    check(facade, [close])
+    return workers
 
 
 def run(vive, previous, root):
