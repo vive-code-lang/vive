@@ -2503,8 +2503,9 @@ impl<T,V,K> Version<T,V,T> for Cell<T,V,K>
   item = version
 pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
 """
-    (client / "lib.vive").write_text(cell.replace("Cell(n)", "Cell(n,true,n)").replace(
-        "quote(&x)", "quote<Cell<word,bool,word>,word,bool>(&x)"))
+    tri_client = cell.replace("Cell(n)", "Cell(n,true,n)").replace(
+        "quote(&x)", "quote<Cell<word,bool,word>,word,bool>(&x)")
+    (client / "lib.vive").write_text(tri_client)
     (provider / "lib.vive").write_text(tri)
     assert invoke(client, "run", "--entry", "main")["result"] == 18
     pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
@@ -2515,8 +2516,42 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
     verify(fixed.replace("pick<U,V>()", "pick<U,K>()"), "quote.requires now needs")
     invoke(client, error="no implementation for")
 
+    # No argument names T directly: matching the repeated A establishes
+    # T=V[2] through the family, and only the last argument supplies V=B.
+    for constructor, receiver, value in (
+            ("Box<X>", "Cell<word[2],word,bool>", "Cell([n,n],n,true)"),
+            ("Cell<X,bool>", "Cell<word[2],word>", "Cell([n,n],n)")):
+        base = tri.replace("pick<X,Y>", "pick<X>").replace("pick<word,bool>", "pick<word[2]>").replace(
+            "pick<U,V>()", "7").replace("pick<A,B>() +% Version.item<R,A,B,A>",
+                                       "pick<B[2]>() +% Version.item<R,A,A,B>")
+        client_source = cell
+        if constructor == "Box<X>":
+            base = "pub record Box<X> content:X derive copy forget\n" + base
+            client_source = cell.replace("(Cell, quote)", "(Box, Cell, quote)")
+        else:
+            base = base.replace(",K>", ">").replace(" tag:K", "")
+        arg = constructor.replace("X", "word[2]")
+        (client / "lib.vive").write_text(client_source.replace("Cell(n)", value).replace(
+            "quote(&x)", f"quote<{receiver},{arg},word>(&x)"))
+        for x, y in (("T", "V[2]"), ("V[2]", "T")):
+            first, second = (constructor.replace("X", t) for t in (x, y))
+            before = base.replace("Version<T,V,T>", f"Version<{first},{second},V>")
+            (provider / "lib.vive").write_text(before)
+            assert invoke(client, "run", "--entry", "main")["result"] == 16
+            pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+            verify(before)
+            after = before.replace("=> 7", "=> pick<U>()")
+            verify(after)
+            assert invoke(client, "run", "--entry", "main")["result"] == 18
+            moved = after.replace("pick<B[2]>() +% ", "")
+            verify(moved)
+            assert invoke(client, "run", "--entry", "main")["result"] == 9
+            verify(moved.replace("pick<U>()", "pick<V>()"), "quote.requires now needs")
+            invoke(client, error="no implementation for")
+
     # The fixed operand is written only on the implementation. It is
     # still the first operand of every call that selects version.
+    (client / "lib.vive").write_text(tri_client)
     literal = fixed.replace("pick<A,B>()", "pick<word,B>()")
     initial = literal.replace("pick<U,V>()", "7")
     (provider / "lib.vive").write_text(initial)

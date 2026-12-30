@@ -105,27 +105,6 @@ private def project (terms : Terms) (roots : List Ty) : Std.HashMap Ty Ty := Id.
     pending := rest
   return known
 
-/-- Keep equalities between written caller terms, even when the only
-    path between them in the solver goes through private family variables.
-    Group by solved value but record only original, unexpanded syntax. -/
-private def equalities (known : Std.HashMap Ty Ty) (types : List Ty)
-    (hidden : List Ty) : List (Ty × Ty) := Id.run do
-  let mut first : Std.HashMap Ty Ty := {}
-  let mut seen : Std.HashSet Ty := {}
-  let mut pending := types
-  let mut pairs := []
-  repeat
-    let t :: rest := pending | break
-    pending := rest
-    if seen.contains t then continue
-    seen := seen.insert t
-    pending := children {} t ++ pending
-    if mentions hidden t then continue
-    let value := known[t]!
-    if let some p := first[value]? then pairs := (p,t) :: pairs
-    else first := first.insert value t
-  return pairs
-
 private def assignments (pairs : List (Ty × Ty)) : Option Terms :=
   solve (pairs.map Prod.fst) (pairs.map Prod.snd)
 
@@ -223,6 +202,42 @@ private def sameGraph (a b : Ty) : Bool := Id.run do
       if let some t := x.inner? then pending := (t,y.inner?.get!) :: pending
   return true
 
+private structure Evidence where
+  equations : List (Ty × Ty)
+  term : Ty → Ty → Option Ty
+
+/-- Index visible names by their solved images. At a single selection
+    the two images coincide. A private variable cannot be an operand,
+    but its value may be a constructor over visible caller arguments. -/
+private def evidence (roots : List Ty) (l r : Std.HashMap Ty Ty) (hidden : List Ty := []) :
+    Evidence := Id.run do
+  -- A class has names and can also have a shape. Intersect both,
+  -- even when every route calls the argument A. A=B[2], B=C and
+  -- A=F[2], F=C share A=C[2] without sharing either written equation.
+  let names := roots.foldl (init := ({} : Std.HashSet String)) fun names root =>
+    root.foldTerms (fun ns t => match t with | .var n => ns.insert n | _ => ns) names
+  let mut first : Std.HashMap (Ty × Ty) Ty := {}
+  let mut shapes := []
+  let mut pairs := []
+  for name in names.toList.mergeSort do
+    let t := Ty.var name
+    if hidden.contains t then continue
+    let value := (l[t]!,r[t]!)
+    if let some p := first[value]? then
+      pairs := (p,t) :: pairs
+    else
+      first := first.insert value t
+      unless (value.1 matches .var _) || (value.2 matches .var _) do
+        shapes := (t,value) :: shapes
+  let visible := fun t => hidden.isEmpty || !mentions hidden t
+  for t in roots do
+    if visible t then first := first.insertIfNew (l[t]!,r[t]!) t
+  let budget := Thunk.mk fun _ => roots.foldl (fun n t => n + nodes t) 0
+  let build := fun x y shape => (commonTerm first budget.get x y shape).filter visible
+  for (t,x,y) in shapes do
+    if let some shape := build x y true then pairs := (t,shape) :: pairs
+  return ⟨pairs.reverse,fun x y => build l[x]! r[y]! false⟩
+
 /-- Each written term has two images, one on each incoming route.
     Equal image pairs give the common equations. For an argument
     supplied as X on the left and Y on the right, look up (L X, R Y)
@@ -239,40 +254,16 @@ def Arguments.common (a b : Arguments) : Arguments := Id.run do
   if a.equations == b.equations && a.entry == b.entry then return {a with refined}
   let some left := assignments a.equations | return direct
   let some right := assignments b.equations | return direct
-  let keys := a.equations.flatMap fun (x,y) => [x,y]
-  let roots := keys ++ a.entry.filterMap id ++ b.entry.filterMap id ++
-    b.equations.flatMap fun (x,y) => [x,y]
-  let l := project left roots
+  let roots := a.equations.flatMap (fun (x,y) => [x,y]) ++ a.entry.filterMap id ++
+    b.entry.filterMap id ++ b.equations.flatMap (fun (x,y) => [x,y])
   let r := project right roots
-  -- A class has names and can also have a shape. Intersect both,
-  -- even when every route calls the argument A. A=B[2], B=C and
-  -- A=F[2], F=C share A=C[2] without sharing either written equation.
-  let names := roots.foldl (init := ({} : Std.HashSet String)) fun names root =>
-    root.foldTerms (fun ns t => match t with | .var n => ns.insert n | _ => ns) names
-  let mut first : Std.HashMap (Ty × Ty) Ty := {}
-  let mut shapes := []
-  let mut pairs := []
-  for name in names.toList.mergeSort do
-    let t := Ty.var name
-    let value := (l[t]!,r[t]!)
-    if let some p := first[value]? then
-      pairs := (p,t) :: pairs
-    else
-      first := first.insert value t
-      unless (value.1 matches .var _) || (value.2 matches .var _) do
-        shapes := (t,value) :: shapes
-  for t in roots do
-    first := first.insertIfNew (l[t]!,r[t]!) t
-  let budget := Thunk.mk fun _ => roots.foldl (fun n t => n + nodes t) 0
-  for (t,x,y) in shapes do
-    if let some shape := commonTerm first budget.get x y true then
-      pairs := (t,shape) :: pairs
+  let facts := evidence roots (project left roots) r
   let entry := a.entry.zipWith (fun x y => do
     let lhs ← x
     let rhs ← y
     if lhs == rhs || r[lhs]! == r[rhs]! then return lhs
-    commonTerm first budget.get l[lhs]! r[rhs]!) b.entry
-  return ⟨entry,refined,pairs.reverse⟩
+    facts.term lhs rhs) b.entry
+  return ⟨entry,refined,facts.equations⟩
 
 /-- Exhibit each equality at a single occurrence. For example, under
     Box<A> with A=B[2] and B=C, show Box<B[2]> and Box<C[2]>. The
@@ -339,20 +330,19 @@ def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (typ
   let terms ← solve pattern types
   guard (!overridden methods terms ⟨f.target,params⟩ && !guards.any (overridden methods terms))
   let written := origins pattern types
-  let entry := params.map fun param => do
-    let .var n := param | none
-    if let some t := written.lookup n then return t
-    let arg := resolve terms param
-    guard (!mentions params arg)
-    return arg
   -- A fixed associated type can occur only in the implementation.
   -- Instantiate the pattern once with written origins, not with the
   -- expanded solution. Keep its visible subterms even in an open family.
   let operands := types ++ TypeBindings.substTuple pattern written
   let known := project terms (params ++ operands)
+  let facts := evidence operands known known params
+  let entry := params.map fun param => do
+    let .var n := param | none
+    if let some t := written.lookup n then return t
+    facts.term param param
   let refined := params.map fun p =>
     let t := known[p]!
     if mentions params t then none else some t
-  return ⟨entry,refined,equalities known operands params⟩
+  return ⟨entry,refined,facts.equations⟩
 
 end Vive.Compiler.Package.Promises.Families
