@@ -326,22 +326,31 @@ pub fn main(k:word):word
   return fee
 ''', ['0'], 64, None
 
-    for name, method, peer, fee, revised in [
-            ('narrow', 'rate', 'u8', 11, refused), ('wide', 'rate', 'word', 67, refused),
-            ('fixed', 'rate<u8>', 'word', 11, None)]:
+    product = '.(1, ..)'
+    local = 'if k == 0 then .(1, ..) else other'
+    narrow, wide = 'Twin(u8(2),u8(3))', 'Twin(word(2),word(3))'
+    for name, value, method, peer, fee, revised in [
+            ('narrow', product, 'rate', narrow, 11, refused),
+            ('wide', product, 'rate', wide, 67, refused),
+            ('fixed', product, 'rate<u8>', wide, 11, None),
+            ('local-narrow', local, 'rate', narrow, 11, None),
+            ('local-wide', local, 'rate', wide, 67, None),
+            ('relay', 'relay(..)', 'rate', 'word(7)', 67, refused),
+            ('relay-fixed', 'relay(..)', 'rate<u8>', 'word(7)', 11, None)]:
         yield f'supplied:{name}', f'''record Row n:word derive copy forget
 record Twin<T> a:T b:T derive copy forget
 fn Row_rate<T:integer>(self:&Row,edit fee:word):T
   fee += T.bit_width +% self.n
   return T(0)
+fn relay<T:integer>(b:T):T => b
 fragment Pick(place k, syntax b, place other)
   _ := match k == 0
-    true => .(1, ..)
+    true => {value}
     false => other
 pub fn main(k:word):word
   fee := 0
   rows := [Row(3)]
-  other := Twin({peer}(2),{peer}(3))
+  other := {peer}
   expand Pick(k,rows[0].{method}(edit fee),other)
   return fee
 ''', ['0'], fee, revised
