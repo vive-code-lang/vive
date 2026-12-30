@@ -37,11 +37,17 @@ calls `reserve<Grain,T>` and that worker owns `slots<Grain>`, review
 changes to the disposer of `Grain` even while `T` is open.
 The same applies if `choose<P,Grain,word>` can select `reserve`
 when the caller supplies `P`. An exact binding that bypasses `reserve`
-does not add that storage dependency. These are checked dependencies,
-not evidence that an empty store ran a disposer.
+does not add that storage dependency. The same exclusion holds through
+a helper: if `relay<Choice>` bypasses the call, a receiver that only
+matches `Choice` cannot select storage inside it. An `integer` bound
+also excludes a record receiver. Check the caller's storage too. If a
+selected binding fixes `P` to `Grain`, the caller's own `slots<P>` can
+require `close` even when the selected worker has no storage. These
+are checked dependencies, not evidence that an empty store ran a disposer.
 
 A recursive implementation can require a different associated type
-at each level of an unknown receiver. If inferring those implementations
+at each level of an unknown receiver. Even a single call can double a
+type repeatedly when several parameters must agree. If the search
 requires more than 65,536 type nodes or 128 levels of nesting, review
 stops rather than returning a partial list. Narrow the receiver or
 review the implementation separately.
@@ -478,6 +484,10 @@ in `Twin(rate(edit paid), ..)`. A fragment passed `seed:u8` as `b`
 uses that byte, not a caller's unrelated `b:word`. If the other arm
 contains a stored `Twin<word>`, write `rate<u8>(edit paid)` to keep
 the eight-bit charge. Changing the caller's local cannot fix the call.
+The range itself can supply a call. For `.(1, ..)` with the syntax
+input `b` bound to `rows[0].rate(edit paid)`, pin the method at the
+supply site, for example `rows[0].rate<u8>(edit paid)`. The omitted
+field still runs and can change the fee.
 
 With `_:word := match ...`, the same unpinned call now selects the
 64-bit worker even beside a byte. Pin `rate<u8>(edit paid)` if the

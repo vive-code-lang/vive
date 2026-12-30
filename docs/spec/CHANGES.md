@@ -50,8 +50,10 @@ exposed child fields. It follows anonymous conversion targets, preserves
 signed defaults and compares the referents of shared loans. A forwarded
 method result uses its receiver for both execution and source-frame
 checking. A forwarded argument gets its type from the actual supplier,
-including an indexed byte, an opened field or a fragment input. Case
-defaults are local to the selected constructor. A primitive can read an
+including an indexed byte, an opened field or a fragment input.
+A range can supply an entire call. Pin its worker where the argument
+is supplied if the discarded result would select it. Case defaults
+are local to the selected constructor. A primitive can read an
 imported word without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
 keeps separate declaration sites, including a type and a code family
@@ -64,6 +66,9 @@ when the method and its implementation both come from a dependency.
 Migration follows reexports, checked record layouts and private
 dispatch targets by type tuple. It compares a private disposer selected
 through generic storage even if another type argument remains open.
+The selected receiver can also fix storage in its caller. An override
+or numeric bound can exclude a storage path through a helper. Review
+stops if the open family search exceeds its type budget.
 
 ## Draft 522 / contract 534 — Check frame ownership before a call copies or lends a place
 
@@ -12730,3 +12735,5 @@ Interface review at `909aaca60751e2e84d7eee92f934302ccf53b8c3`: Check discarded 
 Interface review at `40e70e4d2aaa80056e3cd84a6d2cc9628c5775eb`: Review the selected roles, labels and paths of forwarded operands in both readers, including private fragment suppliers and exposed fields. Compare the bodies of selected generic storage disposers across reexports. No Core language, ABI or package format change.
 
 Interface review at `4456910fe24c62de18144e7e942573c6fd9e22fc`: Resolve detached scalar loans and descriptor properties like written product fields. Include compatible open-policy implementations and exact overrides when comparing private cleanup workers. No Core language, ABI or package format change.
+
+Interface review at `830e22c1b3597980c3274a3597279eacde8ee2d5`: Check workers and selector types supplied through omitted product fields. Apply receiver constraints to caller storage and exclude unreachable defaults before reporting cleanup changes. Bound substitution before type expansion. No Core language, ABI or package format change.

@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "4456910fe24c62de18144e7e942573c6fd9e22fc",
+  "reviewed_commit": "830e22c1b3597980c3274a3597279eacde8ee2d5",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Resolve detached scalar loans and descriptor properties like written product fields. Include compatible open-policy implementations and exact overrides when comparing private cleanup workers. No Core language, ABI or package format change.",
+  "review_reason": "Check workers and selector types supplied through omitted product fields. Apply receiver constraints to caller storage and exclude unreachable defaults before reporting cleanup changes. Bound substitution before type expansion. No Core language, ABI or package format change.",
   "paths": [
     ".github/workflows/",
     "Makefile",
