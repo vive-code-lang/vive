@@ -320,29 +320,34 @@ def alternatives (equations : List (Ty × Ty)) (args : List (Option Ty)) : Ty �
 /-- Record a caller expression where a parameter occurs in the written
     receiver or associated arguments. A later equation such as A = word
     can fix dispatch, but cannot replace that expression in a contract. -/
-private def origins (pattern actual : List Ty) : TypeBindings.Env :=
+private def origins (pattern actual hidden : List Ty) : TypeBindings.Env :=
   let record := fun (env : TypeBindings.Env) n t =>
+    if !hidden.isEmpty && mentions hidden t then env else
     match env.lookup n with
     | none => (n,t) :: env
     | some prev =>
       if TypeGrowth.isGround prev && !TypeGrowth.isGround t then (n,t) :: env else env
   (pattern.zip actual).foldl (fun env (p,t) => TypeBindings.gather (m := Id) record env p t) []
 
-/-- A match can fix some arguments without determining the entire
-    receiver. Do not export a private family variable as a caller term. -/
+/-- The selected tuple may contain large shared substitutions. Use it
+    for dispatch and unification, never as written evidence. Positions
+    private to the enclosing worker can connect two public terms, but
+    cannot themselves stand for a caller's argument. -/
 def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (types : List Ty)
-    (guards : List ProcInstance) : Option Arguments := do
+    (guards : List ProcInstance) (source : List Ty := types) (hidden : List Ty := []) :
+    Option Arguments := do
   let params := (List.range f.params.length).map fun i => Ty.var s!"#family{i}"
   let pattern := .named name params :: f.types params
   let terms ← solve pattern types
   guard (!overridden methods terms ⟨f.target,params⟩ && !guards.any (overridden methods terms))
-  let written := origins pattern types
+  let terms ← if source == types then some terms else solve pattern source terms
+  let written := origins pattern source hidden
   -- A fixed associated type can occur only in the implementation.
   -- Instantiate the pattern once with written origins, not with the
   -- expanded solution. Keep its visible subterms even in an open family.
-  let operands := types ++ TypeBindings.substTuple pattern written
+  let operands := source ++ TypeBindings.substTuple pattern written
   let known := project terms (params ++ operands)
-  let facts := evidence operands known known params
+  let facts := evidence operands known known (params ++ hidden)
   let entry := params.map fun param => do
     let .var n := param | none
     if let some t := written.lookup n then return t

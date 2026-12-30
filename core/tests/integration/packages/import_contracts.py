@@ -2617,6 +2617,41 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
             verify(moved.replace("pick<U>()", "pick<V>()"), "quote.requires now needs")
             invoke(client, error="no implementation for")
 
+    # A second family first sees one private slot and then the public
+    # operand. The repeated X of Detail fixes both to A, in either order.
+    nested = """pub record Box<X> value:X derive copy forget
+pub record Cell<T,K,P> value:T tag:K other:P derive copy forget
+interface Version<Rows>
+  fn item(self:&Self):word
+interface Detail<Rows,Tag>
+  fn item(self:&Self):word
+method pick<X>(out?:word) ok = out err =
+fn fixed():word => 9
+bind pick<word> fixed
+fn detail<X>(p:&Box<X>):word => 7
+impl<X> Detail<X,X> for Box<X>
+  item = detail
+fn version<U,K,P>(p:&Cell<U,K,P>):word => Detail.item<P,K,U>(&p.other)
+impl<T,K,P> Version<T> for Cell<T,K,P>
+  item = version
+pub fn quote<R,A>(p:&R):word => pick<A>() +% Version.item<R,A>(p)
+"""
+    (client / "lib.vive").write_text(cell.replace("(Cell, quote)", "(Box, Cell, quote)").replace(
+        "Cell(n)", "Cell(n,n,Box(n))").replace("quote(&x)", "quote<Cell<word,word,Box<word>>,word>(&x)"))
+    for before in (nested, nested.replace("item<P,K,U>", "item<P,U,K>")):
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 16
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        after = before.replace("=> 7", "=> pick<X>()")
+        verify(after)
+        assert invoke(client, "run", "--entry", "main")["result"] == 18
+        moved = after.replace("pick<A>() +% ", "")
+        verify(moved)
+        assert invoke(client, "run", "--entry", "main")["result"] == 9
+        verify(moved.replace("pick<X>()", "pick<X[2]>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
     # The fixed operand is written only on the implementation. It is
     # still the first operand of every call that selects version.
     (client / "lib.vive").write_text(tri_client)
