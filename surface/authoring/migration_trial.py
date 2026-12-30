@@ -97,6 +97,7 @@ fn unsafe_leaf():word
   return 2
 fn send<P>():word => 2
 bind send<word> unsafe_leaf
+bind send<Grain> bypass
 pub fn blocked<P>():word
   isolated invoke send<P>(x)?
   return x +% large<P>() +% reserve<Flour,P>()
@@ -149,6 +150,12 @@ pub fn refined<P>():word
   slots.init cells 1 ?
   drop cells
   return finish<P,word,word>()
+pub fn routed<P>():word
+  isolated invoke send<P>(x)?
+  return x +% refined<P>()
+pub fn occupied<P>():word
+  permit[] invoke reserve<P,word>(x)?
+  return x +% finish<P,word,word>() +% reserve<Flour,word>()
 """
     files = {
         facade / 'vive.toml': (b'[package]\nname="facade"\nversion="1"\nlanguage="1"\n'
@@ -206,6 +213,11 @@ pub fn refined<P>():word
     # is discarded. A literal, padding, isolation and a repeated policy
     # choice each independently exclude a change to sift.
     files[exports] = b'pub import grain (Ticket, retained, narrow, Pair, padded, blocked, announce, twice)\n'
+    exports.write_bytes(files[exports])
+    check(facade, [close])
+    # Both paths require P = Grain. Dispatch to bypass erases that
+    # argument, but reserving worker storage for it is not permitted.
+    files[exports] = b'pub import grain (Grain, routed, occupied)\n'
     exports.write_bytes(files[exports])
     check(facade, [close])
     # One Store receiver must agree on Item at all call sites.
