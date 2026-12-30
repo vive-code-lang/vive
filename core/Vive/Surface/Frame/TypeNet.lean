@@ -462,19 +462,23 @@ def windowParent? (producer : Build Key) (elem : Ty) : Option Ty := do
     return .ref (← container (← typeAt source.args.head!).head)
   container source.head
 
-private def assemble (nodes : Array Node) (wanted : List Key) : Except Need (List Ty) := do
+private def assembleWith (nodes : Array Node) (wanted : List Key)
+    (select : Key → Node → Except Need Application) : Except Need (List Ty) := do
   let canon := leader nodes
   let roots := wanted.map canon
   let order ← evidence <| dependencies nodes roots
   let mut types := Array.replicate nodes.size Ty.word
   for i in order do
-    let t ← close nodes[i]!
+    let t ← select i nodes[i]!
     let args := t.args.map fun arg => types[canon arg]!
     let result := match t.head with
       | .named name _ => Ty.named name args
       | other => args.head?.elim other other.withInner
     types := types.set! i result
   return roots.map fun i => types[i]!
+
+private def assemble (nodes : Array Node) (wanted : List Key) : Except Need (List Ty) :=
+  assembleWith nodes wanted fun _ => close
 
 /-- Classify just the worker's returned parameter before selecting a default.
     Other fields can have independent types or still need a receiver. -/
@@ -589,19 +593,21 @@ def suppliedField? (shapes : RecordShapes) (value : Producer) : Option FieldValu
   let (out,g) <- resolve value
   return .supplied out g (guardFor? shapes out g)
 
-/-- A single input can equate different formals of a forwarding call.
-    Keep those identities when projecting its outputs independently:
-    `Pair<V,V>` supplied to `Pair<T,U>` makes T and U one parameter.
-    Equal defaults or widths alone do not create an equation. -/
-private def inputAliases (args : Bindings) (nodes : Array Node) : TypeBindings.Env := Id.run do
+/-- Reconstruct the shapes shared by inputs without closing their leaves.
+    Passing Pair<V,Cell<V>> to Pair<T,U> makes U = Cell<T>. A leaf that
+    has no top-level formal gets a row-local name, never the spelling of
+    an outer parameter. Equal defaults do not introduce equations. -/
+private def inputAliases (args : Bindings) (nodes : Array Node) : Option TypeBindings.Env := do
   if args.size < 2 then return []
-  let mut names : Std.HashMap Key String := {}
-  let mut aliases := []
-  for (name,key) in args do
-    let k := leader nodes key
-    if let some p := names[k]? then aliases := (name,Ty.var p) :: aliases
-    else names := names.insert k name
-  return aliases
+  let entries := args.toList
+  let names := Std.HashMap.ofList <| entries.map fun (name,k) => (leader nodes k,name)
+  let types ← (assembleWith nodes (entries.map Prod.snd) fun k n => do
+    if let some t := n.ty then
+      if !t.args.isEmpty then return t
+    let name := names[k]?.getD s!"#input{k}"
+    return {head := .var name}).toOption
+  return (entries.zip types).filterMap fun ((name,_),t) =>
+    if t == .var name then none else some (name,t)
 
 structure Projections where
   nodes : Array (Option Producer)
@@ -614,7 +620,7 @@ def projections (inputs : Build Bindings) (types : Array (Option Ty)) : Option P
     let args ← inputs
     return (args,← types.mapM fun t => t.mapM (term args))
   let nodes := keys.map fun key => key.bind fun k => replay g.nodes (leader g.nodes k)
-  return ⟨nodes,inputAliases args g.nodes⟩
+  return ⟨nodes,← inputAliases args g.nodes⟩
 
 /-- Positions sharing an open parameter in one arm remain linked
     through all other arms. Parameter names are local to each arm. -/

@@ -774,6 +774,36 @@ pub fn caller(k:word):word
                     self.assertEqual([observe(fn, k) for k in (0, 1)], [(100 * paid + 2,), (2,)])
                     self.check_framed("sourceProgram")
 
+    def test_discarded_forward_shares_nested_input_fields(self):
+        source = """record Pair<T,U> first:T second:U derive copy forget
+record Cell<T> data:T derive copy forget
+fn mirror<V:integer>(edit paid:word):Pair<V,Cell<V>>
+  paid = V.bit_width
+  return Pair(1,Cell(2))
+fn separate<V:integer,W:integer>(edit paid:word):Pair<V,Cell<W>>
+  paid = V.bit_width
+  return Pair(1,Cell(2))
+fn split<T,U>(row:Pair<T,U>) -> a:T b:U
+  return row.first, row.second
+pub fn caller(k:word):word
+  paid := 0
+  other := Cell(u8(3))
+  _ kept := match k == 0
+{arms}
+  return 100 *% paid +% word(kept.data)
+"""
+        for order in (1, -1):
+            for worker, width in (("mirror", 8), ("separate<word,u8>", 64), ("separate", None)):
+                arms = [f"    true => split({worker}(edit paid))", "    false => u8(1), other"]
+                text = source.format(arms="\n".join(arms[::order]))
+                if width is None:
+                    self.source.write_text(text)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                else:
+                    fn = self.export(text, [WORD], outputs=1)
+                    self.assertEqual([observe(fn, k) for k in (0, 1)], [(100 * width + 2,), (3,)])
+                    self.check_framed("sourceProgram")
+
     def test_discarded_product_compares_only_worker_parameters(self):
         source = """record Cell<T> data:T derive copy forget
 record Box<T> item:T derive copy forget
