@@ -27,7 +27,9 @@ with a known good tree after changing a provider. Equal literals do not
 establish default omission. Missing effect annotations or unavailable
 bodies do not prove purity.
 `--callers` searches local procedures and the graph reachable through
-public reexports, including inherent methods. An unrelated procedure in
+public reexports, including inherent methods. A generic worker that
+selects a disposer through its storage can be a caller with an empty
+`calls` list: there is no written call site. An unrelated procedure in
 an imported package is not a caller in this graph.
 
 For a broken project, use `vive show quote --declared --project DIR --file lib.vive`
@@ -298,7 +300,10 @@ Check `changed_providers` even if the public contract stayed fixed.
 worker selected for each bound type tuple, including private targets.
 It follows checked record layouts through fields and type arguments.
 Changing a private `Cell` can change the result of `width<Cell>()`
-even when the open worker's instructions have not changed.
+even when the open worker's instructions have not changed. The review
+also compares a disposer selected by a fixed storage argument even
+when another type parameter is open. This does not establish that a
+particular execution stored or disposed of a value.
 `affected_callers` walks the previous and proposed graphs,
 including dispatch alternatives. Names use the declaring file and source
 name; a move can appear on both sides. This is a review list, not an exact

@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .build import compiler_binary
+from .cleanup import CleanupCalls
 from .compiler import package_compiler
 from .manifest import encode, public_names
 from .bindings import Workers
@@ -22,6 +23,7 @@ class Snapshot:
     exports: dict
     effects: dict
     nodes: dict
+    cleanup: CleanupCalls
     workers: dict
     inputs: dict
     receipts: list
@@ -68,7 +70,8 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
         names = public_names(package.identity, images.header(package).get('logical', {}), 'core')
         # Effects and call edges use the checked worker, even for an aliased slice.
         exports = {label: principals.get(name, name) for label, name in names}
-        nodes = images.call_nodes(packages, project.call_index, roots)
+        cleanup = CleanupCalls(project, roots)
+        nodes = images.call_nodes(packages, project.call_index, roots | cleanup.direct.keys())
         layouts = WorkerLayouts(project, nodes)
         dispatch = _dispatch_rows(project, nodes)
         workers, effects = {}, {}
@@ -102,7 +105,7 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
                 layouts.update(digest, member, checked)
                 workers[name] = digest.digest()
         providers = {p.identity: p.providers for p in packages if p.providers}
-        return Snapshot(package.identity, contracts, providers, exports, effects, nodes, workers, inputs,
+        return Snapshot(package.identity, contracts, providers, exports, effects, nodes, cleanup, workers, inputs,
                         receipts, direct_calls, steps)
 
 
@@ -193,6 +196,13 @@ def compare(before, after):
                 callers.add(caller)
                 if caller not in changed:
                     pending.append(caller)
+
+    # A changed helper can reach a disposer through ordinary calls. Propagate
+    # from there only through applications that selected that disposer.
+    if before.cleanup.direct or after.cleanup.direct:
+        reached = changed | callers
+        for side in (before, after):
+            callers.update(side.cleanup.affected(reached))
 
     def describe(names):
         return sorted({label for name in names for label in labels.get(name, (name,))})

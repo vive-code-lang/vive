@@ -369,6 +369,106 @@ pub fn main():word
             self.assertEqual(report['changed_workers'], [])
             self.assertEqual(report['changed_steps'], [])
 
+    def test_reexported_storage_tracks_only_the_selected_disposer(self):
+        for root, fee in ((self.old, 1), (self.new, 2)):
+            _prices(root, f'''opaque record Grain dispose via close item:word
+opaque record Spare dispose via discard item:word
+record Batch<E,F> item:E
+extern c fn note(x:word) = grain_release
+fn close(x:word)
+  note(x +% {fee})
+fn discard(x:word)
+  note(x +% {fee})
+fn reserve<S,T>():word
+  let cells:slots<S>
+  slots.init cells 1 ?
+  drop cells
+  let other:slots<T>
+  slots.init other 1 ?
+  drop other
+  return 19
+fn relay<X,Y>():word => reserve<Y,X>()
+pub fn forward<T>():word => relay<T,Batch<Grain,Spare>>()
+pub fn plain<T>():word => relay<T,u8>()
+pub fn hidden<T>():word => relay<T,Spare>()
+''', 'pub import prices (forward, plain)\n')
+            with (root / 'prices/vive.toml').open('a') as manifest:
+                manifest.write('[native]\ntrust=["prices@1/lib.vive"]\n')
+            self.driver('pack', 'cache', '--body', '*', '-o', root / 'shop.vpkg', root=root)
+
+        # This is a checked dependency, not a claim that an empty store calls close.
+        # Spare is phantom in Batch, and hidden is not a review root.
+        for old, new in ((self.old, self.new), (self.old / 'shop.vpkg', self.new / 'shop.vpkg')):
+            with self.subTest(project=old):
+                report = review(old, new, explain_calls=True, explain_steps=True)
+                self.assertFalse(report['changed_contracts'])
+                self.assertEqual(report['changed_workers'], ['prices@1/lib.vive::close'])
+                self.assertCountEqual(report['affected_callers'], [
+                    'prices@1/lib.vive::reserve', 'prices@1/lib.vive::relay', 'prices@1/lib.vive::forward'])
+                change, = report['changed_steps']
+                self.assertEqual(change['callers'], report['changed_workers'])
+                self.assertTrue(change['code'])
+
+    def test_receiver_forwards_stored_type_and_cleanup_callers(self):
+        for root, fee in ((self.old, 1), (self.new, 2)):
+            _prices(root, f'''record Choice derive copy forget
+opaque record Grain dispose via close item:word
+extern c fn note(x:word) = grain_release
+fn charge(x:word)
+  note(x +% {fee})
+pub fn close(x:word)
+  charge(x)
+method choose<P,S,T>(out?:word) ok = out err =
+fn reserve<A,B>():word
+  let cells:slots<A>
+  slots.init cells 1 ?
+  drop cells
+  return 19
+bind choose<Choice,_,_> reserve
+fn relay<P,S,T>():word => choose<P,S,T>()
+pub fn forward<T>():word => relay<Choice,Grain,T>()
+''', 'pub import prices (forward, close)\n')
+            with (root / 'prices/vive.toml').open('a') as manifest:
+                manifest.write('[native]\ntrust=["prices@1/lib.vive"]\n')
+        report = review(self.old, self.new)
+        self.assertEqual(report['changed_workers'], ['prices@1/lib.vive::charge'])
+        self.assertIn('prices@1/lib.vive::close', report['affected_callers'])
+        self.assertIn('prices@1/lib.vive::forward', report['affected_callers'])
+        data = subprocess.check_output([
+            sys.executable, '-B', '-m', 'core.tools.packages.show', 'close', '--project', self.new,
+            '--callers', '--json'], cwd=ROOT)
+        callers = json.loads(data)['callers']
+        self.assertCountEqual([c['procedure'] for c in callers],
+                              ['prices@1/lib.vive::forward', 'prices@1/lib.vive::reserve'])
+        for caller in callers:
+            self.assertEqual(caller['calls'], [])
+
+    def test_resident_adapter_keeps_the_exact_storage_override(self):
+        for root, fee in ((self.old, 1), (self.new, 2)):
+            _prices(root, f'''opaque record Grain dispose via close item:word
+extern c fn note(x:word) = grain_release
+fn close(x:word)
+  note(x +% {fee})
+fn reserve<S,T>():word
+  let fixed:slots<S>
+  slots.init fixed 1 ?
+  drop fixed
+  return 19
+fn stamp<T>(edit x:T)
+  _ := reserve<Grain,T>()
+fn bypass():word => 19
+bind reserve<Grain,word> bypass
+pub fn forward():word
+  rows:word[1] := [9]
+  edit.call stamp rows 0 ?
+  return rows[0]
+''', 'pub import prices (forward)\n')
+            with (root / 'prices/vive.toml').open('a') as manifest:
+                manifest.write('[native]\ntrust=["prices@1/lib.vive"]\n')
+        self.assertEqual(review(self.old / 'prices', self.new / 'prices')['changed_workers'],
+                         ['prices@1/lib.vive::close'])
+        self.assertEqual(review(self.old, self.new)['changed_workers'], [])
+
     def test_reexported_type_tracks_only_its_inherent_workers(self):
         for root, extra in ((self.old, ''), (self.new, ' +% 1')):
             _prices(root, 'pub record Box n:word derive copy forget\n'

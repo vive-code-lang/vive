@@ -12,6 +12,7 @@ if not __package__:
 
 from .. import input_parser
 from .build import compiler_binary, signature_query
+from .cleanup import CleanupCalls
 from .compiler import package_compiler
 from .bindings import Workers
 from .contracts import issuing_file, local_signatures
@@ -68,12 +69,14 @@ def describe(session, project, args):
     if args.callers or (args.expanded and decl["params"]):
         roots, _ = review_roots(project)
         index = project.call_index
-        reachable = index.reachable(roots)
+        cleanup = CleanupCalls(project, roots)
+        reachable = index.reachable(roots | cleanup.direct.keys())
     if args.callers:
+        storage_callers = {name for name, _ in cleanup.direct.get(worker, ())}
         callers = []
         for caller in sorted(reachable):
             method = worker in index.methods.get(caller, ())
-            if method or worker in index.calls.get(caller, ()):
+            if method or caller in storage_callers or worker in index.calls.get(caller, ()):
                 sites = workers.calls(body if caller == worker else workers.body(caller), worker)
                 callers.append(dict(worker=caller, procedure=workers.label(caller), calls=sites, method_target=method))
         result["callers"] = callers
