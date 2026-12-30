@@ -622,6 +622,20 @@ pub fn forward<P,{types}>(p:&P):word => Store.prepare<P,Policy<{types}>,Policy<{
         self.check_open_storage(small, 'Policy, forward', ['reserve', 'allocate', 'Store_prepare', 'forward'])
         self.check_storage_limit(small, routes(16))
 
+    def test_recursive_permutations_select_each_reachable_receiver(self):
+        # Rotation and swap generate 8! orderings. Only the receiver
+        # reaches choose. No application can store the phantom Spare.
+        self.check_open_storage('''pub record Choice derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Choice,_,_> reserve
+pub fn forward<A,B,C,D,E,F,G,H>(n:word):word
+  if n == 0
+    return choose<A,Grain,Spare>()
+  if n == 1
+    return forward<B,C,D,E,F,G,H,A>(0)
+  return forward<B,A,C,D,E,F,G,H>(n - 1)
+''', 'Choice, forward', ['reserve', 'choose', 'forward'])
+
     def test_open_storage_bounds_correlated_receiver_choices(self):
         # Each receiver chooses independently, but every sibling observes
         # the same tuple. At width 11 its 2**11 solutions have 34 nodes each.

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Follow checked storage selections that depend on a caller's type arguments."""
 from collections import defaultdict
+from typing import NamedTuple
 
 from .applications import FamilyBudget, canonical, conditions, routes, variables
 from .images import selected_workers
@@ -57,6 +58,11 @@ def _groups(calls, observers, excluded):
     return groups.values()
 
 
+class _Projection(NamedTuple):
+    observation: str
+    inputs: tuple
+
+
 class _State:
     """A frontier of applications and unresolved storage in one type scope."""
     def __init__(self, bounds, excluded):
@@ -65,8 +71,9 @@ class _State:
         self.branches = []
         self.storage = []
 
-    def site(self, role, parents):
+    def site(self, role, parents, budget):
         if (key := self.sites.get(role)) is None:
+            budget.reserve(1 + len(role[2]))
             self.sites[role] = key = role[0], len(parents)
             parents[key] = set()
         return key
@@ -94,8 +101,77 @@ class _Search:
                     reverse[child].append(name)
         self.needed = selected_workers(reverse, storage)
         bounded = {n for n, m in members.items() if m['signature']['bounds']}
-        self.restricted = selected_workers(reverse, bounded)
-        self.refiners = selected_workers(reverse, self.methods) | self.restricted
+        self.dispatch = selected_workers(reverse, self.methods)
+        self.active = self.needed | self.dispatch | selected_workers(reverse, bounded)
+        self.bodies = {}
+
+    def body(self, root):
+        """Project ordinary calls onto the operands of each observation.
+
+        A rotation and a swap can generate every permutation of a worker's
+        parameters. If a bound, storage use or selector reads just one of them,
+        it has only one projection per parameter. Propagate those demands back
+        through ordinary calls, stopping at dispatch. A selector that actually
+        compares multiple operands retains their *joint* projection.
+        """
+        if root in self.bodies:
+            return self.bodies[root]
+        building = {root: {}}
+        names, masks = [root], []
+        incoming = defaultdict(list)
+
+        def add(name, target, mode, args):
+            observation = mode.observation if isinstance(mode, _Projection) else mode
+            mask = _Projection(observation, tuple(sorted(v.value for v in variables(args))))
+            views = building[name]
+            if mask not in views:
+                self.budget.reserve(1 + len(mask.inputs))
+                masks.append((name, mask))
+                views[mask] = {}
+            role = target, mode, args
+            if role not in views[mask]:
+                self.budget.reserve(1 + len(args))
+                views[mask][role] = None
+
+        for name in names:
+            member = self.members[name]
+            sig = member['signature']
+            scope = {p: self.budget.node('var', i) for i, p in enumerate(sig['params'])}
+            for kind, param in sig['bounds']:
+                add(name, kind, 'bound', (scope[param],))
+            if name in self.storage:
+                roots = [self.budget.read(a['ty'], scope) for a in sig['args']]
+                roots.extend(self.budget.read(t, scope) for t in member['storageTypes'])
+                for ty in _stored(self.records, roots, self.budget):
+                    if ty.kind == 'var':
+                        add(name, name, 'stored', (ty,))
+                    elif hook := self.hooks.get(ty.value):
+                        add(name, hook, 'hook', ())
+
+            # Only published call positions carry checked operands. The
+            # reachability index also appends resident metadata, not a call.
+            sites = member.get('callTypes', ())
+            for i, child in enumerate(member['calls']):
+                if child not in self.active:
+                    continue
+                args = self.budget.operands(sites[i], scope) if i < len(sites) else ()
+                if child in self.methods or not any(t.open for t in args):
+                    add(name, child, 'call', args)
+                elif child in self.bodies:
+                    for mask in self.bodies[child]:
+                        add(name, child, mask, tuple(args[j] for j in mask.inputs))
+                else:
+                    self.budget.reserve(1 + len(args))
+                    incoming[child].append((name, args))
+                    if child not in building:
+                        building[child] = {}
+                        names.append(child)
+
+        for child, mask in masks:
+            for name, args in incoming[child]:
+                add(name, child, mask, tuple(args[j] for j in mask.inputs))
+        self.bodies.update(building)
+        return self.bodies[root]
 
     def enter(self, tasks, bounds=(), excluded=()):
         # Site identities belong to applications, not worker names. Two open
@@ -108,64 +184,79 @@ class _Search:
             self.seen[key] = state = _State(kept, guards)
             self.queue.append(state)
         for role, call in zip(roles, calls):
-            roles[role] = state.site(call, self.parents)
+            roles[role] = state.site(call, self.parents, self.budget)
         for role, caller in tasks:
             if caller is not None:
                 self.parents[roles[role]].add(caller)
         return state
 
     def expand(self, state):
-        # Saturate ordinary calls before dispatching. All sibling call sites
-        # see the same bindings, regardless of their order in the body.
+        # Saturate ordinary calls before dispatching. Siblings share the
+        # same variables regardless of the order of sites in the body.
         pending = list(state.sites.items())
-        inherited = set(state.sites)
-        # Without a pending refinement, each callee can forget the caller's
-        # parameter names immediately. Keeping all permutations in this
-        # frontier would defeat first-use numbering on the next call.
-        correlated = any(mode != 'stored' and name in self.refiners for name, mode, _ in inherited)
+        correlated = any(mode != 'stored' and name in self.dispatch for name, mode, _ in state.sites)
         bounds = set(state.bounds)
         calls, observers = [], []
-        for (name, mode, types), site in pending:
-            if mode == 'stored':
-                roots = types
-            else:
-                member = self.members[name]
-                sig = member['signature']
-                scope = dict(zip(sig['params'], types))
-                bounds.update((kind, scope[param]) for kind, param in sig['bounds'])
-                if mode == 'call' and name in self.methods:
-                    calls.append(((name, mode, types), site))
-                    continue
-                # Only the published call positions carry checked operands.
-                # The index also appends resident metadata, not another call.
-                sites = member.get('callTypes', ())
-                for i, child in enumerate(member['calls']):
-                    if child not in self.needed and child not in self.refiners:
-                        continue
-                    args = tuple(self.budget.read(t, scope) for t in sites[i]) if i < len(sites) else ()
-                    role = child, 'call', args
-                    if not correlated or not any(t.open for t in args):
-                        if child in self.needed or child in self.restricted:
-                            state.branches.append({self.enter([(role, site)])})
-                        continue
-                    if role not in state.sites:
-                        pending.append((role, state.site(role, self.parents)))
-                    self.parents[state.sites[role]].add(site)
-                if name not in self.storage:
-                    continue
-                roots = [self.budget.read(a['ty'], scope) for a in sig['args']]
-                roots.extend(self.budget.read(t, scope) for t in member['storageTypes'])
 
-            for ty in _stored(self.records, roots, self.budget):
+        def follow(role, caller):
+            # With no dispatch left, an unbound storage operand cannot acquire
+            # a value. Forget renamings before visiting recursive calls, but
+            # still check bounds on their original, possibly shared variables.
+            _, mode, args = role
+            if (not correlated and isinstance(mode, _Projection) and mode.observation != 'bound'
+                    and any(t.open for t in args)):
+                role, = canonical((role,), (), (), self.budget)[0]
+            if role not in state.sites:
+                pending.append((role, state.site(role, self.parents, self.budget)))
+            self.parents[state.sites[role]].add(caller)
+
+        def select(hook, site):
+            state.storage.append((hook, site))
+            if hook in self.needed:
+                state.branches.append({self.enter([((hook, 'call', ()), site)])})
+
+        def observe(name, types, site):
+            for ty in _stored(self.records, types, self.budget):
                 if ty.kind == 'var':
-                    # Retain the variable and its storage owner, not a growing
-                    # inverse substitution for every frame on the path.
+                    # Retain only the variable and storage owner. Inverting
+                    # every caller's receiver would grow on finite cycles.
                     if correlated:
                         observers.append(((name, 'stored', (ty,)), site))
                 elif hook := self.hooks.get(ty.value):
-                    state.storage.append((hook, site))
-                    if hook in self.needed:
-                        state.branches.append({self.enter([((hook, 'call', ()), site)])})
+                    select(hook, site)
+
+        for (name, mode, types), site in pending:
+            if mode == 'stored':
+                observe(name, types, site)
+            elif mode == 'call' and name in self.methods:
+                sig = self.members[name]['signature']
+                scope = dict(zip(sig['params'], types))
+                bounds.update((kind, scope[param]) for kind, param in sig['bounds'])
+                calls.append(((name, mode, types), site))
+            elif mode in ('body', 'call'):
+                for mask in self.body(name):
+                    follow((name, mask, tuple(types[i] for i in mask.inputs)), site)
+            else:
+                # This is a projected body. Keep the original variable
+                # identities until every correlated selector has been seen.
+                bindings = {self.budget.node('var', i): t for i, t in zip(mode.inputs, types)}
+                apply = self.budget.substitute(bindings)
+                steps = self.bodies[name][mode]
+                self.budget.reserve(len(steps))
+                for child, action, args in steps:
+                    if action == 'bound':
+                        bounds.add((child, apply(args[0])))
+                    elif action == 'hook':
+                        select(child, site)
+                    elif action == 'stored':
+                        observe(name, (apply(args[0]),), site)
+                    else:
+                        actual = tuple(map(apply, args))
+                        role = child, action, actual
+                        if action == 'call' and not any(t.open for t in actual):
+                            state.branches.append({self.enter([(role, site)])})
+                        else:
+                            follow(role, site)
 
         excluded = state.excluded
         if bounds != state.bounds:
@@ -198,9 +289,6 @@ class _Search:
                 valid = conditions(self.records, bounds, excluded | guards, apply, self.budget)
                 if valid is None:
                     continue
-                # Redirect, or run the default under the negation of *every*
-                # exact override. A refinement also acts on pending siblings
-                # and on the caller's open storage, never on its parent edges.
                 tasks = [((worker, mode, tuple(map(apply, ts))), parent)
                          for (worker, mode, ts), parent in group[1:]]
                 selected = (name, 'body', args) if target is None else (target, 'call', tuple(map(apply, args)))
