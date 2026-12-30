@@ -36,9 +36,9 @@ class PackageReview(unittest.TestCase):
         self.old = shutil.copytree(MIXED, self.work / 'old')
         self.new = shutil.copytree(MIXED, self.work / 'new')
 
-    def driver(self, action, cache, *args):
+    def driver(self, action, cache, *args, root=None):
         return json.loads(subprocess.check_output([
-            sys.executable, '-B', '-m', 'core.tools.packages.build', action, self.new,
+            sys.executable, '-B', '-m', 'core.tools.packages.build', action, root or self.new,
             '--cache', self.work / cache, *args], cwd=ROOT))
 
     def test_move_and_signature(self):
@@ -296,6 +296,45 @@ pub fn main():word
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn('missing', json.loads(result.stderr)['message'])
         self.assertEqual(result.stdout, '')
+
+    def test_packed_reexport_keeps_the_checked_body_in_either_order(self):
+        def package(path, name, source, dependencies=''):
+            path.mkdir()
+            (path / 'vive.toml').write_text(f'[package]\nlanguage="1"\nname="{name}"\nversion="1"\n'
+                                            f'[dependencies]\n{dependencies}')
+            (path / 'lib.vive').write_text(source)
+
+        for root, fee in ((self.old, 7), (self.new, 8)):
+            firm = root / 'firm'
+            package(firm, 'firm', 'pub import "detail.vive" (fee as Price)\n')
+            (firm / 'detail.vive').write_text(f'pub fn fee(x:word):word => x +% {fee}\n')
+            self.driver('pack', 'cache', '--body', 'Price', '-o', root / 'firm.vpkg', root=firm)
+            relay = root / 'relay'
+            package(relay, 'relay', 'pub import firm (Price as Amount)\n', 'firm={artifact="../firm.vpkg"}\n')
+            self.driver('pack', 'cache', '-o', root / 'relay.vpkg', root=relay)
+
+            # Dependencies load by alias. Only the direct archive carries fee's body.
+            for alias in ('firm', 'zed'):
+                package(root / f'reader-{alias}', 'reader', 'pub import relay (Amount)\n',
+                        'relay={artifact="../relay.vpkg"}\n'
+                        f'{alias}={{package="firm", artifact="../firm.vpkg"}}\n')
+
+        same = review(self.old / 'reader-firm', self.old / 'reader-zed', explain_calls=True, explain_steps=True)
+        unchanged = ('changed_contracts', 'changed_effects', 'changed_providers', 'changed_direct_calls',
+                     'affected_callers')
+        for field in (*unchanged, 'changed_workers', 'changed_steps'):
+            self.assertFalse(same[field], field)
+
+        for alias in ('firm', 'zed'):
+            with self.subTest(alias=alias):
+                reader = f'reader-{alias}'
+                report = review(self.old / reader, self.new / reader, explain_calls=True, explain_steps=True)
+                for field in unchanged:
+                    self.assertFalse(report[field], field)
+                self.assertEqual(report['changed_workers'], ['firm@1/detail.vive::fee'])
+                change, = report['changed_steps']
+                self.assertEqual(change['callers'], report['changed_workers'])
+                self.assertTrue(change['code'])
 
     def test_reexported_type_tracks_only_its_inherent_workers(self):
         for root, extra in ((self.old, ''), (self.new, ' +% 1')):

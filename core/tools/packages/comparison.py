@@ -78,6 +78,10 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
         for pkg in packages:
             for member, key in images.members(pkg, names=nodes):
                 name = member['signature']['name']
+                # Core checks shared declarations for agreement. An opaque
+                # reexport must not replace a digest that includes the body.
+                if not key and name in workers:
+                    continue
                 effects[name] = member['effects']
                 digest = hashlib.sha256(encode(member).encode())
                 if rows := dispatch.get(name):
