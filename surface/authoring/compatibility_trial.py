@@ -82,6 +82,30 @@ pub fn main(k:word):word
 '''
 
 
+# Both choices have local worker evidence even though their storage widens.
+LOCAL = '''type Band = range<1,31,u8>
+fn buy<T>(edit fee:word):T
+  fail
+fn bit(edit fee:word):bool
+  fee += 7
+  return true
+fn digit(edit fee:word):word
+  fee += 3
+  return 2
+bind buy<bool> bit
+bind buy<word> digit
+fn rate<T:integer>(edit fee:word, x:T):T
+  fee += T.bit_width
+  return x
+pub fn main(k:word):word
+  fee := 0
+  r := Band(17)
+  _ := match k < 3
+{arms}
+  return fee
+'''
+
+
 def cases(work):
     # A candidate can preserve the result (None), change the result
     # (an integer) or reject the source (required diagnostic fragments).
@@ -92,6 +116,30 @@ def cases(work):
         (work / 'depot.vive').write_text(depot)
         for kind, client in [('call', ROUTING), ('constructor', PRINTING)]:
             yield f'{kind}:{edition}', client + PACK, ['2', '9', '7'], labels, None
+
+    for source, expr, fee in [('input', 'rate(edit fee,r) else (if k == 1 then 17 else false)', 8),
+                              ('predicate', 'buy(edit fee) else true', 7)]:
+        arms = [f'    true => if k == 0 then {expr}', '    false => word(7)']
+        for order, rows in [('first', arms), ('last', reversed(arms))]:
+            yield f'local:{source}:{order}', LOCAL.format(arms='\n'.join(rows)), ['0'], fee, None
+
+    # Neither the associated result nor the count takes its width from
+    # the other match arm. The retained result observes the selected path.
+    for kind, arg, value in [('associated', '0', 3), ('count', '1', 5), ('other', '2', 7)]:
+        yield f'local:{kind}', '''type Count = word
+interface Decode<Item>
+  fn get(x:Self):Item
+fn narrow(x:Count):u8 => u8(x)
+impl Decode<u8> for Count
+  get = narrow
+fn pass<T>(v:T):T => v
+pub fn main(k:Count):word
+  _ kept := match k
+    0 => Decode.get(k), 3
+    1 => 1 <<% pass(k), 5
+    _ => u8(7), 7
+  return kept
+''', [arg], value, None
 
     for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
                               ('difference', '(15 -4), 19', 12)]:
