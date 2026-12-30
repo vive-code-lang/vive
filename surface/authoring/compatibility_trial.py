@@ -188,7 +188,22 @@ pub fn main''').replace('  _ := match', '  other := {peer}\n  _ := match')
             yield f'conversion:{kind}:{ty}', shared.format(peer=f'{ty}(7)', arms=arms), ['0'], charge, revised
 
     arms = '    true => [issue(edit fee),-1]\n    false => other'
-    yield 'shared:signed', shared.format(peer='[i64(7),i64(8)]', arms=arms), ['0'], 64, None
+    signed = shared.replace('fee = T.bit_width', 'fee = T.bit_width +% T.is_signed')
+    yield 'shared:signed', signed.format(peer='[i64(7),i64(8)]', arms=arms), ['0'], 65, None
+
+    for kind, peer, fee, revised in [('parameter', 'p', 8, refused), ('integer', 'word(7)', 64, None),
+                                     ('floating', 'f32(7)', 64, None)]:
+        yield f'conversion:{kind}', f'''fn pass<T:integer>(edit fee:word, n:T):T
+  fee += T.bit_width
+  return n
+fn bill<P:integer>(k:word, p:P):word
+  fee := 0
+  _ := match k == 0
+    true => .(pass(edit fee,1))
+    false => {peer}
+  return fee
+pub fn main(k:word):word => bill(k,u8(7))
+''', ['0'], fee, revised
 
     for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
                               ('difference', '(15 -4), 19', 12)]:
