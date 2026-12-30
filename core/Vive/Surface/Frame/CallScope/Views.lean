@@ -747,6 +747,15 @@ def viewStorage (s : Callables) (ty : String) : Bool :=
 
 end Callables
 
+/-- The parser and the operand reader must expand the same selected
+    child, even when its owner is an indexed place alias. -/
+def RecordShapes.selectionNames (shapes : RecordShapes) (symbols : Option ValueNames)
+    (declared : Expr → Option String) : Option ValueNames :=
+  let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
+    if let .field name := access then guard (shapes.selectedNames.contains name)
+    shapes.owner? (← declared base) access
+  some {(symbols.getD {}) with selected? := some select}
+
 /-- Resolve child selections using the same place and index types as calls.
     The closure holds the lexical names visible when this statement starts. -/
 def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
@@ -754,10 +763,7 @@ def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueN
   let find := fun root =>
     shapes.placeType? types (bindings.getD root root) <|>
       shapes.indexedAliasType? aliases root
-  let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
-    if let .field name := access then guard (shapes.selectedNames.contains name)
-    shapes.owner? (← shapes.placeEvidence find base) access
-  some {(symbols.getD {}) with selected? := some select}
+  shapes.selectionNames symbols (shapes.placeEvidence find)
 
 structure Sibling.Window where
   start : String

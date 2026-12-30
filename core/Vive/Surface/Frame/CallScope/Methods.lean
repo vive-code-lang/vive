@@ -102,15 +102,21 @@ def byteWriter? [Monad m] (s : Callables) (t : Token)
   let some ty ← typeOf dst | return none
   return if s.writesBytes t.selectorSite ty "write" then some dst else none
 
+/-- Expand a method's receiver once using the same field selections
+    for lexical inference and for the operand that will be evaluated. -/
+def receiverPath? (s : Callables) (t : Token) (symbols : Option ValueNames) (base : Token → Expr) :
+    Option (String × String × String × Expr) := do
+  let (key,member,args) ← qualifiedMember? t.text
+  let root :: fields := key.splitOn "." | none
+  guard (!s.moduleQualifier t root)
+  let start := base {t with text := root}
+  let place := fields.foldl (fun e key => selectedField symbols e (t.toSite.token key)) start
+  return (key,member,member ++ args,place)
+
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (shapes : RecordShapes) (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
     (indexedType : Expr → m (Option String)) : m (Option (Receiver × String)) := do
-  let some (key,member,args) := qualifiedMember? t.text | return none
-  let root :: fields := key.splitOn "." | return none
-  if s.moduleQualifier t root then return none
-  let method := member ++ args
-  let start := cursor.placeExpr {t with text := root}
-  let place := fields.foldl (fun e key => selectedField cursor.values? e (t.toSite.token key)) start
+  let some (key,member,method,place) := s.receiverPath? t cursor.values? cursor.placeExpr | return none
   let named ← typeOf (selectedPath cursor.values? key)
   let some ty ←
     if named.isNone && place.isIndexed then indexedType place else pure named

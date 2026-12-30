@@ -218,8 +218,8 @@ theorem qualified {s : Callables} {t : Surface.Token}
     (owned : s.scopeAt? t.toSite = some scope)
     (bound : scope.imports.contains ((t.privateSpelling? root).getD root)) :
     s.receiverTarget? (m := Except String) shapes t cursor typeOf indexedType = .ok none := by
-  simp [Callables.receiverTarget?,Callables.moduleQualifier,member,parts,owned,bound]
-  rfl
+  simp [Callables.receiverTarget?,Callables.receiverPath?,Callables.moduleQualifier,
+    guard,member,parts,owned,bound] <;> rfl
 
 /-- The same qualification prevents a nested call from writing to a local byte view. -/
 theorem qualified_write {s : Callables} {t : Surface.Token}

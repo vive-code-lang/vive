@@ -870,21 +870,26 @@ pub fn caller(k:word):word
     def test_discarded_methods_keep_the_captured_index(self):
         source = """record Row n:word derive copy forget
 record Box row:Row derive copy forget
+record Cover inner(row):Box derive copy forget
 fn Row_rate<T:integer>(self:&Row,edit fee:word):T
   fee = T.bit_width +% self.n
   return T(0)
 pub fn caller(k:word):word
   fee := 0
   boxes := [Box(Row(3)),Box(Row(4))]
+  outer := Cover(Box(Row(3)))
+  covers := [Cover(Box(Row(3))),Cover(Box(Row(4)))]
   index := 0
   place box = boxes[index]
   place row = box.row
+  place item = covers[index]
   index = 1
   _ := match k == 0
 {arms}
   return fee
 """
-        for receiver in ("row", "box.row", "boxes[0].row"):
+        for receiver in ("row", "box.row", "boxes[0].row", "outer.row", "outer.inner.row",
+                         "item.row", "item.inner.row", "covers[0].row"):
             for order in (1, -1):
                 for peer in ("word(7)", "u16(7)"):
                     arms = [f"    true => {receiver}.rate(edit fee)", f"    false => {peer}"]

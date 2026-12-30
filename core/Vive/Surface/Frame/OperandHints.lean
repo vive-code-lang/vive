@@ -212,13 +212,10 @@ private def OperandContext.lexicalCallee? (t : Token)
   unless t.isReceiver do
     if let some c := lookup (← h.target t) then return some (c,none)
   return do
-    let (key,member,types) ← qualifiedMember? t.text
-    let root :: fields := key.splitOn "." | none
-    guard (!h.calls.moduleQualifier t root)
-    let owner := Expr.name {t with text := root}
-    let e := fields.foldl (fun e f => .field e (t.toSite.token f)) owner
+    let symbols := h.shapes.selectionNames none h.declared
+    let (_,_,method,e) ← h.calls.receiverPath? t symbols Expr.name
     let ty ← h.declared e
-    let target ← h.calls.methodTarget? t.selectorSite ty (member ++ types)
+    let target ← h.calls.methodTarget? t.selectorSite ty method
     return (← lookup target,some e)
 
 /-- Treat a constructor's fields as value inputs when matching its arguments. -/
