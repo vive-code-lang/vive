@@ -47,6 +47,7 @@ jobs:
       - name: Check package repair, dispatch and checked formatting
         run: |
           python core/tests/integration/packages/interop_discovery.py
+          (cd core/tests/integration/packages && python -c 'from import_contracts import run, generic_storage_authorities; run(generic_storage_authorities)')
           python -m unittest -v surface.tests.editing.test_package_show \
             surface.tests.editing.test_package_review surface.tests.editing.test_package_layouts \
             surface.tests.editing.test_format_package
@@ -82,7 +83,7 @@ jobs:
           python -m unittest -v results.Results -k discard -k fresh_match_width \
             -k match_resolves_shared -k linked_product -k partial_product -k single_yield || status=$?
           exit "$status"
-      - name: Check parser and diagnostic correspondence
+      - name: Check parser, provider and diagnostic correspondence
         if: ${{ !cancelled() }}
         working-directory: proofs/lean
         run: |
@@ -90,7 +91,7 @@ jobs:
             +ViveProofs.Parser.Layout.SetList +ViveProofs.Parser.Layout.Origin \
             +ViveProofs.Parser.Logical.Membership +ViveProofs.Parser.Arguments.Order \
             +ViveProofs.CoreSyntax.Headers.Logical +ViveProofs.CoreSyntax.Headers.Slots \
-            +ViveProofs.CoreSyntax.Import.Methods \
+            +ViveProofs.CoreSyntax.Import.Methods +ViveProofs.Packages.Operations \
             +ViveProofs.CoreSyntax.Comments.Inventory +ViveProofs.Parser.Headers.Groups \
             +ViveProofs.Parser.Headers.Normalize +ViveProofs.Parser.Frames.Slots \
             +ViveProofs.CoreSyntax.Headers.Plan +ViveProofs.Diagnostics.Editor.Projects.Refresh.Range \
