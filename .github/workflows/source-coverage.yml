@@ -43,7 +43,10 @@ jobs:
           echo "VIVE_BENCH_LAKE=$RUNNER_TEMP/$name/bin/lake" >> "$GITHUB_ENV"
       - name: Build native, source and proof readers
         working-directory: core
-        run: '"$VIVE_BENCH_LAKE" build vive nativeC surfaceCompiler viveCoverage packageCore +Vive.Core.Check.Declared.Permissions'
+        run: |
+          "$VIVE_BENCH_LAKE" build vive nativeC surfaceCompiler viveCoverage packageCore \
+            +Vive.Core.Check.Declared.Permissions +Vive.Core.CallEffects.Paths \
+            +Vive.Core.CallEffects.Permissions.Proof
       - name: Check package repair, dispatch and checked formatting
         run: |
           python core/tests/integration/packages/interop_discovery.py
@@ -80,11 +83,13 @@ jobs:
             declarations.Declarations.test_edit_defaults \
             declarations.Declarations.test_modes_in_shared_frame_states \
             declarations.Declarations.test_worker_permission_follows_storage_not_a_dispatch_key \
+            declarations.Declarations.test_worker_permission_for_partly_fixed_calls \
+            declarations.Declarations.test_worker_permission_does_not_expand_unrelated_requests \
             windows.Windows.test_discarded_windows_share_their_element_type || status=$?
           python -m unittest -v results.Results -k discard -k fresh_match_width \
             -k match_resolves_shared -k linked_product -k partial_product -k single_yield || status=$?
           exit "$status"
-      - name: Check parser, provider and diagnostic correspondence
+      - name: Check parser, provider, worker and diagnostic correspondence
         if: ${{ !cancelled() }}
         working-directory: proofs/lean
         run: |
@@ -93,6 +98,9 @@ jobs:
             +ViveProofs.Parser.Logical.Membership +ViveProofs.Parser.Arguments.Order \
             +ViveProofs.CoreSyntax.Headers.Logical +ViveProofs.CoreSyntax.Headers.Slots \
             +ViveProofs.CoreSyntax.Import.Methods +ViveProofs.Packages.Operations \
+            +ViveProofs.CoreSyntax.Policy.Admission +ViveProofs.Packages.Instances.Dispatch \
+            +ViveProofs.Packages.Instances.Witness.Decision +ViveProofs.Packages.Instances.Witness.Dependence \
+            +ViveProofs.Typing.Producer.Protocol.Receipt \
             +ViveProofs.CoreSyntax.Comments.Inventory +ViveProofs.Parser.Headers.Groups \
             +ViveProofs.Parser.Headers.Normalize +ViveProofs.Parser.Frames.Slots \
             +ViveProofs.CoreSyntax.Headers.Plan +ViveProofs.Diagnostics.Editor.Projects.Refresh.Range \
