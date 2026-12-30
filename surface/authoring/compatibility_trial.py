@@ -284,6 +284,41 @@ pub fn main(k:word):word
   return fee
 ''', ['0'], fee, revised
 
+    for name, worker, peer, fee, revised in [
+            ('same', 'rate', 'u8', 8, None), ('wide', 'rate', 'word', 64, refused),
+            ('fixed', 'rate<u8>', 'word', 8, None)]:
+        yield f'fragment:{name}', f'''record Twin<T> a:T b:T derive copy forget
+fn rate<T:integer>(edit fee:word):T
+  fee = T.bit_width
+  return T(0)
+fragment Pick(place k, place fee, place b, place other)
+  _ := match k == 0
+    true => Twin({worker}(edit fee), ..)
+    false => other
+pub fn main(k:word):word
+  fee := 0
+  seed := u8(1)
+  b := word(7)
+  other := Twin({peer}(2),{peer}(3))
+  expand Pick(k,fee,seed,other)
+  return fee
+''', ['0'], fee, revised
+
+    for name, operand in [('exposed', '..price'), ('stored', 'price.item.base')]:
+        yield f'forwarded:{name}', f'''record Amount base:u8 derive copy forget
+record Price item(base):Amount derive copy forget
+fn charge<T:integer>(edit fee:word,base:T):T
+  fee = T.bit_width
+  return base
+pub fn main(k:word):word
+  fee := 0
+  price := Price(Amount(u8(5)))
+  _ := match k == 0
+    false => word(7)
+    true => charge(edit fee,{operand})
+  return fee
+''', ['0'], 8, None
+
     for kind, method, fee, revised in [('open', 'rate', 67, refused), ('fixed', 'rate<u16>', 19, None)]:
         yield f'delayed:{kind}', f'''record Row n:word derive copy forget
 variant Packet = Empty | Full row:Row derive copy forget
