@@ -121,44 +121,88 @@ private def equalities (known : Std.HashMap Ty Ty) (types : List Ty)
 private def assignments (pairs : List (Ty × Ty)) : Option Terms :=
   solve (pairs.map Prod.fst) (pairs.map Prod.snd)
 
-/-- Intersect equivalence classes, not individual edges. Both A=B and
-    B=A are the same fact. Even if the paths choose different first
-    members for a class, every equality they share must survive. -/
-def common (xs ys : List (Ty × Ty)) : List (Ty × Ty) := Id.run do
-  if xs.isEmpty || ys.isEmpty then return []
-  if xs == ys then return xs
-  let some left := assignments xs | return []
-  let some right := assignments ys | return []
-  let keys := xs.flatMap fun (a,b) => [a,b]
-  let l := project left keys
-  let r := project right keys
+structure Arguments where
+  entry : List (Option Ty)
+  refined : List (Option Ty)
+  equations : List (Ty × Ty)
+  deriving DecidableEq
+
+/-- Find a common spelling for two written operands. If the operands
+    are compounds, a common child need not occur in either outer term.
+    Only descend through matching written constructors, never through
+    the potentially much larger solved graph. -/
+private def commonTerm (l r : Std.HashMap Ty Ty) (first : Std.HashMap (Ty × Ty) Ty)
+    (lhs rhs : Ty) : Option Ty := do
+  let mut pending := [(lhs,rhs)]
+  let mut known : Std.HashMap (Ty × Ty) Ty := {}
+  repeat
+    let (x,y) :: rest := pending | break
+    if known.contains (x,y) then
+      pending := rest
+      continue
+    if x == y || r[x]! == r[y]! then
+      known := known.insert (x,y) x
+    else if let some t := first[(l[x]!,r[y]!)]? then
+      known := known.insert (x,y) t
+    else
+      let args ← match x,y with
+        | .named n xs,.named m ys => do
+          guard (n == m && xs.length == ys.length)
+          pure (xs.zip ys)
+        | _,_ => do
+          let a ← x.inner?
+          let b ← y.inner?
+          guard (x.withInner b == y)
+          pure [(a,b)]
+      let missing := args.filter (!known.contains ·)
+      unless missing.isEmpty do
+        pending := missing ++ pending
+        continue
+      let fields := args.map fun pair => known[pair]!
+      let t := match x with
+        | .named n _ => Ty.named n fields
+        | _ => x.withInner fields.head!
+      known := known.insert (x,y) t
+    pending := rest
+  return known[(lhs,rhs)]!
+
+/-- Each written term has two images, one on each incoming route.
+    Equal image pairs give the common equations. For an argument
+    supplied as X on the left and Y on the right, look up (L X, R Y)
+    before discarding route-specific facts: X=B on one route and Y=B
+    on the other still establish B, even if neither equation is shared. -/
+def Arguments.common (a b : Arguments) : Arguments := Id.run do
+  let same := fun (x y : Option Ty) => if x == y then x else none
+  let refined := a.refined.zipWith same b.refined
+  let direct := Arguments.mk (a.entry.zipWith same b.entry) refined []
+  if a.equations.isEmpty && b.equations.isEmpty then return direct
+  if a.equations == b.equations && a.entry == b.entry then return {a with refined}
+  let some left := assignments a.equations | return direct
+  let some right := assignments b.equations | return direct
+  let keys := a.equations.flatMap fun (x,y) => [x,y]
+  let roots := keys ++ a.entry.filterMap id ++ b.entry.filterMap id ++
+    b.equations.flatMap fun (x,y) => [x,y]
+  let l := project left roots
+  let r := project right roots
   let mut first : Std.HashMap (Ty × Ty) Ty := {}
   let mut seen : Std.HashSet Ty := {}
   let mut pairs := []
+  -- Only split existing classes. Importing new equations around a
+  -- recursive edge could grow an unbounded family of derived terms.
   for t in keys do
     if seen.contains t then continue
     seen := seen.insert t
     let value := (l[t]!,r[t]!)
     if let some p := first[value]? then pairs := (p,t) :: pairs
     else first := first.insert value t
-  return pairs.reverse
-
-structure Arguments where
-  entry : List (Option Ty)
-  refined : List (Option Ty)
-  equations : List (Ty × Ty)
-
-/-- Written substitutions agree if every occupied position is the
-    same under the facts shared by all routes. An open position can
-    only agree with another open position. -/
-def agree (pairs : List (Ty × Ty)) (xs ys : List (Option Ty)) : Bool := Id.run do
-  if xs == ys then return true
-  if pairs.isEmpty || xs.length != ys.length then return false
-  let some terms := assignments pairs | return false
-  let known := project terms (xs.filterMap id ++ ys.filterMap id)
-  for x in xs, y in ys do
-    unless x.map (fun t => known[t]!) == y.map (fun t => known[t]!) do return false
-  return true
+  for t in roots do
+    first := first.insertIfNew (l[t]!,r[t]!) t
+  let entry := a.entry.zipWith (fun x y => do
+    let lhs ← x
+    let rhs ← y
+    if lhs == rhs then return lhs
+    commonTerm l r first lhs rhs) b.entry
+  return ⟨entry,refined,pairs.reverse⟩
 
 /-- A binding is compared by constructor path. For each written term
     expose each equal subterm in its original context once. Never feed

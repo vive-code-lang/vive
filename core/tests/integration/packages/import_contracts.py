@@ -2556,10 +2556,10 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
         base = tri.split("pub fn quote")[0].replace("pick<X,Y>", "pick<X>").replace(
             "pick<word,bool>", f"pick<{instance}>").replace("pick<U,V>()", "pick<U>()").replace(
             "Version<T,V,T>", "Version<T,V,V>")
-        base += "pub fn quote<R,A,B>(p:&R):word => "
+        base += "pub fn quote<R,A,B,C>(p:&R):word => "
         calls = [f"Version.item<R,{args}>(p)" for args in arguments]
         (client / "lib.vive").write_text(cell.replace("Cell(n)", f"Cell({payload},n,true)").replace(
-            "quote(&x)", f"quote<Cell<{instance},word,bool>,word,word>(&x)"))
+            "quote(&x)", f"quote<Cell<{instance},word,bool>,word,word,word>(&x)"))
         before = base + " +% ".join(calls) + "\n"
         (provider / "lib.vive").write_text(before)
         assert invoke(client, "run", "--entry", "main")["result"] == 9 * len(calls)
@@ -2578,6 +2578,15 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
             "Cell<word,word,bool>")
     removal(["Cell<A,A,B>,A,B", "Cell<B,A,A>,A,B"], "Cell(n,n,n)",
             "Cell<word,word,word>")
+
+    # The first two paths imply A=B, the last merely supplies B.
+    # Both the merged worker and every two-path subset still admit B.
+    removal(["B,A,B", "A,A,B", "B,A,A"], "n", "word")
+    removal(["B,A,A", "A,A,B", "B,A,B"], "n", "word")
+    # The common tuple is not spelled by either of the first two
+    # routes. Find it by applying A=B and C=B at the matching fields.
+    removal(["Cell<A,A,bool>,A,B", "Cell<C,C,bool>,C,B", "Cell<B,B,bool>,B,B"],
+            "Cell(n,n,true)", "Cell<word,word,bool>")
 
     # T is a constructor containing P. Either associated position can
     # fix P later. Neither position fixes the unrelated receiver tag.

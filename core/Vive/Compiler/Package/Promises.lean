@@ -158,47 +158,26 @@ private def bindingBody (workers : Std.HashMap String Member) (m : Member)
     body := link :: body
   return body
 
-/-- Dispatch can learn that R = Plain without changing the expression
-    R supplied by the caller. A second path may agree on one tuple and
-    disagree on the other. Never use a branch refinement for coverage. -/
-private structure BindingRoute where
-  entry : Option (List (Option Core.Ty))
-  refined : List (Option Core.Ty)
-  equations : List (Core.Ty × Core.Ty)
-  deriving DecidableEq
-
-private def BindingRoute.common (a b : BindingRoute) : BindingRoute :=
-  let equations := Families.common a.equations b.equations
-  let entry := do
-    let xs ← a.entry
-    let ys ← b.entry
-    guard (Families.agree equations xs ys)
-    return xs
-  ⟨entry,a.refined.zipWith (fun x y => if x == y then x else none) b.refined,equations⟩
-
-/-- The outer option distinguishes multiple routes from one partial
-    tuple. Carry its known expressions through intervening selections.
-    Missing positions must never alias each other or a caller variable. -/
-private def BindingRoute.arguments (route : BindingRoute) (params : List String) :
-    Option Core.TypeBindings.Env × Core.TypeBindings.Env × List Core.Ty := Id.run do
+/-- Dispatch can fix R to Plain while the caller still passes R.
+    Carry both views independently across every selection. Missing
+    positions must never alias each other or a caller variable. -/
+private def arguments (route : Families.Arguments) (params : List String) :
+    Core.TypeBindings.Env × Core.TypeBindings.Env × List Core.Ty := Id.run do
   let mut entry := []
   let mut actual := []
   let mut openArgs := []
-  let mut fields := route.entry.getD []
-  for name in params, arg in route.refined, i in [:params.length] do
-    let field := fields.head?.join
-    fields := fields.tail
+  for name in params, arg in route.refined, field in route.entry, i in [:params.length] do
     let value ← match field with
       | some t => pure t
       | none =>
         let fresh := Core.Ty.var s!"#open{i}"
         openArgs := fresh :: openArgs
         pure fresh
-    if route.entry.isSome then entry := (name,value) :: entry
+    entry := (name,value) :: entry
     actual := (name,arg.getD value) :: actual
-  return (route.entry.map (fun _ => entry),actual,openArgs)
+  return (entry,actual,openArgs)
 
-private abbrev PendingBindings := List (String × BindingRoute × Core.Requirements.Use)
+private abbrev PendingBindings := List (String × Families.Arguments × Core.Requirements.Use)
 
 private def defaultsApply (methods : Core.MethodLookup) (env : Core.TypeBindings.Env)
     (guards : List Core.ProcInstance) :=
@@ -222,38 +201,40 @@ private def activeBinding (methods : Core.MethodLookup) (env : Core.TypeBindings
     reaches its implementation. A variable receiver can still reach
     each matching registration; never infer a unique family argument
     by inventing a decomposition of an unknown type. -/
-private def followBinding (methods : Core.MethodLookup) (entry : Option Core.TypeBindings.Env)
+private def followBinding (methods : Core.MethodLookup) (entry : Core.TypeBindings.Env)
     (actual : Core.TypeBindings.Env) (openArgs : List Core.Ty) (equations : List (Core.Ty × Core.Ty))
     (pending : PendingBindings) (use : Core.Requirements.Use) : PendingBindings := Id.run do
   let .binding app := use.goal | return pending
   unless defaultsApply methods actual use.selectedBodies do return pending
   let call := app.subst actual
-  let original := entry.map fun bs => if bs == actual then call else app.subst bs
+  let original := if entry == actual then call else app.subst entry
   -- A fresh variable belongs to this application only. Forget that
   -- position before entering another worker, not its fixed siblings.
   let retain := fun (args : List (Option Core.Ty)) =>
     if openArgs.isEmpty then args else
       args.map fun arg => arg.filter fun t => !Families.mentions openArgs t
-  let enter := fun (rest : PendingBindings) name (expr : Option (List (Option Core.Ty))) args
+  let enter := fun (rest : PendingBindings) name expr args
       (extra : List (Core.Ty × Core.Ty)) =>
     let facts := extra.foldl (fun known pair =>
       if known.contains pair || (!openArgs.isEmpty &&
           (Families.mentions openArgs pair.1 || Families.mentions openArgs pair.2))
       then known else pair :: known) equations
-    (name,BindingRoute.mk (expr.map retain) (retain args) facts,use) :: rest
-  let fromFamily := fun n f args => original.bind fun requested =>
-    if requested == call then some args else
-      (Families.arguments? methods n f requested.types []).map (·.entry)
+    (name,Families.Arguments.mk (retain expr) (retain args) facts,use) :: rest
+  let fromFamily := fun n f (args : List (Option Core.Ty)) =>
+    if original == call then args else
+      match Families.arguments? methods n f original.types [] with
+      | some selected => selected.entry
+      | none => List.replicate args.length none
   match methods.choice call Core.ProcedureBindings.receiverTarget? with
   | .exact _ => return pending
-  | .original => return enter pending call.name (original.map (·.types.map some)) (call.types.map some) []
+  | .original => return enter pending call.name (original.types.map some) (call.types.map some) []
   | .forward worker =>
     let family := do
       let .named n _ :: _ := call.types | none
       let row ← methods.lookup call.name
       return (n,← row.families.lookup n)
     let args := worker.types.map some
-    let expr := family.elim (original.map (·.types.tail.map some)) fun (n,f) => fromFamily n f args
+    let expr := family.elim (original.types.tail.map some) fun (n,f) => fromFamily n f args
     return enter pending worker.name expr args []
   | .missing =>
     let receiver :: _ := call.types | return pending
@@ -266,7 +247,7 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
       -- arguments and any guard inherited from an enclosing default.
       let .forward selected := methods.choice (call.subst fixed) Core.ProcedureBindings.receiverTarget? | continue
       unless defaultsApply methods fixed guards do continue
-      more := enter more selected.name (original.map (·.types.tail.map some)) (selected.types.map some)
+      more := enter more selected.name (original.types.tail.map some) (selected.types.map some)
         (fixed.map fun (n,t) => (.var n,t))
     for (name,family) in row.families do
       let some args := Families.arguments? methods name family call.types guards | continue
@@ -276,10 +257,10 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
 /-- An entry substitution describes this duty, not every other call
     made by the same worker. Keep unrelated positions local even if
     dispatch learned their values from another associated equation. -/
-private def bindingGuards (scope : Core.ProcInstance) (route : BindingRoute)
+private def bindingGuards (scope : Core.ProcInstance) (route : Families.Arguments)
     (alternatives : Core.Ty → List Core.Ty) (duty : Core.Requirements.Use) :
     List Core.ProcInstance := Id.run do
-  let some args := route.entry | return [scope]
+  let args := route.entry
   let .binding app := duty.goal | return [scope]
   let uses := fun t => (app :: duty.selectedBodies).any fun call =>
     call.types.any fun arg => arg.anyTerm (· == t)
@@ -291,15 +272,14 @@ private def bindingGuards (scope : Core.ProcInstance) (route : BindingRoute)
         guards := {scope with types := scope.types.set i term} :: guards
   return guards
 
-/-- Keep stable local coordinates when a route disappears. A worker
-    reached with just one tuple can also be interpreted in the entry's
-    coordinates. The entry and each refinement can lose uniqueness only once. -/
+/-- Keep stable local coordinates when a route disappears. Each new
+    path can only narrow the evidence available for a parameter. -/
 private def recursiveBindings (workers : Std.HashMap String Member)
     (groups : BindingGroups) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
-  let mut pending := uses.foldl (followBinding groups.choices (some []) [] [] []) []
+  let mut pending := uses.foldl (followBinding groups.choices [] [] [] []) []
   if pending.isEmpty then return []
-  let mut bodies : Std.HashMap String (List Core.Requirements.Use × BindingRoute) := {}
+  let mut bodies : Std.HashMap String (List Core.Requirements.Use × Families.Arguments) := {}
   repeat
     let (name,incoming,witness) :: rest := pending | break
     pending := rest
@@ -311,7 +291,7 @@ private def recursiveBindings (workers : Std.HashMap String Member)
         pure (body,common)
       | none => pure (bindingBody workers worker groups.recursive.get witness,incoming)
     bodies := bodies.insert name (body,route)
-    let (entry,actual,openArgs) := route.arguments worker.signature.params
+    let (entry,actual,openArgs) := arguments route worker.signature.params
     pending := body.foldl (followBinding groups.choices entry actual openArgs route.equations) pending
   let mut rows := []
   for (name,body,route) in bodies do
@@ -319,8 +299,8 @@ private def recursiveBindings (workers : Std.HashMap String Member)
     let params := worker.signature.params
     let scope := bindingScope name params.length
     let env := params.zip scope.types
-    let applied := (route.arguments params).2.1
-    let alternatives := Families.alternatives route.equations (route.entry.getD [])
+    let applied := (arguments route params).2.1
+    let alternatives := Families.alternatives route.equations route.entry
     for duty in body do
       unless activeBinding groups.choices applied duty do continue
       let projected := duty.subst env
