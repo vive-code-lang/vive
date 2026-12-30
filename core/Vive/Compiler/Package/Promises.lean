@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.FrameFacts
 import Vive.Compiler.Package.Promises.Types
+import Vive.Compiler.Package.Promises.Families
 import Vive.Compiler.Package.Codec.Provider
 import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Promises.Frame
@@ -196,21 +197,18 @@ private def followBinding (methods : Core.MethodLookup) (env : Option Core.TypeB
   | .missing =>
     let receiver :: _ := call.types | return pending
     let some row := methods.lookup call.name | return pending
+    let guards := use.selectedBodies.map (·.subst actual)
     let mut more := pending
     for (key,_) in row.receivers do
       let some fixed := receiver.receiverBindings? key | continue
       -- Match every occurrence, including the forwarding worker's
       -- arguments and any guard inherited from an enclosing default.
       let .forward selected := methods.choice (call.subst fixed) Core.ProcedureBindings.receiverTarget? | continue
-      unless defaultsApply methods fixed (use.selectedBodies.map (·.subst actual)) do continue
+      unless defaultsApply methods fixed guards do continue
       more := enter more selected.name selected.types
     for (name,family) in row.families do
-      match receiver with
-      | .var _ => more := (family.target,none,use) :: more
-      | .named n args =>
-        if n == name && !call.types.all Core.TypeGrowth.isGround && (methods.target? family.target args).isNone then
-          more := enter more family.target args
-      | _ => pure ()
+      let some args := Families.arguments? methods name family call.types guards | continue
+      more := (family.target,env.bind (fun _ => args),use) :: more
     return more
 
 /-- Keep stable local coordinates when a route disappears. A worker

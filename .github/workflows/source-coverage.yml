@@ -51,7 +51,7 @@ jobs:
         run: |
           python core/tests/integration/packages/interop_discovery.py
           (cd core/tests/integration/packages && python -c 'from import_contracts import run, generic_storage_authorities; run(generic_storage_authorities)')
-          (cd core/tests/integration/packages && python -c 'from import_contracts import run, recursive_binding_promises; run(recursive_binding_promises)')
+          (cd core/tests/integration/packages && python -c 'from import_contracts import run, recursive_binding_promises, family_binding_promises; run(recursive_binding_promises); run(family_binding_promises)')
           python -m unittest -v surface.tests.editing.test_package_show \
             surface.tests.editing.test_package_review surface.tests.editing.test_package_layouts \
             surface.tests.editing.test_format_package

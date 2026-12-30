@@ -2287,6 +2287,49 @@ bind inner<Plain> exact""")
         assert len(contract["requires"]) <= 4 * layers + 3, contract["requires"][:5]
 
 
+def family_binding_promises(work):
+    source = """pub record Cell<T> payload:T derive copy forget
+interface Version<Rows,Tag>
+  fn item(self:&Self):word
+fn plain(p:&word):word => 7
+impl Version<word,u8> for word
+  item = plain
+method pick<U>(out?:word) ok = out err =
+fn version<U>(p:&Cell<U>):word => 7
+impl<T> Version<word[2],u8> for Cell<T>
+  item = version
+pub fn quote<R>(p:&R):word => Version.item<R,word,u8>(p)
+"""
+    verify, pin = loan_clients(work, "versions", "quote", "pub import versions (quote)\n")
+    provider = work / "versions"
+    client = package(work, "client", """import versions (Cell, quote)
+pub fn main():word
+  n:word := 1
+  return quote(&n)
+""", "versions")
+    original = (client / "lib.vive").read_text()
+    cell = original.replace("return quote(&n)", "using x := Cell(n)\n  return quote(&x)")
+    for associated, reachable in [("word[2],u8", False), ("T,T", False), ("T,u8", True)]:
+        # Both the shape of the associated types and equalities shared
+        # between them restrict which receivers can serve the wrapper.
+        before = source.replace("word[2],u8", associated)
+        after = before.replace("p:&Cell<U>):word => 7", "p:&Cell<U>):word => pick<U>()")
+        (provider / "lib.vive").write_text(before)
+        (client / "lib.vive").write_text(cell if reachable else original)
+        assert invoke(client, "run", "--entry", "main")["result"] == 7
+        needs = invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]
+        pin({"requires": needs})
+        verify(before)
+        verify(after, "quote.requires now needs" if reachable else None)
+        if reachable:
+            invoke(client, error="no implementation for")
+            # The associated argument fixes U even with an open receiver.
+            verify(after + "fn fixed():word => 9\nbind pick<word> fixed\n")
+            assert invoke(client, "run", "--entry", "main")["result"] == 9
+        else:
+            assert invoke(client, "run", "--entry", "main")["result"] == 7
+
+
 def private_fault(work):
     # Risk already makes the generic potentially faulty. Changing an opaque
     # helper makes even Fast unsafe while the caller owns a Receipt.
@@ -4111,6 +4154,7 @@ if __name__ == "__main__":
     run(exclusive_bindings)
     run(partially_applied_binding)
     run(recursive_binding_promises)
+    run(family_binding_promises)
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults, private_provider_layout,
         shared_numeric_predicate, computed_columns, folded_price_inputs, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
