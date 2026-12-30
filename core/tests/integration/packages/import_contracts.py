@@ -2158,9 +2158,29 @@ fn inner<R,A,B>(k:word):word
 bind levy<Plain,_,_,_> via
 fn via<R,A,B>():word => rotate<R,A,B>(0)
 """
+    # The relay does not know its receiver. At entry it supplies X=B,
+    # while the direct call supplies X=A. Both can reach the same worker.
+    routes = source.replace("  return rotate<R,A,B>(n - 1)", """  if n == 1 return relay<Plain,R,A,B,B>()
+  return helper<R,A,B,A>()
+fn relay<P,R,A,B,X>():word => levy<P,R,A,B,X>()
+method levy<P,R,A,B,X>(out?:word) ok = out err =
+bind levy<Plain,_,_,_,_> helper
+fn helper<R,A,B,X>():word => leaf<R,X,B>() +% rotate<R,A,B>(0)
+fn leaf<R,A,B>():word => 7
+bind leaf<Plain,word,u8> exact""")
+    only_relay = routes.replace("return helper<R,A,B,A>()", "return relay<Plain,R,A,B,B>()")
+    open_relay = routes.replace("relay<Plain,R,A,B,B>", "relay<R,R,A,B,B>")
+    shared = routes.replace("relay<Plain,R,A,B,B>", "relay<Plain,R,A,B,A>").replace(
+        "bind leaf<Plain,word,u8> exact\n", "")
+    leaf = "leaf<R,A,B>():word => 7"
+    requires_pick = "leaf<R,A,B>():word => pick<R,A,B>()"
     cases = [
         (source, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
         (receiver, "return pick<R,A,B>", "return pick<R,B,A>", 7),
+        (routes, leaf, requires_pick, 14),
+        (only_relay, leaf, requires_pick, 14),
+        (open_relay, leaf, requires_pick, 14),
+        (shared, leaf, "leaf<R,A,B>():word => pick<R,B,A>()", 14),
         (direct, "if n == 0 return pick<R,A,B>", "if n == 0 return pick<R,B,A>", 21),
         (acyclic, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
         (ground, "return pick<R,A,B>", "return pick<R,B,A>", 7),
@@ -2198,6 +2218,9 @@ fn via<R,A,B>():word => rotate<R,A,B>(0)
             # Moving the base case into the helper (not just copying
             # it) leaves a single call in the same entry coordinates.
             replacements.append((nested, 7))
+        if initial == shared:
+            # Equal incoming tuples still allow the entry requirement.
+            replacements.append((shared.replace(leaf, requires_pick), 14))
         if initial == receiver:
             # Reordering only the forwarded arguments changes the second
             # visit to the base case, not the first helper application.
@@ -2208,7 +2231,7 @@ fn via<R,A,B>():word => rotate<R,A,B>(0)
             extracted = source.replace("return pick<R,A,B>()", "return base<R,A,B>()")
             replacements.append((extracted + "fn base<R,A,B>():word => pick<R,A,B>()\n", 7))
         if initial == acyclic:
-            with_call = acyclic.replace("leaf<R,A,B>():word => 7", "leaf<R,A,B>():word => pick<R,A,B>()")
+            with_call = acyclic.replace(leaf, requires_pick)
             replacements += [(with_call, 7), (with_call + "bind leaf<Plain,word,u8> exact\n", 7)]
         if initial == both:
             # Removing a route must not change the names of the formals

@@ -129,24 +129,23 @@ structure Published where
   worker : Member
   shape : Option Json
 
+structure BindingGroups where
+  choices : Core.MethodLookup
+  recursive : Thunk (String → List Core.ProcInstance)
+
 /-- Direct obligations and transitions in the worker's own coordinates.
     An acyclic wrapper forwards the inner selected call in its requirements.
     Inside a recursive group the compact self-duty replaces those edges,
     so recover the actual substitutions from the checked calls. -/
-private structure BindingBody where
-  demands : List Core.Requirements.Use := []
-  calls : List Core.ProcInstance := []
-
 private def bindingBody (workers : Std.HashMap String Member) (m : Member)
-    (recursive : String → List Core.ProcInstance) (witness : Core.Requirements.Use) : BindingBody := Id.run do
+    (recursive : String → List Core.ProcInstance) (witness : Core.Requirements.Use) :
+    List Core.Requirements.Use := Id.run do
   let self := Core.ProcInstance.mk m.signature.name (m.signature.params.map Core.Ty.var)
-  let mut body : BindingBody := {}
+  let mut body := []
   for duty in m.requirements do
     let .binding app := duty.goal | continue
-    if duty.selectedBodies.contains app then
-      if app == self then continue
-      body := {body with calls := app :: body.calls}
-    body := {body with demands := duty :: body.demands}
+    if app == self && duty.selectedBodies.contains app then continue
+    body := duty :: body
   -- Acyclic callers already carry the callee's actual obligations.
   for next in recursive self.name do
     if next == self then continue
@@ -155,21 +154,51 @@ private def bindingBody (workers : Std.HashMap String Member) (m : Member)
     -- Its own open method calls still constrain the incoming tuple.
     unless target.requirements.any (·.goal matches .binding _) do continue
     let link := {witness with goal := .binding next, selectedBodies := []}
-    body := ⟨link :: body.demands,next :: body.calls⟩
+    body := link :: body
   return body
+
+private abbrev PendingBindings := List (String × Option (List Core.Ty) × Core.Requirements.Use)
+
+/-- A method left open in a helper may have a fixed receiver at its
+    caller. Follow that selection even when no direct recursive call
+    reaches its implementation. A variable receiver can still reach
+    each matching registration; never infer a unique family argument
+    by inventing a decomposition of an unknown type. -/
+private def followBinding (methods : Core.MethodLookup) (env : Option Core.TypeBindings.Env)
+    (pending : PendingBindings) (use : Core.Requirements.Use) : PendingBindings := Id.run do
+  let .binding app := use.goal | return pending
+  let call := env.elim app (app.subst ·)
+  let enter := fun (rest : PendingBindings) name args =>
+    (name,env.map (fun _ => args),use) :: rest
+  match methods.choice call Core.ProcedureBindings.receiverTarget? with
+  | .exact _ => return pending
+  | .original => return enter pending call.name call.types
+  | .forward worker => return enter pending worker.name worker.types
+  | .missing =>
+    let receiver :: tail := call.types | return pending
+    let some row := methods.lookup call.name | return pending
+    let mut more := pending
+    for (key,name) in row.receivers do
+      if (receiver.receiverBindings? key).isSome && (methods.target? name tail).isNone then
+        more := enter more name tail
+    for (name,family) in row.families do
+      match receiver with
+      | .var _ => more := (family.target,none,use) :: more
+      | .named n args =>
+        if n == name && !call.types.all Core.TypeGrowth.isGround && (methods.target? family.target args).isNone then
+          more := enter more family.target args
+      | _ => pure ()
+    return more
 
 /-- Keep stable local coordinates when a route disappears. A worker
     reached with just one tuple can also be interpreted in the entry's
     coordinates. Each worker can lose that uniqueness at most once. -/
 private def recursiveBindings (workers : Std.HashMap String Member)
-    (recursive : Thunk (String → List Core.ProcInstance)) (uses : List Core.Requirements.Use) :
+    (groups : BindingGroups) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
-  let mut pending := uses.filterMap fun u => do
-    let .binding app := u.goal | none
-    guard (u.selectedBodies.contains app)
-    return (app.name,some app.types,u)
+  let mut pending := uses.foldl (followBinding groups.choices (some [])) []
   if pending.isEmpty then return []
-  let mut bodies : Std.HashMap String (BindingBody × Option (List Core.Ty)) := {}
+  let mut bodies : Std.HashMap String (List Core.Requirements.Use × Option (List Core.Ty)) := {}
   repeat
     let (name,incoming,witness) :: rest := pending | break
     pending := rest
@@ -178,11 +207,10 @@ private def recursiveBindings (workers : Std.HashMap String Member)
       | some (body,known) =>
         if known.isNone || known == incoming then continue
         pure (body,none)
-      | none => pure (bindingBody workers worker recursive.get witness,incoming)
+      | none => pure (bindingBody workers worker groups.recursive.get witness,incoming)
     bodies := bodies.insert name (body,actual)
     let env := actual.map (worker.signature.params.zip ·)
-    for call in body.calls do
-      pending := (call.name,env.map (fun bs => (call.subst bs).types),witness) :: pending
+    pending := body.foldl (followBinding groups.choices env) pending
   let mut rows := []
   for (name,body,actual) in bodies do
     let some worker := workers[name]? | continue
@@ -190,7 +218,7 @@ private def recursiveBindings (workers : Std.HashMap String Member)
     let scope := bindingScope name params.length
     let guards := scope :: actual.toList.map (Core.ProcInstance.mk name)
     let env := params.zip scope.types
-    for duty in body.demands do
+    for duty in body do
       let projected := duty.subst env
       rows := {projected with selectedBodies := guards ++ projected.selectedBodies} :: rows
   return rows
@@ -198,10 +226,9 @@ private def recursiveBindings (workers : Std.HashMap String Member)
 /-- Use the same receiver and family selections as admission, but keep
     worker names and operands instead of temporary instance aliases.
     Component membership and the published edge must use the same target. -/
-def bindingGroups (members : List Member) (methods : Core.MethodTable) :
-    Thunk (String → List Core.ProcInstance) :=
-  Core.deferredIndex fun _ =>
-    let choices := (methods.index members.length).read
+def bindingGroups (members : List Member) (methods : Core.MethodTable) : BindingGroups :=
+  let choices := (methods.index members.length).read
+  ⟨choices,Core.deferredIndex fun _ =>
     let edges := members.map fun m =>
       let outgoing := match m.callTypes? with
         | none => m.calls.map fun n => Core.ProcInstance.mk n []
@@ -211,12 +238,12 @@ def bindingGroups (members : List Member) (methods : Core.MethodTable) :
       (m.signature.name,outgoing)
     let recursive := Core.Requirements.recursiveEdges edges Prod.fst fun e => e.2.map (·.name)
     let index := Std.HashMap.ofList edges
-    fun n => (index.getD n []).filter fun call => recursive n call.name
+    fun n => (index.getD n []).filter fun call => recursive n call.name⟩
 
 /-- Pin the authored target even if a new declaration renumbers its worker. -/
 def sourceRequirements (workers : Std.HashMap String Member)
     (children : Std.HashMap String (Core.Proc × Core.ExclusiveSlices.Prefix))
-    (groups : Thunk (String → List Core.ProcInstance)) (uses : List Core.Requirements.Use) :=
+    (groups : BindingGroups) (uses : List Core.Requirements.Use) :=
   let extra := recursiveBindings workers groups uses
   let uses := if extra.isEmpty then uses else extra ++ uses
   if children.isEmpty then uses else
