@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `830e22c1b3597980c3274a3597279eacde8ee2d5`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `91602bbf2976dbccd4c4b1dceec3402b37716b90`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -2419,8 +2419,12 @@ inside a fragment uses that fragment's supplied roles, never a caller
 local that happens to share a formal name. An omitted field supplied
 by a syntax input can itself contain a method call. Its worker MUST
 be determined independently of other arms, even in `.(1, ..)` where
-the receiving type identifies the field. A forwarded selection such
-as `seed.bits[0]` supplies the same type as the written selection.
+the receiving type identifies the field. A conditional within that
+arm can supply the type, for example `if p then .(1, ..) else saved`
+with `saved:Twin<u8>`. Passing the method result to an input
+`b:T` with `T:integer` does not by itself supply a width or a literal
+default. A forwarded selection such as `seed.bits[0]` supplies the
+same type as the written selection.
 Declared defaults belong to the selected case. Checking the type of
 a captured element never reads its index again.
 In `_:T := match ...`, each arm receives `T` directly: no other arm

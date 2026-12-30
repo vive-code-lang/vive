@@ -42,15 +42,20 @@ a helper: if `relay<Choice>` bypasses the call, a receiver that only
 matches `Choice` cannot select storage inside it. An `integer` bound
 also excludes a record receiver. Check the caller's storage too. If a
 selected binding fixes `P` to `Grain`, the caller's own `slots<P>` can
-require `close` even when the selected worker has no storage. These
-are checked dependencies, not evidence that an empty store ran a disposer.
+require `close` even when the selected worker has no storage.
+If `forward` also calls a public `permit<Q>` with no binding yet,
+a client can supply `permit` for its own record. The preview still
+reports the change to `close`. It does not predict the client's code.
+These are checked dependencies, not evidence that an empty store ran a disposer.
 
 A recursive implementation can require a different associated type
 at each level of an unknown receiver. Even a single call can double a
-type repeatedly when several parameters must agree. If the search
-requires more than 65,536 type nodes or 128 levels of nesting, review
-stops rather than returning a partial list. Narrow the receiver or
-review the implementation separately.
+type repeatedly when several parameters must agree. Several small
+calls can also require many combinations of bindings for the same
+parameters. Review stops rather than returning a partial list if the
+search exceeds its shared budget of 65,536 nodes, including type
+arguments in those combinations, or 128 levels of type nesting.
+Narrow the receiver or review the implementation separately.
 
 A difference returns status 1
 and blocks application; rejection or stale inputs return
@@ -488,6 +493,11 @@ The range itself can supply a call. For `.(1, ..)` with the syntax
 input `b` bound to `rows[0].rate(edit paid)`, pin the method at the
 supply site, for example `rows[0].rate<u8>(edit paid)`. The omitted
 field still runs and can change the fee.
+An `if` **inside** the arm can determine the width: in
+`if p then .(1, ..) else saved` with `saved:Twin<u8>`, the method
+can use `u8` without another match arm. In contrast, passing the same
+input through `relay<T:integer>(b:T):T` does not supply a width.
+Pin the method even if another arm supplies a `word`.
 
 With `_:word := match ...`, the same unpinned call now selects the
 64-bit worker even beside a byte. Pin `rate<u8>(edit paid)` if the
