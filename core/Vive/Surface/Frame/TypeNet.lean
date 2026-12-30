@@ -9,29 +9,19 @@ open Vive.Core
 
 abbrev Key := Nat
 
-inductive FieldValue where
-  | input (key : Key)
-  | value (ty : Ty)
-  | again (key : Key)
-  | supplied (ty : Option Ty) (accepts : Ty → Bool)
-
 abbrev Inputs := List (Option Key)
-abbrev FieldMap := String → Option (List String × List (Ty × FieldValue))
-
-inductive Request where
-  | fields (arm : String) (values : Inputs) (forward : Inputs → FieldMap)
-  | element (out : Key)
-  | retained (numeric : Bool) (parts : List Request)
 
 structure Application where
   head : Ty
   args : List Key := []
 
-structure Node where
+/-- A request can supply a new operand graph. Keep the snapshot as data,
+    not a callback that could read the receiving graph's bindings. -/
+structure NodeData (R : Type) where
   parent : Key := 0
   rank : Nat := 0
   ty : Option Application := none
-  needs : List Request := []
+  needs : List R := []
   typed : List Ty := []
   hints : List Ty := []
   integer : Bool := false
@@ -42,8 +32,8 @@ structure Node where
   integerBound : Bool := false
   deriving Inhabited
 
-structure Graph where
-  nodes : Array Node := #[]
+structure GraphData (R : Type) where
+  nodes : Array (NodeData R) := #[]
   pending : List (Key × Key × Bool) := []
   /-- Result parameters still exposed to an enclosing receiver. Only
       the discarded-expression projection records these keys. -/
@@ -55,7 +45,25 @@ structure Graph where
       supplied. Their independent workers must still agree with the
       selected field types after the receiver has been linked. -/
   deferredFields : Bool := false
-  fieldChecks : List (Key × (Ty → Bool)) := []
+  receiving : Bool := false
+  fieldChecks : List (Key × (Ty -> Bool)) := []
+
+inductive FieldOperand (R : Type) where
+  | input (key : Key)
+  | value (ty : Ty)
+  | again (key : Key)
+  | supplied (out : Key) (snapshot : GraphData R) (check : Option (Ty -> Bool))
+
+inductive Request where
+  | fields (arm : String) (values : Inputs)
+      (forward : Inputs -> String -> Option (List String × List (Ty × FieldOperand Request)))
+  | element (out : Key)
+  | retained (numeric : Bool) (parts : List Request)
+
+abbrev FieldValue := FieldOperand Request
+abbrev FieldMap := String -> Option (List String × List (Ty × FieldValue))
+abbrev Node := NodeData Request
+abbrev Graph := GraphData Request
 
 /-- An unsupported shape leaves the operand to ordinary type checking. -/
 abbrev Build := StateT Graph Option
@@ -161,6 +169,38 @@ def construct (arm : String) (fields : Inputs) (forward : Inputs → FieldMap) (
   if deferredFields then modify fun g => {g with deferredFields := true}
   create {needs := [.fields arm fields forward]}
 
+private def Request.rename (key : Key -> Key) (req : Request) : Request :=
+  match req with
+  | .fields arm values forward => .fields arm (values.map (Option.map key)) forward
+  | .element k => .element (key k)
+  | .retained v parts => .retained v (parts.map (Request.rename key))
+
+private def NodeData.rename (key : Key -> Key) (n : Node) : Node :=
+  {n with
+    ty := n.ty.map fun t => {t with args := t.args.map key}
+    needs := n.needs.map (Request.rename key)}
+
+/-- Before the match supplies a destination, an omitted operand is an
+    ordinary sibling: it can both use and supply evidence, including a
+    literal default shared with another open worker. If only the destination
+    revealed this field, check its worker against that type separately. -/
+private def splice (out : Key) (src : Graph) (check : Option (Ty -> Bool)) : Producer := do
+  if (<- get).receiving then
+    if let some accepts := check then
+      let k <- fresh
+      modify fun g => {g with fieldChecks := (k,accepts) :: g.fieldChecks}
+      return k
+  let start <- modifyGet fun g : Graph => (g.nodes.size, g)
+  let key := fun k => start + k
+  for item in src.nodes do
+    let n := item.rename key
+    modify fun g => {g with nodes := g.nodes.push {n with parent := key n.parent}}
+  modify fun g => {g with
+    exposed := src.exposed.map key ++ g.exposed
+    conversions := (src.conversions.map fun (i,j,b) => (key i,key j,b)) ++ g.conversions
+    deferredFields := src.deferredFields || g.deferredFields}
+  return key out
+
 private def supply (ty : Application) (req : Request) : Build Unit := do
   if let .retained _ parts := req then
     let mut slots : Std.HashMap Key Key := {}
@@ -193,10 +233,7 @@ private def supply (ty : Application) (req : Request) : Build Unit := do
       | .input i => pure i
       | .again k => do create (← node k)
       | .value t => scalar t
-      | .supplied t check => do
-        let key ← t.elim fresh scalar
-        modify fun g => {g with fieldChecks := (key,check) :: g.fieldChecks}
-        pure key
+      | .supplied out src check => splice out src check
     link (← term bs formal) k
 
 private def merge (i j : Key) (a b : Node) : Build Unit := do
@@ -237,7 +274,7 @@ private inductive Need where
 
 private def evidence (x : Option α) : Except Need α := x.elim (.error .evidence) .ok
 
-private def Node.numericRequest (n : Node) := n.needs.any (fun | .fields "" vs _ => (vs.filterMap id).length == 1 | .retained v _ => v | _ => false)
+private def NodeData.numericRequest (n : Node) := n.needs.any (fun | .fields "" vs _ => (vs.filterMap id).length == 1 | .retained v _ => v | _ => false)
 
 /-- Select a supplied type that can receive all fresh scalar operands. -/
 private def choose (n : Node) : Except Need (Option Application) := do
@@ -332,14 +369,14 @@ def scalarBoundary (value : Producer) : Producer := do
   | .error _ => pure ()
   return i
 
-private def Node.predicate (n : Node) :=
+private def NodeData.predicate (n : Node) :=
   -- A non-Boolean typed operand cannot initialize a Boolean. Avoid
   -- resolving a growing numeric prefix just to rule out this case.
   n.typed.head?.all (· == .boolean) && (choose n).toOption.join.any (·.head == .boolean)
 
-@[inline] private def Node.untyped (n : Node) := n.ty.isNone && n.typed.isEmpty
+@[inline] private def NodeData.untyped (n : Node) := n.ty.isNone && n.typed.isEmpty
 
-private def Node.openNumber (n : Node) := n.untyped && (n.integer || n.integerBound || n.numericRequest)
+private def NodeData.openNumber (n : Node) := n.untyped && (n.integer || n.integerBound || n.numericRequest)
 
 def calculation (negative : Bool) : Build Key := create {integer := true,computed := true,negative}
 
@@ -478,17 +515,6 @@ def retain (value : Producer) : Producer := do
   fixFields i
   return i
 
-private def Request.rename (key : Key → Key) (req : Request) : Request :=
-  match req with
-  | .fields arm values forward => .fields arm (values.map (Option.map key)) forward
-  | .element k => .element (key k)
-  | .retained v parts => .retained v (parts.map (Request.rename key))
-
-private def Node.rename (key : Key → Key) (n : Node) : Node :=
-  {n with
-    ty := n.ty.map fun t => {t with args := t.args.map key}
-    needs := n.needs.map (Request.rename key)}
-
 private def replay (ns : Array Node) (i : Key) : Option Producer := do
   let n := ns[i]!
   if n.needs.isEmpty && n.ty.all (·.args.isEmpty) then return create n
@@ -538,18 +564,13 @@ private def workerTypes (shapes : RecordShapes) (g : Graph) : Option (List Ty) :
   let (_,result) ← pass.run g
   (assemble result.nodes result.exposed).toOption
 
-/-- A sibling can determine a default in the independent expression
-    without fixing the worker when the product is given a destination.
-    Compare exactly those applications, not the whole storage type. -/
-def workerGuard? (shapes : RecordShapes) (value : Producer) : Option (Ty → Bool) := Id.run do
-  let some (out,g) := resolve value | return some (fun _ => false)
+private def guardFor? (shapes : RecordShapes) (out : Key) (g : Graph) : Option (Ty -> Bool) := Id.run do
   if g.exposed.isEmpty && !g.deferredFields then return none
   let some before := workerTypes shapes g | return some (fun _ => false)
   return some fun dst => Id.run do
-    -- The worker projection exposes the referent even when every
-    -- yielding arm lends its result and storage holds the reference.
-    let receive : Build Unit := do link out (← known dst.referent)
-    let some (_,received) := (receive <* drain).run g | return false
+    -- The projection exposes the referent even when all arms lend it.
+    let receive : Build Unit := do link out (<- known dst.referent)
+    let some (_,received) := (receive <* drain).run {g with receiving := true} | return false
     if !received.fieldChecks.isEmpty then
       let .ok types := assemble received.nodes (received.fieldChecks.map Prod.fst) | return false
       for (_,check) in received.fieldChecks, ty in types do
@@ -557,12 +578,13 @@ def workerGuard? (shapes : RecordShapes) (value : Producer) : Option (Ty → Boo
     let some after := workerTypes shapes received | return false
     return before == after
 
-/-- An implicit operand is an expression in its own right. Its graph has
-    its own key space, not the parent's keys or a sibling's receiver. -/
+def workerGuard? (shapes : RecordShapes) (value : Producer) : Option (Ty -> Bool) := Id.run do
+  let some (out,g) := resolve value | return some (fun _ => false)
+  return guardFor? shapes out g
+
 def suppliedField? (shapes : RecordShapes) (value : Producer) : Option FieldValue := do
-  let ty := (selectArgs (do return [← value])).toOption.bind List.head?
-  if let some check := workerGuard? shapes value then return .supplied ty check
-  return .value (← ty)
+  let (out,g) <- resolve value
+  return .supplied out g (guardFor? shapes out g)
 
 /-- All outputs of a forwarded worker start from the same inputs.
     Copy only the constraints reachable from the requested output. -/

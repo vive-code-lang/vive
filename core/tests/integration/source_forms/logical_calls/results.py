@@ -993,6 +993,71 @@ pub fn caller(k:word):word
                 assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
                 self.check_framed("sourceProgram")
 
+    def test_discarded_supplied_calls_keep_their_local_receiver(self):
+        source = """record Row n:word derive copy forget
+record Twin<T> a:T b:T derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee += T.bit_width +% self.n
+  return T(0)
+fn relay<T:integer>(b:T):T => b
+fragment Pick(place k, syntax b, place other)
+  _ := match k < 2
+{arms}
+pub fn caller(k:word):word
+  fee := 0
+  rows := [Row(3)]
+  other := {peer}
+  expand Pick(k,rows[0].{method}(edit fee),other)
+  return fee
+"""
+        # Only the conditional inside the arm supplies a field width.
+        # A relay supplies none: its integer bound is not a numeral.
+        for width, fee in (('u8', 11), ('word', 67)):
+            pair = f'Twin({width}(2),{width}(3))'
+            for value, peer, method, expected in (
+                    ('if k == 0 then .(1, ..) else other', pair, 'rate', [fee, 0, 0]),
+                    ('if k == 0 then .(1, ..) else other', pair, 'rate<u8>', [11, 0, 0]),
+                    ('relay(..)', f'{width}(7)', 'rate', None),
+                    ('relay(..)', f'{width}(7)', 'rate<u8>', [11, 11, 0])):
+                for order in (1, -1):
+                    arms = [f'    true => {value}', '    false => other']
+                    body = source.format(arms='\n'.join(arms[::order]), peer=peer, method=method)
+                    if expected is None:
+                        self.source.write_text(body)
+                        self.assert_rejected([VIVE, 'check', self.source], 'Discarded result 1', 'Specify type arguments')
+                        continue
+                    fn = self.export(body, [WORD], outputs=1)
+                    assert [observe(fn, k) for k in range(3)] == [(n,) for n in expected]
+                    self.check_framed('sourceProgram')
+
+    def test_discarded_supplied_literal_can_type_another_open_worker(self):
+        source = """record Row n:word derive copy forget
+record Twin<T> a:T b:T derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee += T.bit_width +% self.n
+  return T(0)
+fn Row_quote<T:integer>(self:&Row,edit fee:word, x:T):T
+  fee += T.bit_width +% self.n
+  return x
+fragment Pick(place k, place fee, place rows, syntax b, place other)
+  _ := match k < 2
+    true => if k == 0 then .(rows[0].rate(edit fee), ..) else Twin(rows[0].rate(edit fee),rows[0].rate(edit fee))
+    false => other
+pub fn caller(k:word):word
+  fee := 0
+  rows := [Row(3)]
+  other := Twin({width}(1),{width}(3))
+  expand Pick(k,fee,rows,rows[0].quote(edit fee,1),other)
+  return fee
+"""
+        # No width is written in the active arm. The one literal in
+        # quote supplies the default for both fields of the local Twin.
+        fn = self.export(source.format(width='word'), [WORD], outputs=1)
+        assert [observe(fn, k) for k in range(3)] == [(134,), (134,), (0,)]
+        self.check_framed('sourceProgram')
+        self.source.write_text(source.format(width='u8'))
+        self.assert_rejected([VIVE, 'check', self.source], 'Discarded result 1', 'Specify type arguments')
+
     def test_discarded_forwards_use_the_selected_case_default(self):
         source = """variant Box<T> = Empty | Full item:T bonus:word=7 derive copy forget
 fn rate<T:integer>(edit fee:word,x:T):T

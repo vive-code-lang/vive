@@ -541,13 +541,11 @@ def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List 
 
 private abbrev Producer := TypeNet.Build TypeNet.Key
 
-private structure DiscardRead (m : Type → Type) where
-  takesFloat : Expr → m Bool
-  supplied : Expr → m (Option Producer)
-
-private inductive Access (m : Type → Type) where
+private inductive Access (m : Type -> Type) where
   | hold | value | borrow | window | selected
-  | discard (query : DiscardRead m)
+  | discard (takesFloat : Expr -> m Bool)
+
+private abbrev ReadOperand (m : Type -> Type) := Access m -> Expr -> m (Option Producer)
 
 private def Access.peels (mode : Access m) (elem : Core.Ty) :=
   -- The worker projection compares referents for both stored loans
@@ -660,16 +658,14 @@ def OperandContext.lendsResult (h : OperandContext m) (e : Expr) (places := true
     row := (formal,value) :: row
   return some row
 
-private def OperandContext.fieldReader (read : Access m) (deferred : Bool) : m SuppliedField := do
+private def OperandContext.fieldReader (lookup : Expr -> m (Option Producer)) (deferred : Bool) :
+    m SuppliedField := do
   unless deferred do return fun _ => none
-  let observe ← h.capture
-  return fun e => do
-    let value ← observe <| match read with
-      | .discard query => query.supplied e
-      | _ => do return h.netFixed read (← h.storedType e (← h.inspect none e))
-    TypeNet.suppliedField? h.shapes value
+  let observe <- h.capture
+  return fun e => (observe (lookup e)).bind (TypeNet.suppliedField? h.shapes)
 
-private def OperandContext.networkCall (read : Access m) (e : Expr) (t : Token) (args : List Expr)
+private def OperandContext.networkCall (detached : ReadOperand m)
+    (read : Access m) (e : Expr) (t : Token) (args : List Expr)
     (child : {x // x ∈ args} → Access m → m (Option Producer)) : m (Option Producer) := do
   if membership t.text then return some (TypeNet.scalar .boolean)
   let array := t.text == "[]"
@@ -690,9 +686,7 @@ private def OperandContext.networkCall (read : Access m) (e : Expr) (t : Token) 
         -- Constructor fields receive the product's element types. An
         -- actual call checks its inputs before exposing its result.
         let mode := if !worker && (read matches .discard _) && (mode matches .value) then read else mode
-        if let some x := value then child x mode
-        else if let .discard query := mode then query.supplied item
-        else return h.netFixed mode (← h.inspect none item)
+        if let some x := value then child x mode else detached mode item
       let some row := inputs | return none
       return some <| do TypeNet.term (← bindInputs c row) elem
     unless worker do return ← body
@@ -719,10 +713,10 @@ private def OperandContext.networkCall (read : Access m) (e : Expr) (t : Token) 
   -- A floating conversion supplies precision only to an open floating
   -- expression. Use the same payload test as both execution readers.
   let takesFloat ← match read,args with
-    | .discard query,[payload] => if t.text == "." then query.takesFloat payload else pure false
+    | .discard classify,[payload] => if t.text == "." then classify payload else pure false
     | _,_ => pure false
   let deferred := args.any fun x => operandRange? x matches some .scope | some (.fields _)
-  let supplied ← h.fieldReader fieldRead deferred
+  let supplied <- h.fieldReader (detached fieldRead) deferred
   return some <| do
     let ids ← fields.reverse.mapM fun f => f.mapM id
     let keys := ids.filterMap id
@@ -792,11 +786,12 @@ where
     | _ => xs
   termination_by sizeOf a.val
 
-private def OperandContext.network (h : OperandContext m) (read : Access m) : Expr → m (Option Producer)
-  | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.network read x
+private def OperandContext.networkTree (h : OperandContext m) (detached : ReadOperand m)
+    (read : Access m) : Expr -> m (Option Producer)
+  | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.networkTree detached read x
   | .call {text := "if word", ..} ⟨[_,x,y]⟩ => do
-    let some a ← h.network read x | return none
-    let some b ← h.network read y | return none
+    let some a <- h.networkTree detached read x | return none
+    let some b <- h.networkTree detached read y | return none
     if read matches .discard _ then
       return some <| TypeNet.scalarBoundary do TypeNet.alternative true (← a) (← b)
     return some <| do
@@ -804,26 +799,26 @@ private def OperandContext.network (h : OperandContext m) (read : Access m) : Ex
       let j ← b
       if read matches .window then return ← TypeNet.joinWindows i j
       TypeNet.alternative (read matches .selected) i j
-  | e@(.call t ⟨args⟩) => h.networkCall read e t args fun x mode => h.network mode x.val
+  | e@(.call t ⟨args⟩) => h.networkCall detached read e t args fun x mode => h.networkTree detached mode x.val
   | e@(.binary op x y) => do
     unless arithmeticOperator op.text do return ← h.netOrdinary read e
     if read matches .discard _ then
       -- A cached spelling for a prefix does not identify its workers.
-      let some a ← h.network read x | return none
+      let some a <- h.networkTree detached read x | return none
       if (IntegerOp.shift? op.text).isSome then
         return some <| TypeNet.scalarBoundary (a >>= TypeNet.numericOperand)
-      let some b ← h.network read y | return none
+      let some b <- h.networkTree detached read y | return none
       return some <| TypeNet.scalarBoundary do TypeNet.arithmetic (← a) (← b)
     let (inspect,first,rest) ← h.arithmeticParts (.binary op x y) op ⟨x,by simp_wf; omega⟩ ⟨y,by simp_wf; omega⟩
     if inspect then
       let t ← h.inspect none e
       if t.spelling?.isSome then return h.netFixed read t
       if let some neg := literalSign? e then return some (TypeNet.calculation neg)
-    let some a ← h.network .value first.val | return none
+    let some a <- h.networkTree detached .value first.val | return none
     let mut bs := #[]
     for item in rest do
       if let some q := item then
-        let some b ← h.network .value q.val | return none
+        let some b <- h.networkTree detached .value q.val | return none
         bs := bs.push (some b)
       else bs := bs.push none
     return some <| do
@@ -836,16 +831,26 @@ private def OperandContext.network (h : OperandContext m) (read : Access m) : Ex
     unless arithmeticInput e do return ← h.netOrdinary read e
     if read matches .discard _ then
       if negativeAtom e then return some (TypeNet.number true)
-      return (← h.network read x).map fun a => TypeNet.scalarBoundary (a >>= TypeNet.numericOperand)
+      return (<- h.networkTree detached read x).map fun a => TypeNet.scalarBoundary (a >>= TypeNet.numericOperand)
     unless ← h.contextualOperand e do
       let t ← h.inspect none e
       if t.spelling?.isSome || integerAtom e then return h.netFixed read t
       if let some neg := literalSign? e then return some (TypeNet.calculation neg)
-    return (← h.network .value x).map (· >>= TypeNet.numericOperand)
+    return (<- h.networkTree detached .value x).map (· >>= TypeNet.numericOperand)
   | e => h.netOrdinary read e
 termination_by e => sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | exact first.property | exact q.property | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
+
+/-- A forwarded role can supply another expression tree. Re-enter the
+    same reader at every such boundary, preserving its argument mode.
+    An unresolved integer result is not a literal with a word default. -/
+private partial def OperandContext.readTree (h : OperandContext m) (mode : Access m) (e : Expr) :
+    OptionT m Producer :=
+  h.networkTree (fun access item => (h.readTree access item).run) mode e
+
+private def OperandContext.network (h : OperandContext m) : ReadOperand m :=
+  fun mode e => (h.readTree mode e).run
 
 def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) (scalar := false) :=
   h.network (if scalar then .selected else .hold) e
@@ -1160,15 +1165,9 @@ private def OperandContext.defaultInteger (ty : String) :=
 @[inline] def OperandContext.untypedFloat (e : Expr) : m Bool := do
   return (decimalAtom? e).isSome || (← h.width e).kind.takesFloat
 
-/-- A supplied expression belongs to the forwarding site's scope but
-    is not a syntactic child of the range. Follow its own inputs just
-    as for an explicit operand, including any nested forwarded calls. -/
-private partial def OperandContext.discardNetwork (h : OperandContext m) (e : Expr) : OptionT m Producer :=
-  h.network (.discard ⟨h.untypedFloat,fun x => (h.discardNetwork x).run⟩) e
-
-def OperandContext.yieldWorkerGuard? (h : OperandContext m) (e : Expr) : m (Option (Core.Ty → Bool)) := do
-  unless ← h.hasYieldWorker e do return none
-  let some value ← (h.discardNetwork e).run | return some (fun _ => false)
+def OperandContext.yieldWorkerGuard? (h : OperandContext m) (e : Expr) : m (Option (Core.Ty -> Bool)) := do
+  unless <- h.hasYieldWorker e do return none
+  let some value <- h.network (.discard h.untypedFloat) e | return some (fun _ => false)
   return TypeNet.workerGuard? h.shapes value
 
 def OperandContext.untypedInteger (e : Expr) : m Bool := do
