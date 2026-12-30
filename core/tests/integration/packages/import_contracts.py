@@ -2338,6 +2338,28 @@ pub fn main():word
         else:
             assert invoke(client, "run", "--entry", "main")["result"] == 7
 
+    # The associated row still fixes T=word when the tag K of Cell<T,K>
+    # is unknown. Check both a direct binding and a displaced default.
+    pair = source.replace("Cell<T> payload:T", "Cell<T,K> payload:T tag:K").replace(
+        "version<U>(p:&Cell<U>)", "version<U,K>(p:&Cell<U,K>)").replace(
+        "impl<T> Version<word[2],u8> for Cell<T>", "impl<T,K> Version<T,u8> for Cell<T,K>")
+    pair += "fn fixed():word => 9\nfn leaf<T>():word => pick<T>()\n"
+    (client / "lib.vive").write_text(cell.replace("Cell(n)", "Cell(n,true)"))
+    for target in ("pick", "leaf"):
+        before = pair + f"bind {target}<word> fixed\n"
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 7
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        for param in ("U", "K"):
+            after = before.replace("p:&Cell<U,K>):word => 7", f"p:&Cell<U,K>):word => {target}<{param}>()")
+            if param == "U":
+                verify(after)
+                assert invoke(client, "run", "--entry", "main")["result"] == 9
+            else:
+                verify(after, "quote.requires now needs")
+                invoke(client, error="no implementation for")
+
 
 def private_fault(work):
     # Risk already makes the generic potentially faulty. Changing an opaque

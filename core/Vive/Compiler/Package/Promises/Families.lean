@@ -63,15 +63,15 @@ private def overridden (methods : MethodLookup) (terms : Terms) (app : ProcInsta
   (methods.lookup app.name).any fun row => row.targets.any fun (ts,_) =>
     (solve app.types ts terms false).isSome
 
-/-- No match, an open family, or the arguments expressible at entry.
-    Family variables are fresh and must not escape into caller coordinates. -/
+/-- A match can fix some arguments without determining the entire
+    receiver. Do not export a private family variable as a caller term. -/
 def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (types : List Ty)
-    (guards : List ProcInstance) : Option (Option (List Ty)) := do
+    (guards : List ProcInstance) : Option (List (Option Ty)) := do
   let params := (List.range f.params.length).map fun i => Ty.var s!"#family{i}"
   let terms ← solve (.named name params :: f.types params) types
   guard (!overridden methods terms ⟨f.target,params⟩ && !guards.any (overridden methods terms))
-  let args := params.map (resolve terms)
-  if args.any (·.anyTerm (fun t => params.contains t)) then return none
-  return some args
+  return params.map fun param =>
+    let arg := resolve terms param
+    if arg.anyTerm params.contains then none else some arg
 
 end Vive.Compiler.Package.Promises.Families
