@@ -524,7 +524,8 @@ private def OperandContext.netFields (arm : String) (args : List (Expr × Option
   let slots ← operandRows? h.groups proc.frame.logical proc.inputs (·.name) args
   -- An anonymous constructor can receive its entire nominal identity
   -- from another arm, including the widths of non-generic fields.
-  let relevant := if discarded then slots else slots.filter fun (f,_,_) => f.type.any (needsTypeArgument proc.typeParams)
+  let relevant := slots.filter fun (f,_,src) =>
+    (discarded && src.isSome) || f.type.any (needsTypeArgument proc.typeParams)
   let row : List (Core.Ty × TypeNet.FieldValue) ← relevant.mapM fun (f,value,src) => do
     let formal ← f.type.bind (h.calls.formalType? proc)
     if let .unary {text := "..", ..} arg := value then
@@ -548,19 +549,20 @@ private def bindInputs (c : Callable) (row : List (Core.Ty × Producer)) :
     TypeNet.argument bindings formal (← value)
   return bindings
 
-private inductive Access where
-  | hold | value | borrow | window | selected | discard
+private inductive Access (m : Type → Type) where
+  | hold | value | borrow | window | selected
+  | discard (takesFloat : Expr → m Bool)
 
-private def Access.peels (mode : Access) (elem : Core.Ty) :=
-  (mode matches .borrow | .window) || ((mode matches .value | .selected | .discard) && (elem.isScalar || (elem matches .var _)))
+private def Access.peels (mode : Access m) (elem : Core.Ty) :=
+  (mode matches .borrow | .window) || ((mode matches .value | .selected | .discard _) && (elem.isScalar || (elem matches .var _)))
 
-private def suppliedType (read : Access) (ty : Core.Ty) : Producer :=
+private def suppliedType (read : Access m) (ty : Core.Ty) : Producer :=
   let t := match ty with
     | .ref elem => if read.peels elem then elem else ty
     | _ => ty
   TypeNet.scalar t
 
-private def OperandContext.netFixed (read : Access) (t : OperandType) : Option Producer := do
+private def OperandContext.netFixed (read : Access m) (t : OperandType) : Option Producer := do
   if let some raw := t.spelling? then
     let ty ← h.calls.storageType? raw
     return suppliedType read ty
@@ -611,19 +613,19 @@ def OperandContext.lendsResult (h : OperandContext m) (e : Expr) (places := true
 
 /-- A parent call and a projected result impose the same input constraints. -/
 @[inline] private def OperandContext.inputProducers (c : Callable) (inputs : List (Source.Formal × α))
-    (build : Access → α → m (Option Producer)) : m (Option (List (Core.Ty × Producer))) := do
+    (build : Access m → α → m (Option Producer)) : m (Option (List (Core.Ty × Producer))) := do
   let mut row := []
   for (f,item) in inputs do
     unless f.type.any (needsTypeArgument c.typeParams) do continue
     let some t := f.type.bind (h.calls.formalType? c) | return none
-    let (formal,mode) := if (TypeNet.windowElement? t).isSome then (t,Access.window)
+    let (formal,mode) : Core.Ty × Access m := if (TypeNet.windowElement? t).isSome then (t,Access.window)
       else match t with | .ref v => (v,.borrow) | _ => (t,.value)
     let some value ← build mode item | return none
     row := (formal,value) :: row
   return some row
 
-private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (args : List Expr)
-    (child : {x // x ∈ args} → Access → m (Option Producer)) : m (Option Producer) := do
+private def OperandContext.networkCall (read : Access m) (e : Expr) (t : Token) (args : List Expr)
+    (child : {x // x ∈ args} → Access m → m (Option Producer)) : m (Option Producer) := do
   if membership t.text then return some (TypeNet.scalar .boolean)
   let array := t.text == "[]"
   let fp := t.floatIntrinsic?.isSome
@@ -642,7 +644,7 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
       let inputs ← h.inputProducers c slots fun mode (item,value) =>
         -- Constructor fields receive the product's element types. An
         -- actual call checks its inputs before exposing its result.
-        let mode := if !worker && (read matches .discard) && (mode matches .value) then Access.discard else mode
+        let mode := if !worker && (read matches .discard _) && (mode matches .value) then read else mode
         if let some x := value then child x mode
         else pure ((h.declared item).bind (h.netFixed .value ∘ fixedType))
       let some row := inputs | return none
@@ -651,7 +653,7 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     let output ← h.reuse (.worker h.valueType?.isSome) e <| do
       let some value ← body | return none
       return TypeNet.summarize value
-    if read matches .discard then return output.map TypeNet.exposeWorker
+    if read matches .discard _ then return output.map TypeNet.exposeWorker
     if !read.peels elem && (result matches .ref _) then
       let some build := output | return none
       return some <| do
@@ -665,8 +667,13 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     if operandRange? x.val matches some .scope | some (.fields _) then
       fields := none :: fields
     else
-      let some build ← child x (if read matches .discard then .discard else .value) | return none
+      let some build ← child x (if read matches .discard _ then read else .value) | return none
       fields := some build :: fields
+  -- A floating conversion supplies precision only to an open floating
+  -- expression. Use the same payload test as both execution readers.
+  let takesFloat ← match read,args with
+    | .discard classify,[payload] => if t.text == "." then classify payload else pure false
+    | _,_ => pure false
   return some <| do
     let ids ← fields.reverse.mapM fun f => f.mapM id
     let keys := ids.filterMap id
@@ -676,10 +683,10 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
       if fp then return item
       return ← TypeNet.term (Std.HashMap.ofList [("",item)]) (.array args.length (.var ""))
     let arm := if t.text.front == '.' then t.text.drop 1 else t.operandName.text
-    let discarded := read matches .discard
+    let discarded := read matches .discard _
     let out ← TypeNet.construct arm ids (fun inputs => h.netFields arm (args.zip inputs) discarded)
     if discarded && arm.isEmpty then
-      if let [some payload] := ids then TypeNet.observeConversion out payload
+      if let [some payload] := ids then TypeNet.observeConversion out payload takesFloat
     return out
 
 private def OperandContext.contextualOperand (h : OperandContext m) : Expr → m Bool
@@ -701,7 +708,7 @@ private def OperandContext.peerCandidate (e : Expr) : m Bool := do
   if arithmeticInput e then return ← h.contextualOperand e
   return false
 
-private def OperandContext.netOrdinary (read : Access) (e : Expr) : m (Option Producer) := do
+private def OperandContext.netOrdinary (read : Access m) (e : Expr) : m (Option Producer) := do
   let src := match read,e with
     | .window,.window parent .. | .window,.unary {text := "edit", ..} (.window parent ..) => parent
     | .window,.unary {text := "edit", ..} parent => parent
@@ -735,12 +742,12 @@ where
     | _ => xs
   termination_by sizeOf a.val
 
-private def OperandContext.network (h : OperandContext m) (read : Access) : Expr → m (Option Producer)
+private def OperandContext.network (h : OperandContext m) (read : Access m) : Expr → m (Option Producer)
   | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.network read x
   | .call {text := "if word", ..} ⟨[_,x,y]⟩ => do
     let some a ← h.network read x | return none
     let some b ← h.network read y | return none
-    if read matches .discard then
+    if read matches .discard _ then
       return some <| TypeNet.scalarBoundary do TypeNet.alternative true (← a) (← b)
     return some <| do
       let i ← a
@@ -750,7 +757,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
   | e@(.call t ⟨args⟩) => h.networkCall read e t args fun x mode => h.network mode x.val
   | e@(.binary op x y) => do
     unless arithmeticOperator op.text do return ← h.netOrdinary read e
-    if read matches .discard then
+    if read matches .discard _ then
       -- A cached spelling for a prefix does not identify its workers.
       let some a ← h.network read x | return none
       if (IntegerOp.shift? op.text).isSome then
@@ -777,7 +784,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
       return i
   | e@(.unary _ x) => do
     unless arithmeticInput e do return ← h.netOrdinary read e
-    if read matches .discard then
+    if read matches .discard _ then
       if negativeAtom e then return some (TypeNet.number true)
       return (← h.network read x).map fun a => TypeNet.scalarBoundary (a >>= TypeNet.numericOperand)
     unless ← h.contextualOperand e do
@@ -815,11 +822,6 @@ termination_by e => sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
-def OperandContext.yieldWorkerGuard? (h : OperandContext m) (e : Expr) : m (Option (Core.Ty → Bool)) := do
-  unless ← h.hasYieldWorker e do return none
-  let some value ← h.network .discard e | return some (fun _ => false)
-  return TypeNet.workerGuard? value
-
 /-- Partially determined constructors can supply different type
     arguments even when no single arm supplies an entire type. -/
 def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Producer)) (shared := false) :
@@ -835,7 +837,7 @@ def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Produc
   return some (calls.spelling ty)
 
 private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : List Expr) (numeric := false) (target : Option String := none)
-    (read := Access.hold) (choice := false) (compared := false) : m (Option String) := do
+    (read : Access m := .hold) (choice := false) (compared := false) : m (Option String) := do
   let choice := choice || compared
   let shared := choice && (read matches .hold)
   let valueChoice := read matches .value
@@ -1106,6 +1108,11 @@ private def OperandContext.defaultInteger (ty : String) :=
     precision is still open. Integer subexpressions keep their own domain. -/
 @[inline] def OperandContext.untypedFloat (e : Expr) : m Bool := do
   return (decimalAtom? e).isSome || (← h.width e).kind.takesFloat
+
+def OperandContext.yieldWorkerGuard? (h : OperandContext m) (e : Expr) : m (Option (Core.Ty → Bool)) := do
+  unless ← h.hasYieldWorker e do return none
+  let some value ← h.network (.discard h.untypedFloat) e | return some (fun _ => false)
+  return TypeNet.workerGuard? h.shapes value
 
 def OperandContext.untypedInteger (e : Expr) : m Bool := do
   if e.isChoice then

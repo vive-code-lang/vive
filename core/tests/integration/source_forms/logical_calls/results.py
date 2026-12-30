@@ -827,9 +827,11 @@ pub fn caller(k:word):word
 record Large value:word derive copy forget
 record Cell<T> value:T derive copy forget
 record Twin<T> a:T b:T derive copy forget
-fn hold<T>(x:&T):&T@x => &x
-fn rate<T:integer>(edit paid:word):T
+fn hold<T:integer>(edit paid:word, x:&T):&T@x
   paid += T.bit_width
+  return &x
+fn rate<T:integer>(edit paid:word):T
+  paid += T.bit_width +% T.is_signed
   return T(5)
 fn pass<T:integer>(edit paid:word, n:T):T
   paid += T.bit_width
@@ -850,10 +852,46 @@ pub fn caller(k:word):word
                 (".(rate(edit paid) +% 1)", "Small(u8(7))", None),
                 (".(rate(edit paid) +% 1)", "Large(word(7))", 64),
                 (".(rate(edit paid) +% u8(1))", "word(7)", 8),
-                ("rate(edit paid) +% (-1)", "i64(7)", 64),
-                ("[rate(edit paid),-1]", "[i64(7),i64(8)]", 64),
-                ("Twin(rate(edit paid),-1)", "Twin(i64(7),i64(8))", 64),
-                ("hold(1 +% 2)", "&k", 0)):
+                ("rate(edit paid) +% (-1)", "i64(7)", 65),
+                ("[rate(edit paid),-1]", "[i64(7),i64(8)]", 65),
+                ("Twin(rate(edit paid),-1)", "Twin(i64(7),i64(8))", 65),
+                ("hold(edit paid,1 +% 2)", "&k", 64)):
+            arms = [f"    true => {expr}", "    false => other"]
+            for order in (1, -1):
+                body = source.format(peer=peer, arms="\n".join(arms[::order]))
+                if fee is None:
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                    continue
+                fn = self.export(body, [WORD], outputs=1)
+                assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
+                self.check_framed("sourceProgram")
+
+    def test_discarded_conversion_uses_the_actual_numeric_context(self):
+        source = """record Bill value:word extra:word=0 derive copy forget
+record Penny value:u8 extra:word=0 derive copy forget
+record Part a:word derive copy forget
+fn pass<T:integer>(edit paid:word, n:T):T
+  paid += T.bit_width
+  return n
+fn bill<P:integer>(k:word, p:P):word
+  paid := 0
+  part := Part(1)
+  other := {peer}
+  _ := match k == 0
+{arms}
+  return paid
+pub fn caller(k:word):word => bill(k,u8(7))
+"""
+        for expr, peer, fee in (
+                (".(pass(edit paid,1))", "p", None),
+                (".(pass(edit paid,p))", "p", 8),
+                (".(pass(edit paid,1))", "f32(7)", 64),
+                (".(.(pass(edit paid,1)))", "f32(7)", 64),
+                (".(pass(edit paid,1), ..)", "Bill(7)", 64),
+                (".(pass(edit paid,1), ..part)", "Bill(7)", 64),
+                (".(.., value: pass(edit paid,1))", "Bill(7)", 64),
+                (".(pass(edit paid,1), ..)", "Penny(7)", None)):
             arms = [f"    true => {expr}", "    false => other"]
             for order in (1, -1):
                 body = source.format(peer=peer, arms="\n".join(arms[::order]))
