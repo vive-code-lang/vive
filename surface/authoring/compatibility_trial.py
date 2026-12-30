@@ -219,6 +219,26 @@ fn bill<P:integer>(k:word, p:P):word
 pub fn main(k:word):word => bill(k,u8(7))
 ''', ['0'], fee, revised
 
+    array = 'if k == 0 then [rate(edit fee),u16(1)] else [u16(2),u16(3)]'
+    bounded = '(if k == 0 then rate(edit fee) else true) ^ true'
+    for kind, peer, expr, fee, revised in [
+            ('narrow-array', '[u16(7),u16(8)]', array, 16, None),
+            ('wide-array', '[word(7),word(8)]', array, 64, refused),
+            ('fixed-array', '[word(7),word(8)]', array.replace('rate(', 'rate<u16>('), 16, None),
+            ('bounded', 'word(7)', bounded, 64, None),
+            ('bounded-narrow', 'u16(7)', bounded, 16, refused)]:
+        yield f'conditional:{kind}', f'''fn rate<T:integer>(edit fee:word):T
+  fee += T.bit_width
+  return T(0)
+pub fn main(k:word):word
+  fee := 0
+  other := {peer}
+  _ := match k < 2
+    false => other
+    true => {expr}
+  return fee
+''', ['0'], fee, revised
+
     for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
                               ('difference', '(15 -4), 19', 12)]:
         yield 'members:' + name, MEMBERS.format(cells=cells), [], mask, None
