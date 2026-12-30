@@ -510,17 +510,37 @@ pub fn caller(x:Count):word
         assert observe(fn, 300) == (42,)
         self.check_framed("sourceProgram")
 
-    def test_discarded_shift_does_not_supply_the_count_type(self):
-        source = """fn pass<T>(v:T):T => v
+    def test_discarded_predicate_keeps_comparison_width(self):
+        source = """fn rate<T:integer>(edit paid:word):T
+  paid = T.bit_width
+  return T(5)
 pub fn caller(k:word):word
-  _ := match k < 8
-    true => 1 <<% pass(k)
-    false => u8(7)
-  return k
+  paid := 0
+  _ := match k == 0
+{arms}
+  return paid
 """
-        for arg in ("k", "7"):
-            fn = self.export(source.replace("pass(k)", f"pass({arg})"), [WORD], outputs=1)
-            assert [observe(fn, k) for k in (0, 7, 8)] == [(0,), (7,), (8,)]
+        for predicate in ("rate(edit paid) == u16(5)", "u16(5) != rate(edit paid)"):
+            arms = [f"    true => ({predicate}) +% 1", "    false => u8(7)"]
+            for order in (1, -1):
+                fn = self.export(source.format(arms="\n".join(arms[::order])), [WORD], outputs=1)
+                assert [observe(fn, k) for k in (0, 1)] == [(16,), (0,)]
+                self.check_framed("sourceProgram")
+
+    def test_discarded_shift_does_not_supply_the_count_type(self):
+        source = """fn pass<T:integer>(edit paid:word, v:T):T
+  paid = T.bit_width
+  return v
+pub fn caller(k:word):word
+  paid := 0
+  _ := match k < 8
+    true => 1 <<% pass(edit paid, {arg})
+    false => u8(7)
+  return paid
+"""
+        for arg, width in (("k", 64), ("7", 64), ("u16(k)", 16)):
+            fn = self.export(source.format(arg=arg), [WORD], outputs=1)
+            assert [observe(fn, k) for k in (0, 7, 8)] == [(width,), (width,), (0,)]
             self.check_framed("sourceProgram")
 
     def test_discarded_match_worker_uses_only_local_evidence(self):
@@ -719,6 +739,41 @@ pub fn caller(k:word):word
             fn = self.export(source.format(expression=expr), [WORD], outputs=1)
             assert [observe(fn, k) for k in (0, 1)] == [(1,), (2,)]
             self.check_framed("sourceProgram")
+
+    def test_discarded_product_compares_only_worker_parameters(self):
+        source = """record Cell<T> data:T derive copy forget
+record Box<T> item:T derive copy forget
+record Pair<U,V> one:U two:V derive copy forget
+fn rate<T:integer>(edit paid:word):T
+  paid += T.bit_width
+  return T(5)
+fn id<T>(x:T):T => x
+pub fn caller(k:word):word
+  paid := 0
+  b := Box(u8(5))
+  other := {peer}
+  _ := match k == 0
+{arms}
+  return paid
+"""
+        for expr, peer, fee in (
+                ("Cell(rate(edit paid) +% u8(1))", "Cell(word(7))", 8),
+                ("Pair(id(b),1)", "Pair(b,u8(7))", 0),
+                ("Pair(rate(edit paid) +% 1,1)", "Pair(word(7),u8(7))", 64),
+                ("Pair(rate(edit paid) +% 1,1)", "Pair(u8(7),u8(7))", None),
+                ("Pair(id(1),1)", "Pair(word(3),u8(7))", 0),
+                ("Pair(id(1),1)", "Pair(u8(3),u8(7))", None),
+                ("Cell(rate(edit paid))", "Cell(word(7))", None)):
+            arms = [f"    true => {expr}", "    false => other"]
+            for order in (1, -1):
+                body = source.format(peer=peer, arms="\n".join(arms[::order]))
+                if fee is None:
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                    continue
+                fn = self.export(body, [WORD], outputs=1)
+                assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
+                self.check_framed("sourceProgram")
 
     def test_discarded_product_keeps_supplied_fields_and_call_receivers(self):
         source = """record Cell<A,B> first:A second:B derive copy forget

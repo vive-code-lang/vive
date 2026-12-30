@@ -44,6 +44,8 @@ structure Node where
 structure Graph where
   nodes : Array Node := #[]
   pending : List (Key × Key × Bool) := []
+  /-- Enabled only for the independent probe of a discarded product. -/
+  workers? : Option (List Key) := none
 
 /-- An unsupported shape leaves the operand to ordinary type checking. -/
 abbrev Build := StateT Graph Option
@@ -448,7 +450,31 @@ private def replay (ns : Array Node) (i : Key) : Option Producer := do
     that still need their nominal type. Copies share no inference variables. -/
 def summarize (value : Producer) : Option Producer := do
   let (i,net) ← (retain value).run {}
-  replay net.nodes i
+  let build ← replay net.nodes i
+  return do
+    let k ← build
+    if let some workers := (← get).workers? then
+      modify fun g => {g with workers? := some (k :: workers)}
+    return k
+
+/-- A fresh record can widen an unrelated field. Compare only the
+    parameters that reach a worker, before and after supplying the
+    receiving product. A fixed input or local arithmetic width cannot
+    be selected again by the consumer. A default can, so check it. -/
+def stableProductWorkers? (value : Producer) (dst : Ty) : Option Bool := do
+  let (out,g) ← (value <* drain).run {workers? := some []}
+  let some (k :: ks) := g.workers? | none
+  let order ← dependencies g.nodes ((k :: ks).map (leader g.nodes))
+  let mut pending := []
+  for i in order do
+    let .ok fixed := choose g.nodes[i]! | return false
+    if fixed.isNone then pending := i :: pending
+  if pending.isEmpty then return true
+  let .ok before := assemble g.nodes pending | return false
+  let receive : Build Unit := do link out (← known dst)
+  let some (_,received) := (receive <* drain).run g | return false
+  let .ok after := assemble received.nodes pending | return false
+  return before == after
 
 /-- All outputs of a forwarded worker start from the same inputs.
     Copy only the constraints reachable from the requested output. -/

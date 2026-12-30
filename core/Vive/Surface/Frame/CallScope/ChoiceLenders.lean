@@ -483,6 +483,10 @@ private def OperandContext.checkDiscarded (h : OperandContext m) (names : Array 
       -- result widens into its common destination.
       let worker := selected[i]?.bind (·.ty?)
       let some actual := (worker <|> types[i]!).bind h.calls.storageType? | throw (explain i)
+      if hint.openWorker && !actual.referent.isScalar then
+        if let some stable := hint.node?.bind (TypeNet.stableProductWorkers? · actual) then
+          unless stable do throw (explain i)
+          continue
       unless (hint.independent? fields).map Core.Ty.referent == some actual.referent do throw (explain i)
 
 def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)

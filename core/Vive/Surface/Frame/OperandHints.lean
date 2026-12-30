@@ -774,9 +774,12 @@ def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) (scalar := fa
 /-- A worker can be fixed by its inputs, or by an enclosing selection
     before that selection widens. Check at each of those boundaries:
     other values in the same arm may still need the destination. -/
-def OperandContext.openYieldWorker (h : OperandContext m) : Expr → m Bool
-  | e@(.call {text := "if word", ..} ⟨[_,a,b]⟩) => do
-    unless (← h.openYieldWorker a) || (← h.openYieldWorker b) do return false
+def OperandContext.openYieldWorker (h : OperandContext m) (e : Expr) (inChoice := false) : m Bool :=
+  match e with
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
+    unless (← h.openYieldWorker a true) || (← h.openYieldWorker b true) do return false
+    -- Solve a contiguous selection once, not once per nested suffix.
+    if inChoice then return true
     return !(← h.yieldNetwork? e true).any TypeNet.fixesScalar
   | e@(.call t ⟨args⟩) => do
     if let some (c,_) ← h.lexicalCallee? t args then
@@ -784,13 +787,20 @@ def OperandContext.openYieldWorker (h : OperandContext m) : Expr → m Bool
       return !(← h.yieldNetwork? e true).any TypeNet.fixesScalar
     args.attach.anyM fun x => h.openYieldWorker x.val
   | .binary op a b => do
-    if ← h.openYieldWorker a then return true
-    -- A shift count never receives the data operand's width.
-    if (IntegerOp.shift? op.text).isSome then return false
-    h.openYieldWorker b
-  | .unary _ x => h.openYieldWorker x
+    -- A predicate's operands are checked without the Boolean's receiver.
+    if predicateSyntax e then return false
+    -- A shift count never receives the data operand's width. For other
+    -- arithmetic, solve the operands before the product field widens.
+    let left ← h.openYieldWorker a
+    if (IntegerOp.shift? op.text).isSome then return left
+    unless left || (← h.openYieldWorker b) do return false
+    unless arithmeticOperator op.text do return true
+    let some x ← h.yieldNetwork? a true | return true
+    let some y ← h.yieldNetwork? b true | return true
+    return !TypeNet.fixesScalar (do TypeNet.arithmetic (← x) (← y))
+  | .unary op x => if op.text == "!" then pure false else h.openYieldWorker x
   | _ => pure false
-termination_by e => sizeOf e
+termination_by sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
