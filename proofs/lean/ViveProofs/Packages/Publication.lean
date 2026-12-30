@@ -30,6 +30,9 @@ def markBody (hidden : Bool) (q : CheckedProc) := {q with decl := mark hidden q.
 def unbound (g : Checked) (q : CheckedProc) (n : String) : Bool :=
   !q.decl.params.isEmpty && (externalBindings (callbackGraph g)).contains n
 
+def uncertain (g : Checked) (q : CheckedProc) (n : String) (r : CallRestrictions) : Bool :=
+  unbound g q n || (!q.decl.params.isEmpty && r.nativeTypes.pending.get.contains n)
+
 /-- For open selections, publish only the inputs preserved independently
     of any later implementation. Closed selections keep their full list. -/
 def policyReads (g : Checked) (n : String) (pending : Bool) (slot : α → Nat) (reads : List α) :=
@@ -66,9 +69,9 @@ structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : 
   mayFault : ∃ r, (callbackGraph selected).callRestrictions [] .noFault = .ok r ∧
     a.mayFault = (r.blocked.contains n || unbound selected q n)
   safe : ∃ r, (callbackGraph selected).callRestrictions [] .concurrent = .ok r ∧
-    a.workerSafe = (!r.blocked.contains n && !unbound selected q n)
+    a.workerSafe = (!r.blocked.contains n && !uncertain selected q n r)
   isolated : ∃ r, (callbackGraph selected).callRestrictions [] .isolated = .ok r ∧
-    a.isolated = (!r.blocked.contains n && !unbound selected q n)
+    a.isolated = (!r.blocked.contains n && !uncertain selected q n r)
 
 def permitted (a : LinkedWorker) : CallPolicy → Bool
   | .noFault => !a.mayFault
@@ -90,7 +93,7 @@ theorem ABI.permissions (abi : ABI p g n q a) (policy : CallPolicy) :
     · simp [permitted,h]
       exact fun allowed _ => allowed
     · intro concrete
-      simp [permitted,h,unbound,concrete]
+      simp [permitted,h,uncertain,unbound,concrete]
 
 /-- Each advertised owner permission comes from the checked input and
     the same whole-place review that admits an explicit read. -/

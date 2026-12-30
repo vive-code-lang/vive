@@ -266,12 +266,17 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     let abi := abis.entry n (workerSymbol p.records q ⟨n,[]⟩) effectsByResource[n]?
     let hooks := storage.getD n ([],[])
     let open_ := !q.decl.params.isEmpty && external.contains n
+    -- An owner-only exact replacement does not open the interface to
+    -- clients, but may leave a native-storing default for other tuples.
+    let uncertain := fun (r : CallRestrictions) =>
+      open_ || (!q.decl.params.isEmpty && r.nativeTypes.pending.get.contains n)
     let preserves := fun i => !forwarded.get.contains (n,i)
     let abi := {abi with
       readOnly := if open_ then abi.readOnly.filter preserves else abi.readOnly
       ownerReads := if open_ then abi.ownerReads.filter (fun r => preserves r.position) else abi.ownerReads
-      mayFault := abi.mayFault || open_, workerSafe := abi.workerSafe && !open_,
-      isolated := abi.isolated && !open_, resourceFlow := if open_ then none else abi.resourceFlow}
+      mayFault := abi.mayFault || open_, workerSafe := abi.workerSafe && !uncertain policies.workers,
+      isolated := abi.isolated && !uncertain policies.isolation,
+      resourceFlow := if uncertain policies.isolation then none else abi.resourceFlow}
     { signature, withoutRefusal, body := some (frame.body q), abi, requirements
       calls := calls q ++ hooks.1, storage := hooks.2
       storageTypes? := storageTypes? q.decl

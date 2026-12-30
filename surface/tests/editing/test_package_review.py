@@ -887,6 +887,38 @@ pub fn unsafe<P>():word
 ''', 'Grain, exact, forwarded, permitted, blocked, unsafe',
                                 ['reserve', 'exact', 'forwarded', 'permitted'], public_grain=True)
 
+    def test_native_storage_in_an_overridable_default_is_not_an_isolation_promise(self):
+        source = """opaque record Grain dispose via close item:word
+fn close(x:word)
+  return
+fn reserve<S,T>():word
+  using cells := slots.init<S>(1)
+  return 19
+fn bypass():word => 9
+bind reserve<Grain,word> bypass
+pub fn forward<T>():word => reserve<Grain,T>()
+pub fn relay<U>():word => forward<U>()
+fn route<P,Q>():word => relay<P>()
+pub fn fixed<U>():word => route<word,U>()
+pub fn pure():word => relay<word>()
+pub fn stored():word => relay<u8>()
+"""
+        root = self.work / 'facade'
+        root.mkdir()
+        _prices(root, source, 'pub import prices (forward, relay, fixed, pure, stored)\n')
+        supplier = root / 'prices'
+        archive = self.work / 'prices.vpkg'
+        self.driver('pack', 'publish', '-o', archive, root=supplier)
+        for pkg in (supplier, archive, root):
+            with self.subTest(pkg=pkg.name):
+                rows = self.driver('contract', 'publish', root=pkg)
+                for worker in ('forward', 'relay', 'stored'):
+                    self.assertFalse({'workerSafe', 'isolated'}.intersection(rows[worker]['ensures']))
+                    self.assertNotIn('effects', rows[worker])
+                for worker in ('fixed', 'pure'):
+                    self.assertTrue({'workerSafe', 'isolated'}.issubset(rows[worker]['ensures']))
+                    self.assertEqual(rows[worker]['effects'], [])
+
     def test_missing_dormant_binding_excludes_only_its_own_guard(self):
         # Isolation still checks the written call. No executable edge
         # selected narrow, so it must be settled in the permission batch.
