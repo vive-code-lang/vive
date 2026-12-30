@@ -94,6 +94,20 @@ private def Frontier.canSelect (f : Frontier) (owner : String) (types exact : Li
     return (pending,(seen,false))
   return result.2
 
+/-- An exact-only method can leave an application unbound. Stop this
+    coverage check at the first hole; the separate exact-key tasks still
+    look for decisive witnesses on the other paths. -/
+private def Frontier.covered (f : Frontier) (request : Request) (row : ProcedureBindings) : Bool :=
+  if row.targets.isEmpty then false else
+    let keys := Std.HashSet.ofList (row.targets.map Prod.fst)
+    let next : Request → Result (List Request) := fun (name,site) => do
+      if site.types.all TypeGrowth.isGround then return []
+      let (entries,loops) := (f.callers[name]?.getD []).partition fun (caller,_) => caller != name
+      return (entries ++ loops).map fun (caller,env) => (caller,site.subst env)
+    Analysis.Reachable.allFromRoots [request] next fun (name,site) =>
+      if site.types.all TypeGrowth.isGround then keys.contains site.types
+      else name != f.root || keys.contains (site.subst f.inputs).types
+
 structure DispatchQuery (α : Type) where
   params : String → List String
   calls : String → Result (List (String × List Ty))
@@ -103,6 +117,7 @@ structure DispatchQuery (α : Type) where
   issue : String → Option α := fun _ => none
   /-- All tuples using this ordinary default already satisfy the query. -/
   safeDefault : String → Bool := fun _ => false
+  requireBinding : Bool := false
 
 /-- Substitute invariant inputs before deduplicating projections. Distinct
     parameter names can denote the same concrete argument in every call. -/
@@ -128,6 +143,7 @@ private inductive Task where
   | select (site : ProcInstance)
   | lift (work : Frontier)
   | override (work : Frontier) (owner : String) (site : ProcInstance) (types : List Ty)
+  | coverage (work : Frontier) (request : Request) (row : ProcedureBindings)
 
 /-- Pull each request back through ordinary callers separately. Enter an
     actual selection as soon as it reaches the root, before expanding the
@@ -151,6 +167,9 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
       match ← frontier methods target query with
       | .inl hit => return ([],(seen,.ok (some hit)))
       | .inr work => return (.lift work :: rest,(seen.insert target,pendingResult))
+    | .coverage work request row =>
+      if work.covered request row then return (rest,state)
+      return (rest,(seen,.error request.2.unbound))
     | .override work owner site types =>
       if ← work.canSelect owner site.types types then
         return (.select {site with types} :: rest,state)
@@ -160,9 +179,11 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
       if work.seen.contains request then
         return (.lift {work with pending := more} :: rest,state)
       let overrides := (methods.lookup site.name).filter fun b =>
-        b.hasDefault && !site.types.all TypeGrowth.isGround && query.safeDefault site.name
+        !site.types.all TypeGrowth.isGround &&
+          (if b.hasDefault then query.safeDefault site.name else b.receivers.isEmpty && b.families.isEmpty)
       if let some row := overrides then
         let mut tasks := Task.lift {work with pending := more, seen := work.seen.insert request} :: rest
+        if !row.hasDefault && query.requireBinding then tasks := .coverage work request row :: tasks
         for (ts,_) in row.targets do
           if query.needed {site with types := ts} then tasks := .override work owner site ts :: tasks
         return (tasks,state)

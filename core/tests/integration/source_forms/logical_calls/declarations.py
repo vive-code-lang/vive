@@ -1296,6 +1296,27 @@ end
             else:
                 self.assertEqual(result.returncode, 0, result.stderr)
 
+        # Missing selections do not hide a reachable unsafe worker,
+        # and enumerating more missing tuples cannot prove a refusal.
+        abstract = program.replace(f"fn wide<{params}>():word => 1",
+                                   f"method wide<{params}>(out?:word) ok = out err =")
+        abstract = abstract.replace("bind wide<{key}> external\n", "{bindings}")
+        abstract = abstract.replace(f"fn step<{params}>(n:word)", f"fn step<{params}>()")
+        abstract = abstract.replace(f"if n == 0 return wide<{params}>()", f"if wide<{params}>() == 0 return 1")
+        abstract = abstract.replace(">(n - 1)", ">()").replace(">(1)", ">()")
+        abstract = abstract.replace("call relay<", "call step<")
+        for target, allowed in (("", None), (impossible, None), (args, False),
+                                (",".join(reversed(distinct)), False)):
+            binding = f"bind wide<{target}> external\n" if target else ""
+            code = abstract.format(args=args, bindings=binding)
+            self.source.write_text(code)
+            line = code.splitlines().index(f"  call step<{args}> out ?") + 1
+            point = json.loads(subprocess.check_output(
+                [VIVE, "inspect", self.source, "caller", f"line:{line}"], timeout=5))
+            call, = [s["call"] for s in point["sites"] if s["call"]]
+            for field in ("workerSafe", "isolated"):
+                self.assertIs(call["effects"][field], allowed)
+
     def test_permit_reuses_plain_transfers_but_keeps_dispatch_and_resource_identity(self):
         program = """extern c threadsafe fn tick(id:word) -> value:word = tick_word effect sync@id
 method pick<P>(out?:word) ok = out err =
@@ -1349,7 +1370,9 @@ end
 bind relay<u8,u8> quiet
 """
         client = "pub fn keep(n other:word):word => relay<word,word>(n,other)\n"
-        for source in (program, reverse, named, named + client):
+        selected = named.replace("fn quiet(n other:word):word => 0\nbind relay",
+                                 "fn quiet(n d:word) -> a b:word => n,n\nbind step")
+        for source in (program, reverse, named, named + client, selected, selected + client):
             self.source.write_text(source)
             subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
             for bad in (source.replace("sync@n", "sync@other"), source.replace("n,d -% 1", "d,d -% 1")):
