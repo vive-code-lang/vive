@@ -73,9 +73,9 @@ private def overridden (methods : MethodLookup) (terms : Terms) (app : ProcInsta
 /-- Resolve equations inside constructors, not just chains of aliases.
     Cache each subterm once and reuse its value at every occurrence. The
     resulting graph is for dispatch only, never for printing a contract. -/
-private def project (terms : Terms) (params : List Ty) : List (Option Ty) := Id.run do
-  let mut pending := params
-  let mut known : Std.HashMap Ty (Option Ty) := {}
+private def project (terms : Terms) (roots : List Ty) : Std.HashMap Ty Ty := Id.run do
+  let mut pending := roots
+  let mut known : Std.HashMap Ty Ty := {}
   repeat
     let t :: rest := pending | break
     if known.contains t then
@@ -86,32 +86,57 @@ private def project (terms : Terms) (params : List Ty) : List (Option Ty) := Id.
     unless missing.isEmpty do
       pending := missing ++ pending
       continue
-    let value := do
-      let fields ← args.mapM (fun arg => known[arg]?.join)
-      match t,fields with
-      | .var _,[] => if params.contains t then none else some t
-      | .var _,[a] => some a
-      | .named name _,_ => some (.named name fields)
-      | _,[a] => some (t.withInner a)
-      | _,_ => some t
+    let fields := args.map (fun arg => known[arg]!)
+    let value := match t,fields with
+      | .var _,[a] => a
+      | .named name _,_ => Ty.named name fields
+      | _,[a] => t.withInner a
+      | _,_ => t
     known := known.insert t value
     pending := rest
-  return params.map (fun p => known[p]?.join)
+  return known
+
+/-- Keep equalities between written caller terms, even when the only
+    path between them in the solver goes through private family variables.
+    Group by solved value but record only original, unexpanded syntax. -/
+private def equalities (known : Std.HashMap Ty Ty) (types : List Ty) : List (Ty × Ty) := Id.run do
+  let mut first : Std.HashMap Ty Ty := {}
+  let mut seen : Std.HashSet Ty := {}
+  let mut pending := types
+  let mut pairs := []
+  repeat
+    let t :: rest := pending | break
+    pending := rest
+    if seen.contains t then continue
+    seen := seen.insert t
+    pending := children {} t ++ pending
+    let value := known[t]!
+    if let some p := first[value]? then pairs := (p,t) :: pairs
+    else first := first.insert value t
+  return pairs
 
 structure Arguments where
   entry : List (Option Ty)
   refined : List (Option Ty)
-  equations : TypeBindings.Env
+  equations : List (Ty × Ty)
 
-/-- A declaration may already require the same binding under another
-    name for a type. Only use equalities entailed by the selected route;
-    comparing the two calls must not solve any further variables. -/
-def established (equations : TypeBindings.Env) (calls : List ProcInstance)
-    (need : ProcInstance) : Bool := Id.run do
-  unless calls.any (·.name == need.name) do return false
-  let some terms := solve (equations.map (Ty.var ·.1)) (equations.map Prod.snd) | return false
-  return calls.any fun call =>
-    call.name == need.name && (solve call.types need.types terms false).isSome
+/-- A pin outlives the call that established it. Publish the caller's
+    equivalent spellings with each operand rather than omitting an
+    obligation only while the direct call is still present. -/
+def alternatives (equations : List (Ty × Ty)) (args : List (Option Ty)) : Ty → List Ty := Id.run do
+  if equations.isEmpty then return fun t => [t]
+  let (lhs,rhs) := equations.unzip
+  let some terms := solve lhs rhs | return fun t => [t]
+  let written := lhs ++ rhs
+  let known := project terms (args.filterMap id ++ written)
+  let mut groups : Std.HashMap Ty (List Ty) := {}
+  for t in written do
+    let key := known[t]!
+    let group := groups.getD key []
+    unless group.contains t do groups := groups.insert key (t :: group)
+  return fun t =>
+    let others := groups.getD known[t]! []
+    if others.contains t then others else t :: others
 
 /-- Record a caller expression where a parameter occurs in the written
     receiver or associated arguments. A later equation such as A = word
@@ -139,8 +164,10 @@ def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (typ
     let arg := resolve terms param
     guard (!mentions params arg)
     return arg
-  let equations := terms.toList.filter fun (n,t) =>
-    !params.contains (.var n) && !mentions params t
-  return ⟨entry,project terms params,equations⟩
+  let known := project terms (params ++ types)
+  let refined := params.map fun p =>
+    let t := known[p]!
+    if mentions params t then none else some t
+  return ⟨entry,refined,equalities known types⟩
 
 end Vive.Compiler.Package.Promises.Families

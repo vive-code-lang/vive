@@ -2417,6 +2417,61 @@ pub fn main():word
         assert invoke(client, "run", "--entry", "main")["result"] == 18
         verify(after.replace("pick<U>()", "pick<K>()"), "quote.requires now needs")
         invoke(client, error="no implementation for")
+        # The approval, not the continued presence of the direct call,
+        # must retain the equality. Pin before adding the inner call.
+        initial = after.replace("p:&Cell<U,K>):word => pick<U>()", "p:&Cell<U,K>):word => 7")
+        (provider / "lib.vive").write_text(initial)
+        assert invoke(client, "run", "--entry", "main")["result"] == 16
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(initial)
+        moved = after.replace(f"pick<{name}>() +% ", "")
+        verify(moved)
+        assert invoke(client, "run", "--entry", "main")["result"] == 9
+        verify(moved.replace("pick<U>()", "pick<K>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
+    # A mixed duty cannot be omitted: K is open. The known first
+    # argument has two equivalent names under both implementations.
+    mixed = pair.replace("pick<U>", "pick<X,Y>").replace("pick<T>()", "pick<T,bool>()").replace(
+        "p:&Cell<U,K>):word => 7", "p:&Cell<U,K>):word => pick<U,K>()").replace(
+        "quote<R>", "quote<R,A>").replace("item<R,word,u8>", "item<R,word,A>")
+    mixed += "bind pick<word,bool> fixed\n"
+    (client / "lib.vive").write_text(cell.replace("Cell(n)", "Cell(n,true)").replace(
+        "quote(&x)", "quote<Cell<word,bool>,word>(&x)"))
+    for old, new in (("T,word", "T,T"), ("T,T", "T,word")):
+        before = mixed.replace("Version<T,u8>", f"Version<{old}>")
+        after = mixed.replace("Version<T,u8>", f"Version<{new}>")
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 9
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        verify(after)
+        assert invoke(client, "run", "--entry", "main")["result"] == 9
+        verify(after.replace("pick<U,K>()", "pick<K,U>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
+    # A and B agree through two occurrences of C and the family-only K.
+    mediated = """pub record Cell<T,K> payload:T tag:K derive copy forget
+interface Version<Rows,Tag,Key,Last>
+  fn item(self:&Self):word
+method pick<X>(out?:word) ok = out err =
+fn fixed():word => 9
+bind pick<word> fixed
+fn version<U,K>(p:&Cell<U,K>):word => 7
+impl<T,K> Version<T,K[2],T[2],K> for Cell<T,K>
+  item = version
+pub fn quote<R,A,B,C>(p:&R):word => pick<B>() +% Version.item<R,A,C,C,B>(p)
+"""
+    (client / "lib.vive").write_text(cell.replace("Cell(n)", "Cell(n,n)").replace(
+        "quote(&x)", "quote<Cell<word,word>,word,word,word[2]>(&x)"))
+    (provider / "lib.vive").write_text(mediated)
+    assert invoke(client, "run", "--entry", "main")["result"] == 16
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(mediated)
+    verify(mediated.replace("=> 7", "=> pick<U>()"))
+    assert invoke(client, "run", "--entry", "main")["result"] == 18
+    verify(mediated.replace("=> 7", "=> pick<U[2]>()"), "quote.requires now needs")
+    invoke(client, error="no implementation for")
 
     # Fixing A while leaving B variable cannot rename the caller's
     # original pair. A different argument in the second slot still fails.
