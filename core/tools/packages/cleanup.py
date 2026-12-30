@@ -4,7 +4,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 from .applications import FamilyBudget, associated_bindings, canonical, conditions, routes, variables
-from .images import selected_workers
+from .images import bounded_worker, selected_workers
 
 
 def _stored(records, roots, budget):
@@ -79,6 +79,10 @@ class _State:
         return key
 
 
+def _client_policy(sig):
+    return not sig['isPrivate'] and (sig['isMethod'] or sig['policyDefault'])
+
+
 class _Search:
     def __init__(self, headers, index, records, hooks, members, storage, parents):
         self.records, self.hooks = records, hooks
@@ -90,9 +94,11 @@ class _Search:
         # Core.Methods.checkOwner gives the nominal owner both abstract
         # methods and policy defaults. A policy without any registrations
         # has a body but no row in the supplier's method table.
-        self.client_policies = {name for name, member in members.items()
-                                if not (sig := member['signature'])['isPrivate']
-                                and (sig['isMethod'] or sig['policyDefault'])}
+        self.client_policies = {name for name, member in members.items() if _client_policy(member['signature'])}
+        # Admission.methodScope uses the authored privacy but registers
+        # the empty-suffix principal, not any of the range adapters.
+        self.client_policies.update(bounded_worker(s) for header in headers for s in header['slices']
+                                    if _client_policy(s['source']))
         self.methods = {name: [] for name in self.client_policies}
         for header in headers:
             for name, row in header['methods']:

@@ -553,6 +553,37 @@ bind approve<Buyer> consent
 pub fn buy():word => first<Choice,Buyer>() +% second<Choice,Buyer>()
 ''', 40)
 
+    def test_slice_policy_keeps_authored_registration_rights(self):
+        # All three slice workers are physically private. Only the first
+        # two accept a client binding, even through the renamed facade.
+        self.check_open_storage('''pub record Choice derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Choice,_,_> reserve
+fn bypass():word => 7
+bind choose<Choice,Grain,Choice> bypass
+bind choose<Choice,Spare,Choice> bypass
+bind choose<Choice,Spare,word> bypass
+pub method permit<Q>(child:mutslice<word> out?:word) ok = out err =
+pub policy fn approve<Q>(edit child:mutslice<word>):word => choose<Q,Spare,word>()
+method local_fee<Q>(child:mutslice<word> out?:word) ok = out err =
+fn existing(edit child:mutslice<word>):word => 1
+bind permit<Choice> existing
+bind local_fee<Choice> existing
+pub fn first<P,Q>(edit child:mutslice<word>):word => choose<P,Grain,Q>() +% permit<Q>(edit child)
+pub fn second<P,Q>(edit child:mutslice<word>):word => approve<Q>(edit child) +% choose<P,Grain,Q>()
+pub fn blocked<P,Q>(edit child:mutslice<word>):word => local_fee<Q>(edit child) +% choose<P,Spare,Q>()
+''', 'Choice, permit as bid, approve, first, second, blocked', ['reserve', 'choose', 'first', 'second'])
+        self.check_storage_client('''import shop (Choice, bid, approve, first, second)
+record Buyer derive copy forget
+fn consent(edit child:mutslice<word>):word => 1
+bind bid<Buyer> consent
+bind approve<Buyer> consent
+pub fn buy():word
+  using data:buffer<word> := ..0
+  a := first<Choice,Buyer>(edit data[..])
+  return a +% second<Choice,Buyer>(edit data[..])
+''', 40)
+
     def check_storage_client(self, source, expected):
         client = self.work / 'client'
         client.mkdir()
