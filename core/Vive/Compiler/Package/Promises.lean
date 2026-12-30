@@ -271,46 +271,54 @@ private def bindingGuards (scope : Core.ProcInstance) (route : Families.Argument
         guards := {scope with types := scope.types.set i term} :: guards
   return guards
 
-/-- Keep distinct substitutions through deferred selections. A diamond
-    can reconverge before the actual choice; even its two arms together
-    need not cover the default. Memoize equal visits and only widen at
-    a backedge on the current path. Join active duties for publication,
-    never to select an ordinary successor. -/
+/-- A backedge can reach a different exact key just as an acyclic
+    diamond can. Retain distinct substitutions until the worker's
+    review limit. For larger orbits, continue with common facts, not
+    a truncated list of visits that could omit a required binding. -/
+private inductive Visits where
+  | separate (seen : Std.HashSet Families.Arguments)
+  | joined (facts : Families.Arguments)
+
+private def Visits.enter (prior : Visits) (incoming : Families.Arguments) :
+    Option (Visits × Families.Arguments) := do
+  match prior with
+  | .separate seen =>
+    if seen.contains incoming then none
+    else if seen.size < 256 then return (.separate (seen.insert incoming),incoming)
+    else
+      let facts := seen.fold Families.Arguments.common incoming
+      return (.joined facts,facts)
+  | .joined prior =>
+    let facts := prior.common incoming
+    guard (facts != prior)
+    return (.joined facts,facts)
+
+/-- Only the active visits of each duty contribute to its public rule. -/
 private def recursiveBindings (workers : Std.HashMap String Member)
     (groups : BindingGroups) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
-  let roots := uses.foldl (followBinding groups.choices [] [] [] []) []
-  if roots.isEmpty then return []
-  let mut bodies : Std.HashMap String (List Core.Requirements.Use) := {}
+  let mut pending := uses.foldl (followBinding groups.choices [] [] [] []) []
+  if pending.isEmpty then return []
+  let mut bodies : Std.HashMap String (List Core.Requirements.Use × Visits) := {}
   let mut active : Std.HashMap (String × Nat) Families.Arguments := {}
-  let mut seen : Std.HashSet (String × Families.Arguments) := {}
-  let mut pending : List (Std.HashMap String Families.Arguments × PendingBindings) := [({},roots)]
   repeat
-    let (path,batch) :: rest := pending | break
+    let (name,incoming,witness) :: rest := pending | break
     pending := rest
-    for (name,incoming,witness) in batch do
-      let some worker := workers[name]? | continue
-      if seen.contains (name,incoming) then continue
-      seen := seen.insert (name,incoming)
-      unless bodies.contains name do
-        bodies := bodies.insert name (bindingBody workers worker groups.recursive.get witness)
-      let body := bodies[name]!
-      if body.isEmpty then continue
-      let params := worker.signature.params
-      let args := arguments incoming params
-      let prior := path[name]?
-      let route := (prior.map (·.common incoming)).getD incoming
-      let (entry,actual,openArgs) := if prior.isNone then args else arguments route params
-      let mut next := []
-      for duty in body, i in [:body.length] do
-        unless activeBinding groups.choices args.2.1 duty do continue
-        let key := (name,i)
-        active := active.insert key ((active[key]?.map (·.common incoming)).getD incoming)
-        if prior != some route then
-          next := followBinding groups.choices entry actual openArgs route.equations next duty
-      unless next.isEmpty do pending := (path.insert name route,next) :: pending
+    let some worker := workers[name]? | continue
+    let (body,prior) := match bodies[name]? with
+      | some row => row
+      | none => (bindingBody workers worker groups.recursive.get witness,.separate {})
+    let some (visits,route) := prior.enter incoming | continue
+    bodies := bodies.insert name (body,visits)
+    if body.isEmpty then continue
+    let (entry,actual,openArgs) := arguments route worker.signature.params
+    for duty in body, i in [:body.length] do
+      unless activeBinding groups.choices actual duty do continue
+      let key := (name,i)
+      active := active.insert key ((active[key]?.map (·.common route)).getD route)
+      pending := followBinding groups.choices entry actual openArgs route.equations pending duty
   let mut rows := []
-  for (name,body) in bodies do
+  for (name,body,_) in bodies do
     let some worker := workers[name]? | continue
     let params := worker.signature.params
     let scope := bindingScope name params.length

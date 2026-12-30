@@ -2428,6 +2428,44 @@ pub fn quote<R,P,K>():word => start<R,P,K>()
                     verify(after.replace(key, ""), "quote.requires now needs")
                     invoke(client, error="no implementation for")
 
+    # A backedge reaches a second exact application before the open
+    # receiver is selected. Neither visit runs the generic default.
+    cycle = chain.split("fn launch")[0].replace("bind levy<Gate,_,_> middle\n", "").replace(
+        "method levy<P,K,U>(out?:word) ok = out err =\n", "") + """fn launch<K,U>():word => walk<K,U>(0) +% walk<K,U>(1)
+fn walk<K,U>(n:word):word
+  if n == 0 return route<K,U>()
+  return walk<K,u8>(n - 1)
+fn via<U>():word => 7
+pub fn quote<R,K>():word => start<R,K,word>()
+"""
+    (client / "lib.vive").write_text("import versions (Gate, quote)\npub fn main():word => quote<Gate,Gate>()\n")
+    for target in ("pick", "leaf"):
+        keys = [f"bind {target}<{t}> fixed\n" for t in ("word", "u8")]
+        before = cycle + "".join(keys)
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 14
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        after = before.replace("=> 7", f"=> {target}<U>()")
+        verify(after)
+        assert invoke(client, "run", "--entry", "main")["result"] == 18
+        for key in keys:
+            verify(after.replace(key, ""), "quote.requires now needs")
+            invoke(client, error="no implementation for")
+
+    # Rotation and swap reach 12! distinct tuples. An approval for
+    # the cycle must still notice a new obligation after the join.
+    params = "A,B,C,D,E,F,G,H,I,J,K,L"
+    orbit = f"""method pick<U>(out?:word) ok = out err =
+pub fn quote<{params}>(n:word):word
+  if n == 0 return pick<A>()
+  return quote<B,C,D,E,F,G,H,I,J,K,L,A>(n - 1) +% quote<B,A,C,D,E,F,G,H,I,J,K,L>(n - 1)
+"""
+    (provider / "lib.vive").write_text(orbit)
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(orbit)
+    verify(orbit.replace("pick<A>()", "pick<A>() +% pick<B[2]>()"), "quote.requires now needs")
+
     # Changing the implementation makes its U come from the caller's
     # A instead of word. The unconditional pick<A> still covers that
     # selection, not a call on the unrelated, unknown K.
