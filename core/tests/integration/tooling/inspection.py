@@ -319,6 +319,63 @@ pub fn hidden
     assert edit["trial"]["line"] == "*/return/* 中 */joined(..) // units"
 
 
+def dormant_permissions(path):
+    source = """record Policy derive copy forget
+record Plain derive copy forget
+opaque record Marker dispose via cleanup item:word
+fn cleanup(x:word)
+  return
+fn store<Q>():word
+  using cells := slots.init<Q>(1)
+  return 5
+fn idle<Q>():word => 9
+method pick<R,Q>(out?:word) ok = out err =
+bind pick<Policy,_> store
+bind pick<Plain,_> idle
+fn relay<R>():word => pick<R,Marker>()
+pub proc caller in out?:word ok out err -
+  set out 1
+  return ok
+dormant:
+  call relay<Plain> out ?
+  return ok
+guarded:
+  call.isolated relay<Plain> out ?
+  return ok
+storing:
+  call relay<Policy> out ?
+  return ok
+unbound:
+  call relay<word> out ?
+  return ok
+end
+pub fn pending<R>():word => relay<R>()
+pub fn fixed<R>():word => relay<Plain>()
+"""
+
+    def check(name, statement, expected):
+        point = inspect(path, name, statement)
+        site, = [s for s in point["sites"] if s["call"]]
+        if name == "caller":
+            assert not site["reachable"], site
+        effects = site["call"]["effects"]
+        assert effects["workerSafe"] is expected and effects["isolated"] is expected, (statement, effects)
+
+    def concrete_calls():
+        check("caller", "call relay<Plain> out ?", True)
+        check("caller", "call relay<Policy> out ?", False)
+        check("caller", "call.isolated relay<Plain> out ?", True)
+
+    path.write_text(source)
+    concrete_calls()
+    check("caller", "call relay<word> out ?", None)
+    check("pending", "pub fn pending<R>():word => relay<R>()", None)
+    check("fixed", "pub fn fixed<R>():word => relay<Plain>()", None)
+    # Unrelated executable calls must not decide a dormant site's permissions.
+    path.write_text(source + "pub fn keep():word => relay<Plain>() +% relay<Policy>()\n")
+    concrete_calls()
+
+
 def scalar_inputs(path):
     def check(caller, line, shared, rejected, roles):
         report = inspect(path, caller, line, shared, rejected)
@@ -609,6 +666,7 @@ def check():
         compact_bindings(Path(directory))
         commented_call(Path(directory))
         template_trial(Path(directory))
+        dormant_permissions(Path(directory) / "permissions.vive")
         scalar_inputs(Path(directory) / "scalar.vive")
         qualified_inputs(Path(directory))
         conditional_values(Path(directory))

@@ -35,26 +35,31 @@ def Effects.ofChecked (p : Checked) : Result (Effects p) := do
   let reader : ScalarInputs.Reader p := {context := ⟨.indexed p (Thunk.pure targets),rfl⟩}
   return ⟨policies, writes, p.withoutErr, targets, reader, deferredIndex fun _ => p.arenaReads?⟩
 
-/-- The entry editor and site trials report the same permissions. An open
-    type can acquire a thread-affine provider when instantiated. -/
-def Effects.permissions (e : Effects p) (q : CheckedProc) (types : List Ty) :
+/-- A written call in a concrete body can select a worker outside the
+    executable closure. Declarations and speculative calls keep the open
+    verdict: instantiation can introduce a thread-affine provider. -/
+def Effects.permissions (e : Effects p) (q : CheckedProc) (types : List Ty) (concreteSite := false) :
     List (String × Option Bool) :=
-  let permission := fun (r : CallRestrictions) =>
-    if r.external q.decl.name types then some false else match r.callEffect q.decl.name types with
+  let permission := fun (r : CallRestrictions) (policy : CallPolicy) =>
+    if r.external q.decl.name types then some false else
+    let verdict := if concreteSite then r.writtenEffect p e.targets policy ⟨q.decl.name,types⟩
+      else r.callEffect q.decl.name types
+    match verdict with
     | .safe => if types.all TypeGrowth.isGround then some true else none
     | .excluded => some false
     | .conditional => none
   let fault := match e.faults.callEffect q.decl.name types with
     | .safe => some false | .excluded => some true | .conditional => none
-  [("mayFault", fault), ("workerSafe", permission e.workers), ("isolated", permission e.isolation)]
+  [("mayFault", fault), ("workerSafe", permission e.workers .concurrent),
+    ("isolated", permission e.isolation .isolated)]
 
 def grantReport (q : CheckedProc) : Value :=
   let c := q.decl.capabilities
   object [("entry",encode (grantWords c.entry)), ("ok",encode (grantWords c.yes)),
           ("err",encode (grantWords c.no))]
 
-def Effects.report (e : Effects p) (q : CheckedProc) (types : List Ty) : Value :=
-  object <| ((e.permissions q types).map fun (n,v) => (n,encode v)) ++
+def Effects.report (e : Effects p) (q : CheckedProc) (types : List Ty) (concreteSite := false) : Value :=
+  object <| ((e.permissions q types concreteSite).map fun (n,v) => (n,encode v)) ++
     [("deadlockFree",encode q.decl.deadlockFree),
     ("providerEffect",encode (q.decl.providerEffect.map (·.effect))),
     ("byteBankWrites",encode (e.byteBankWrites.getD q.decl.name [])),
@@ -189,7 +194,7 @@ def Effects.selectedReads (e : Effects p) (target : CheckedProc) (types : List T
 
 def callInfo (e : Effects p) (target : CheckedProc) (types : List Ty)
     (actuals : List String) (impl := e.implementation? target types)
-    (selected := e.selectedReads target types) : List (String × Value) :=
+    (selected := e.selectedReads target types) (concreteSite := false) : List (String × Value) :=
   let d := target.decl
   let pairs := d.args.zip actuals
   let bindings := d.params.zip types
@@ -209,13 +214,13 @@ def callInfo (e : Effects p) (target : CheckedProc) (types : List Ty)
       object [("procedure",encode inst.name),("types",encode (inst.types.map Ty.spelling))])]
   implementation ++
     [("procedure",encode d.name),("sourceName",encode d.sourceName),("types",encode (types.map Ty.spelling)),
-     ("bindings",encode mapping),("effects",e.report target types)]
+     ("bindings",encode mapping),("effects",e.report target types concreteSite)]
 
 def callAt (p : Checked) (e : Effects p) (q : CheckedProc) (pc : Nat) : Option Value := do
   let .step (.call name types args windows) yes no := q.code[pc]! | none
   let target ← e.targets[name]?
   let slots := (ValueInputs.bodyScope q.decl).slots.toArray
-  let fields := callInfo e target types (args.map fun i => slots[i]!.name)
+  let fields := callInfo e target types (args.map fun i => slots[i]!.name) (concreteSite := q.decl.params.isEmpty)
   return object <| fields ++ [
     ("requiresIsolation",encode q.decl.body[pc]!.isolatedCall),
     ("permits",encode (q.decl.body[pc]!.effectLimit.map (·.map Core.Effects.Permit.spelling))),
