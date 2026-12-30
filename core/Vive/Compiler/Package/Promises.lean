@@ -162,7 +162,7 @@ private def bindingBody (workers : Std.HashMap String Member) (m : Member)
     R supplied by the caller. A second path may agree on one tuple and
     disagree on the other. Never use a branch refinement for coverage. -/
 private structure BindingRoute where
-  entry : Option (List Core.Ty)
+  entry : Option (List (Option Core.Ty))
   refined : List (Option Core.Ty)
   deriving DecidableEq
 
@@ -170,24 +170,27 @@ private def BindingRoute.common (a b : BindingRoute) : BindingRoute :=
   ⟨if a.entry == b.entry then a.entry else none,
    a.refined.zipWith (fun x y => if x == y then x else none) b.refined⟩
 
-/-- Use caller expressions where dispatch paths disagree. Without an
-    entry tuple, each open position needs its own fresh name, distinct
-    from caller variables and the other positions of this worker. -/
+/-- The outer option distinguishes multiple routes from one partial
+    tuple. Carry its known expressions through intervening selections.
+    Missing positions must never alias each other or a caller variable. -/
 private def BindingRoute.arguments (route : BindingRoute) (params : List String) :
-    Core.TypeBindings.Env × List Core.Ty := Id.run do
-  if let some entry := route.entry then
-    return (params.zip (route.refined.zipWith (fun t arg => t.getD arg) entry),[])
-  let mut env := []
+    Option Core.TypeBindings.Env × Core.TypeBindings.Env × List Core.Ty := Id.run do
+  let mut entry := []
+  let mut actual := []
   let mut openArgs := []
+  let mut fields := route.entry.getD []
   for name in params, arg in route.refined, i in [:params.length] do
-    let t ← match arg with
+    let field := fields.head?.join
+    fields := fields.tail
+    let value ← match field with
       | some t => pure t
       | none =>
         let fresh := Core.Ty.var s!"#open{i}"
         openArgs := fresh :: openArgs
         pure fresh
-    env := (name,t) :: env
-  return (env,openArgs)
+    if route.entry.isSome then entry := (name,value) :: entry
+    actual := (name,arg.getD value) :: actual
+  return (route.entry.map (fun _ => entry),actual,openArgs)
 
 private abbrev PendingBindings := List (String × BindingRoute × Core.Requirements.Use)
 
@@ -220,26 +223,26 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
   unless defaultsApply methods actual use.selectedBodies do return pending
   let call := app.subst actual
   let original := entry.map fun bs => if bs == actual then call else app.subst bs
-  let enter := fun (rest : PendingBindings) name expr (args : List (Option Core.Ty)) =>
-    -- A fresh variable belongs to this application only. Forget that
-    -- position before entering another worker, not its fixed siblings.
-    let refined := if openArgs.isEmpty then args else
+  -- A fresh variable belongs to this application only. Forget that
+  -- position before entering another worker, not its fixed siblings.
+  let retain := fun (args : List (Option Core.Ty)) =>
+    if openArgs.isEmpty then args else
       args.map fun arg => arg.filter fun t => !Families.mentions openArgs t
-    (name,BindingRoute.mk expr refined,use) :: rest
-  let fromFamily := fun n f (args : List (Option Core.Ty)) => original.bind fun requested => do
-    let fields ← if requested == call then some args else
+  let enter := fun (rest : PendingBindings) name (expr : Option (List (Option Core.Ty))) args =>
+    (name,BindingRoute.mk (expr.map retain) (retain args),use) :: rest
+  let fromFamily := fun n f args => original.bind fun requested =>
+    if requested == call then some args else
       (Families.arguments? methods n f requested.types []).map (·.entry)
-    fields.mapM id
   match methods.choice call Core.ProcedureBindings.receiverTarget? with
   | .exact _ => return pending
-  | .original => return enter pending call.name (original.map (·.types)) (call.types.map some)
+  | .original => return enter pending call.name (original.map (·.types.map some)) (call.types.map some)
   | .forward worker =>
     let family := do
       let .named n _ :: _ := call.types | none
       let row ← methods.lookup call.name
       return (n,← row.families.lookup n)
     let args := worker.types.map some
-    let expr := family.elim (original.map (·.types.tail)) fun (n,f) => fromFamily n f args
+    let expr := family.elim (original.map (·.types.tail.map some)) fun (n,f) => fromFamily n f args
     return enter pending worker.name expr args
   | .missing =>
     let receiver :: _ := call.types | return pending
@@ -252,7 +255,7 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
       -- arguments and any guard inherited from an enclosing default.
       let .forward selected := methods.choice (call.subst fixed) Core.ProcedureBindings.receiverTarget? | continue
       unless defaultsApply methods fixed guards do continue
-      more := enter more selected.name (original.map (·.types.tail)) (selected.types.map some)
+      more := enter more selected.name (original.map (·.types.tail.map some)) (selected.types.map some)
     for (name,family) in row.families do
       let some args := Families.arguments? methods name family call.types guards | continue
       more := enter more family.target (fromFamily name family args.entry) args.refined
@@ -278,17 +281,21 @@ private def recursiveBindings (workers : Std.HashMap String Member)
         pure (body,common)
       | none => pure (bindingBody workers worker groups.recursive.get witness,incoming)
     bodies := bodies.insert name (body,route)
-    let entry := route.entry.map (worker.signature.params.zip ·)
-    let (actual,openArgs) := route.arguments worker.signature.params
+    let (entry,actual,openArgs) := route.arguments worker.signature.params
     pending := body.foldl (followBinding groups.choices entry actual openArgs) pending
   let mut rows := []
   for (name,body,route) in bodies do
     let some worker := workers[name]? | continue
     let params := worker.signature.params
     let scope := bindingScope name params.length
-    let guards := scope :: route.entry.toList.map (Core.ProcInstance.mk name)
+    -- An open field keeps its local binding, not a fresh name from the
+    -- solver. Only the positions known at entry can establish coverage.
+    let guards := scope :: route.entry.toList.filterMap fun args =>
+      if args.any Option.isSome then
+        some {scope with types := args.zipWith (fun t localTy => t.getD localTy) scope.types}
+      else none
     let env := params.zip scope.types
-    let applied := (route.arguments params).1
+    let applied := (route.arguments params).2.1
     for duty in body do
       unless activeBinding groups.choices applied duty do continue
       let projected := duty.subst env

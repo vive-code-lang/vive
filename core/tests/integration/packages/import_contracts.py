@@ -2360,6 +2360,27 @@ pub fn main():word
                 verify(after, "quote.requires now needs")
                 invoke(client, error="no implementation for")
 
+    # Changing the implementation makes its U come from the caller's
+    # A instead of word. The unconditional pick<A> still covers that
+    # selection, not a call on the unrelated, unknown K.
+    covered = pair.replace("quote<R>", "quote<R,A>").replace(
+        "Version.item<R,word,u8>", "pick<A>() +% Version.item<R,A,word>")
+    covered += "bind pick<word> fixed\n"
+    (client / "lib.vive").write_text(cell.replace("Cell(n)", "Cell(n,true)").replace(
+        "quote(&x)", "quote<Cell<word,bool>,word>(&x)"))
+    for call in ("pick<U>()", "leaf<U>()"):
+        body = covered.replace("p:&Cell<U,K>):word => 7", f"p:&Cell<U,K>):word => {call}")
+        before = body.replace("Version<T,u8>", "Version<word,T>")
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 18
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        after = body.replace("Version<T,u8>", "Version<T,word>")
+        verify(after)
+        assert invoke(client, "run", "--entry", "main")["result"] == 18
+        verify(after.replace(call, call.replace("<U>", "<K>")), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
     # T is a constructor containing P. Either associated position can
     # fix P later. Neither position fixes the unrelated receiver tag.
     for shape, value, argument, target in [
