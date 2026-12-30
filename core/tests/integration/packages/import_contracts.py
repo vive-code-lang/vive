@@ -2528,6 +2528,30 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
         verify(initial.replace("=> 7", "=> pick<K,U>()"), "quote.requires now needs")
         invoke(client, error="no implementation for")
 
+    # A=B is established below the outer type used as the worker's
+    # first operand. The removed caller names the same shape using B.
+    for shape, value, other in (("X[2]", "[n,n]", "U[2]"),
+                                ("Cell<X,X,bool>", "Cell(n,n,true)", "V")):
+        first = shape.replace("X", "A")
+        second = shape.replace("X", "B")
+        exact = shape.replace("X", "word")
+        inside = tri.replace("pick<X,Y>", "pick<X>").replace("pick<word,bool>", f"pick<{exact}>").replace(
+            "pick<U,V>()", "7").replace("Version<T,V,T>", "Version<T,V,V>").replace(
+            "pick<A,B>() +% Version.item<R,A,B,A>", f"pick<{second}>() +% Version.item<R,{first},A,B>")
+        (client / "lib.vive").write_text(cell.replace("Cell(n)", f"Cell({value},n,true)").replace(
+            "quote(&x)", f"quote<Cell<{exact},word,bool>,word,word>(&x)"))
+        (provider / "lib.vive").write_text(inside)
+        assert invoke(client, "run", "--entry", "main")["result"] == 16
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(inside)
+        verify(inside.replace("=> 7", "=> pick<U>()"))
+        assert invoke(client, "run", "--entry", "main")["result"] == 18
+        moved = inside.replace(f"pick<{second}>() +% ", "")
+        verify(moved.replace("=> 7", "=> pick<U>()"))
+        assert invoke(client, "run", "--entry", "main")["result"] == 9
+        verify(moved.replace("=> 7", f"=> pick<{other}>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
     # T is a constructor containing P. Either associated position can
     # fix P later. Neither position fixes the unrelated receiver tag.
     for shape, value, argument, target in [

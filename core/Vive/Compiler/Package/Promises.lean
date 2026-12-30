@@ -168,9 +168,13 @@ private structure BindingRoute where
   deriving DecidableEq
 
 private def BindingRoute.common (a b : BindingRoute) : BindingRoute :=
-  ⟨if a.entry == b.entry then a.entry else none,
-   a.refined.zipWith (fun x y => if x == y then x else none) b.refined,
-   Families.common a.equations b.equations⟩
+  let equations := Families.common a.equations b.equations
+  let entry := do
+    let xs ← a.entry
+    let ys ← b.entry
+    guard (Families.agree equations xs ys)
+    return xs
+  ⟨entry,a.refined.zipWith (fun x y => if x == y then x else none) b.refined,equations⟩
 
 /-- The outer option distinguishes multiple routes from one partial
     tuple. Carry its known expressions through intervening selections.

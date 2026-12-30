@@ -73,9 +73,10 @@ private def overridden (methods : MethodLookup) (terms : Terms) (app : ProcInsta
 /-- Resolve equations inside constructors, not just chains of aliases.
     Cache each subterm once and reuse its value at every occurrence. The
     resulting graph is for dispatch only, never for printing a contract. -/
-private def project (terms : Terms) (roots : List Ty) : Std.HashMap Ty Ty := Id.run do
+private def project (terms : Terms) (roots : List Ty) (seed : Std.HashMap Ty Ty := {}) :
+    Std.HashMap Ty Ty := Id.run do
   let mut pending := roots
-  let mut known : Std.HashMap Ty Ty := {}
+  let mut known := seed
   repeat
     let t :: rest := pending | break
     if known.contains t then
@@ -147,23 +148,58 @@ structure Arguments where
   refined : List (Option Ty)
   equations : List (Ty × Ty)
 
+/-- Written substitutions agree if every occupied position is the
+    same under the facts shared by all routes. An open position can
+    only agree with another open position. -/
+def agree (pairs : List (Ty × Ty)) (xs ys : List (Option Ty)) : Bool := Id.run do
+  if xs == ys then return true
+  if pairs.isEmpty || xs.length != ys.length then return false
+  let some terms := assignments pairs | return false
+  let known := project terms (xs.filterMap id ++ ys.filterMap id)
+  for x in xs, y in ys do
+    unless x.map (fun t => known[t]!) == y.map (fun t => known[t]!) do return false
+  return true
+
+/-- A binding is compared by constructor path. For each written term
+    expose each equal subterm in its original context once. Never feed
+    the resulting terms back into the traversal or combine independent
+    substitutions: both would expand repeated arguments unnecessarily. -/
+private def spellings (known : Std.HashMap Ty Ty) (groups : Std.HashMap Ty (List Ty)) (t : Ty) :
+    List Ty := Id.run do
+  let mut result : Std.HashSet Ty := {}
+  let direct := groups.getD known[t]! []
+  for root in (if direct.contains t then direct else t :: direct) do
+    result := result.insert root
+    let mut seen : Std.HashSet Ty := {}
+    let mut pending := children {} root
+    repeat
+      let sub :: rest := pending | break
+      pending := rest
+      if seen.contains sub then continue
+      seen := seen.insert sub
+      pending := children {} sub ++ pending
+      for other in groups.getD known[sub]! [] do
+        if sub != other then
+          let replaced := project {} [root] (.ofList [(sub,other)])
+          result := result.insert replaced[root]!
+  return result.toList
+
 /-- A pin outlives the call that established it. Publish the caller's
     equivalent spellings with each operand rather than omitting an
     obligation only while the direct call is still present. -/
 def alternatives (equations : List (Ty × Ty)) (args : List (Option Ty)) : Ty → List Ty := Id.run do
   if equations.isEmpty then return fun t => [t]
-  let (lhs,rhs) := equations.unzip
-  let some terms := solve lhs rhs | return fun t => [t]
-  let written := lhs ++ rhs
-  let known := project terms (args.filterMap id ++ written)
+  let some terms := assignments equations | return fun t => [t]
+  let written := equations.flatMap fun (a,b) => [a,b]
+  let operands := args.filterMap id
+  let known := project terms (operands ++ written)
   let mut groups : Std.HashMap Ty (List Ty) := {}
   for t in written do
     let key := known[t]!
     let group := groups.getD key []
     unless group.contains t do groups := groups.insert key (t :: group)
-  return fun t =>
-    let others := groups.getD known[t]! []
-    if others.contains t then others else t :: others
+  let index := Std.HashMap.ofList (operands.map fun t => (t,Thunk.mk fun _ => spellings known groups t))
+  return fun t => (index[t]?.map (·.get)).get!
 
 /-- Record a caller expression where a parameter occurs in the written
     receiver or associated arguments. A later equation such as A = word
