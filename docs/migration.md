@@ -78,10 +78,13 @@ If `send<Grain>` selects a pure worker with no slots for `Grain`, its
 disposer need not block isolation. Storing `Grain` inside a helper
 does block it. Check the worker actually selected by the client.
 The same distinction applies to `send<Grain,T>` while `T` is open.
-A helper's isolation permission can change without a change to its
-instructions. That helper can appear in `changed_workers` even if an
-exact binding bypasses the disposer. Check for the disposer itself
-before attributing the change to cleanup.
+If only `send<Grain,word>` bypasses storage, do not rely on an
+isolation promise from a wrapper that accepts any `T`. Check the
+specific application, including through a reexport. The absence of
+a published effect bound does not mean the effect list is empty.
+A change to these permissions alone can place a helper in
+`changed_workers`. Check for the disposer itself before attributing
+the change to cleanup.
 An unrelated binding no longer allows a byte view of a padded record.
 Use a layout without padding or convert its fields separately.
 

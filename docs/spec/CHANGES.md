@@ -58,8 +58,8 @@ alone cannot. Case defaults are local to the selected constructor.
 Computing a scalar field does not settle a worker supplied to a sibling
 field. Specify the worker's arguments if changing only an inactive arm
 would otherwise change its effects. If one input equates two worker
-parameters, a retained result can determine both. Matching literal
-defaults alone do not link them.
+parameters, a retained result can determine both, including through
+a nested field. Matching literal defaults alone do not link them.
 A primitive can read an
 imported word without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
@@ -88,6 +88,9 @@ arguments, its byte projections and worker permissions.
 An erased dispatch key does not introduce storage. The selected
 worker's own slots and those of its callees determine that restriction,
 including stored arguments known before the rest of a call is fixed.
+An exact binding that removes storage for one tuple does not make
+the generic caller isolated. Inspect each selected implementation,
+including for a call written in a dormant block.
 An unrelated binding cannot change this decision or exempt a concrete
 byte window from its padding and value restrictions.
 Calls to the same interface on that receiver must agree on its
@@ -12777,3 +12780,5 @@ Interface review at `75dd852e04105f4bb36c465fab6b92153e1b4b29`: Separate executa
 Interface review at `4e5398209a306e442480f5d0219d6095ae220076`: Limit scalar joins to their own pending operands. Assess worker permissions on selected generic frames instead of erased dispatch keys, including when no unrelated override is installed. Charge concrete cleanup selection to the existing budget and keep independent legal choices after a missing binding. No ABI or package format change.
 
 Interface review at `4c023c90142cf3766472ce9077a258c8de0a0be3`: Check byte windows on concrete aliases. Track stored formals across calls without specializing unrelated recursion. Preserve forwarded equalities supplied by shared inputs. No ABI or package format change.
+
+Interface review at `864e8da0a75e8d3b717863c5bb7c6a94c4b70cb3`: Review nested input equations and selected storage promises across package declarations, call inspection and dormant guards.
