@@ -1,6 +1,6 @@
 # Vive recovery checkpoint
 
-Refreshed 2026-12-29 UTC. Use sections 2-7 to pick up work. The dated logs
+Refreshed 2026-12-30 UTC. Use sections 2-7 to pick up work. The dated logs
 after section 12 preserve evidence and decisions, not a second work queue.
 
 ## 1. Project and workstream
@@ -65,7 +65,7 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `d6a05ba0b15a9e897e92ddc98f5921910e184779`, draft 523 / contract 535; reviewed source `d7788e2f0b`. | **WITHDRAWN** after [four independent holds](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8202981515). Its wheel run was cancelled, not passed. The earlier [withdrawn build](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8199990447) `89395ec095` had passed both CPU reports but missed the review defects. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
+| Preview | `b46e23f4bb3fbfa9cbcf5cdf1de7a9d5f8639ce0`, draft 523 / contract 535; reviewed source `53aa4a8a92`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52652425298), [source coverage](https://github.com/vive-code-lang/vive/actions/runs/52652457907) and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
 | Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) on the earlier `89395ec095` Linux x86-64 wheel installed offline. | **VERIFIED locally on that revision only**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Release repairs use the dedicated `vive-repair28` worktree. The original `vive` at `c2e0c89101` and `vive-count-four` at `725f6afbb8` are historical controls. | Preserve other worktrees and unowned changes. Verify the intended branch and upstream before landing. |
@@ -91,6 +91,13 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
 - [Draft changes](docs/spec/CHANGES.md) and [migration choices](docs/migration.md):
   explicit signed members, mode names, discarded worker selection and
   indentation. Keep automatic fixes limited to compiler-identified sites.
+- [Local qualification through `53aa4a8a92`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8205727606)
+  passed 53 paired draft cases, 51 source tests, 14 package signature and
+  48 SDK tests. Normal and optimized migration reports matched. These are
+  checkout results, not replacement wheel or hosted evidence.
+  Check the effect of the selected worker, not just the discarded value:
+  unrelated product fields can widen independently. `show FILE#NAME` must
+  select the authored handler, not an adapter with the same source site.
 - Checked and declared-only `vive show`, offline `vive guide`, typed frame
   diagnostics and `vive migrate` previews are implemented.
   The [archive check](scripts/check_preview_wheels.py) passed for all three
@@ -169,12 +176,13 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 ## 6. In flight
 
 The [second review](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8202981515)
-found two more cases of peer-dependent specialization: a typed discard
-and an open worker nested under a provisional `if` result. Check both
-arm orders, pinned workers and retained grouped initializers. For the
-SDK, check separate same-name declarations, reexported caller and effect
-graphs, private layouts and migration under optimized Python. Require
-new independent decisions on the exact replacement.
+withheld `d6a05ba0b1` over typed and nested discards and SDK selection.
+Later reviews withdrew `5cd0fa8e26` and `d081d31233`, including over
+[incorrect handler selection](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8205377733)
+and [independent product fields](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8205428356).
+Their cancelled wheel runs do not qualify a preview. Require four new
+independent decisions against the exact replacement, including an assessment
+of both hosts' build and native observations.
 The [historical placement replay](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8175365656)
 used the original revision pair but not the requested EPYC 7763.
 No model cohort is frozen. Separate
@@ -234,10 +242,14 @@ the bounded classifier is not a termination or native refinement theorem.
    authors prepared [24 private briefs](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8199991118).
    The [earlier preflight](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8202253697)
    exercised 48 handwritten controls, 48 mutants and 24 broken starters.
-   A later design audit flagged read-only authority and the distinction
-   between a modeled provider and real native effects. Resolve both,
-   recheck every grader on the replacement build, then qualify both
-   meters and freeze the study before generation. The 22 scalar
+   Later independent reviews separated read-only authority and modeled
+   provider observations from real native effects. Recheck the graders
+   on the replacement wheel for diagnostic use only.
+   [Access and maintenance reviews](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8205558393)
+   still withhold measurement. Do not silently replace tasks, lower the
+   required observations or drop unbalanced cases. The owners must settle
+   comparable retrieval, library access and the terminal deliverables,
+   qualify both meters and freeze the study before generation. The 22 scalar
    responses passed all 88 same-response counter comparisons, but none is
    original stdout from the pinned Opus configuration. GLM still needs
    confirmed same-request cold, cached and interrupted observations.
@@ -348,7 +360,7 @@ authorizes independent Astra 6.3 maximum-effort review. Joint-owner
 consultation is optional for an experimental preview. Record the decision
 against the exact candidate. This does not authorize a permanent syntax lock.
 Retain the [public study exclusions](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8186924179);
-neither withdrawn compiler nor its measurements qualify a replacement.
+no withdrawn compiler or earlier measurement qualifies a replacement.
 The [public comparisons](surface/authoring/README.md#what-the-public-controls-distinguish)
 are not held-out results. Independent grader custody, terminal cancellation
 accounting and a separate study freeze remain mandatory.
