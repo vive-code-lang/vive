@@ -164,11 +164,13 @@ private def bindingBody (workers : Std.HashMap String Member) (m : Member)
 private structure BindingRoute where
   entry : Option (List (Option Core.Ty))
   refined : List (Option Core.Ty)
+  equations : Core.TypeBindings.Env
   deriving DecidableEq
 
 private def BindingRoute.common (a b : BindingRoute) : BindingRoute :=
   ⟨if a.entry == b.entry then a.entry else none,
-   a.refined.zipWith (fun x y => if x == y then x else none) b.refined⟩
+   a.refined.zipWith (fun x y => if x == y then x else none) b.refined,
+   a.equations.filter b.equations.contains⟩
 
 /-- The outer option distinguishes multiple routes from one partial
     tuple. Carry its known expressions through intervening selections.
@@ -217,7 +219,7 @@ private def activeBinding (methods : Core.MethodLookup) (env : Core.TypeBindings
     each matching registration; never infer a unique family argument
     by inventing a decomposition of an unknown type. -/
 private def followBinding (methods : Core.MethodLookup) (entry : Option Core.TypeBindings.Env)
-    (actual : Core.TypeBindings.Env) (openArgs : List Core.Ty)
+    (actual : Core.TypeBindings.Env) (openArgs : List Core.Ty) (equations : Core.TypeBindings.Env)
     (pending : PendingBindings) (use : Core.Requirements.Use) : PendingBindings := Id.run do
   let .binding app := use.goal | return pending
   unless defaultsApply methods actual use.selectedBodies do return pending
@@ -228,14 +230,19 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
   let retain := fun (args : List (Option Core.Ty)) =>
     if openArgs.isEmpty then args else
       args.map fun arg => arg.filter fun t => !Families.mentions openArgs t
-  let enter := fun (rest : PendingBindings) name (expr : Option (List (Option Core.Ty))) args =>
-    (name,BindingRoute.mk (expr.map retain) (retain args),use) :: rest
+  let enter := fun (rest : PendingBindings) name (expr : Option (List (Option Core.Ty))) args
+      (extra : Core.TypeBindings.Env) =>
+    let facts := extra.foldl (fun known pair =>
+      if known.contains pair || (!openArgs.isEmpty &&
+          (openArgs.contains (.var pair.1) || Families.mentions openArgs pair.2))
+      then known else pair :: known) equations
+    (name,BindingRoute.mk (expr.map retain) (retain args) facts,use) :: rest
   let fromFamily := fun n f args => original.bind fun requested =>
     if requested == call then some args else
       (Families.arguments? methods n f requested.types []).map (·.entry)
   match methods.choice call Core.ProcedureBindings.receiverTarget? with
   | .exact _ => return pending
-  | .original => return enter pending call.name (original.map (·.types.map some)) (call.types.map some)
+  | .original => return enter pending call.name (original.map (·.types.map some)) (call.types.map some) []
   | .forward worker =>
     let family := do
       let .named n _ :: _ := call.types | none
@@ -243,7 +250,7 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
       return (n,← row.families.lookup n)
     let args := worker.types.map some
     let expr := family.elim (original.map (·.types.tail.map some)) fun (n,f) => fromFamily n f args
-    return enter pending worker.name expr args
+    return enter pending worker.name expr args []
   | .missing =>
     let receiver :: _ := call.types | return pending
     let some row := methods.lookup call.name | return pending
@@ -255,10 +262,10 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
       -- arguments and any guard inherited from an enclosing default.
       let .forward selected := methods.choice (call.subst fixed) Core.ProcedureBindings.receiverTarget? | continue
       unless defaultsApply methods fixed guards do continue
-      more := enter more selected.name (original.map (·.types.tail.map some)) (selected.types.map some)
+      more := enter more selected.name (original.map (·.types.tail.map some)) (selected.types.map some) fixed
     for (name,family) in row.families do
       let some args := Families.arguments? methods name family call.types guards | continue
-      more := enter more family.target (fromFamily name family args.entry) args.refined
+      more := enter more family.target (fromFamily name family args.entry) args.refined args.equations
     return more
 
 /-- An entry substitution describes this duty, not every other call
@@ -281,8 +288,12 @@ private def bindingGuards (scope : Core.ProcInstance) (route : BindingRoute)
 private def recursiveBindings (workers : Std.HashMap String Member)
     (groups : BindingGroups) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
-  let mut pending := uses.foldl (followBinding groups.choices (some []) [] []) []
+  let mut pending := uses.foldl (followBinding groups.choices (some []) [] [] []) []
   if pending.isEmpty then return []
+  let required := Core.deferredIndex fun _ => uses.filterMap fun use =>
+    match use.goal with
+    | .binding app => if use.selectedBodies.isEmpty then some app else none
+    | _ => none
   let mut bodies : Std.HashMap String (List Core.Requirements.Use × BindingRoute) := {}
   repeat
     let (name,incoming,witness) :: rest := pending | break
@@ -296,7 +307,7 @@ private def recursiveBindings (workers : Std.HashMap String Member)
       | none => pure (bindingBody workers worker groups.recursive.get witness,incoming)
     bodies := bodies.insert name (body,route)
     let (entry,actual,openArgs) := route.arguments worker.signature.params
-    pending := body.foldl (followBinding groups.choices entry actual openArgs) pending
+    pending := body.foldl (followBinding groups.choices entry actual openArgs route.equations) pending
   let mut rows := []
   for (name,body,route) in bodies do
     let some worker := workers[name]? | continue
@@ -306,6 +317,9 @@ private def recursiveBindings (workers : Std.HashMap String Member)
     let applied := (route.arguments params).2.1
     for duty in body do
       unless activeBinding groups.choices applied duty do continue
+      if let .binding app := duty.goal then
+        if !route.equations.isEmpty && Families.established route.equations required.get (app.subst applied) then
+          continue
       let projected := duty.subst env
       let guards := bindingGuards scope route projected
       rows := {projected with selectedBodies := guards ++ projected.selectedBodies} :: rows

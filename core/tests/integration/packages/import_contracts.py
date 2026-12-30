@@ -2381,6 +2381,50 @@ pub fn main():word
         verify(after.replace(call, call.replace("<U>", "<K>")), "quote.requires now needs")
         invoke(client, error="no implementation for")
 
+    # A=B follows only from selecting this family. Either caller spelling
+    # already establishes pick<T>, but neither establishes pick<K>.
+    for name, roles in (("A", "T,word"), ("B", "word,T")):
+        aliases = covered.replace("quote<R,A>", "quote<R,A,B>").replace(
+            "pick<A>() +% Version.item<R,A,word>", f"pick<{name}>() +% Version.item<R,A,B>").replace(
+            "p:&Cell<U,K>):word => 7", "p:&Cell<U,K>):word => pick<U>()")
+        (client / "lib.vive").write_text(cell.replace("Cell(n)", "Cell(n,true)").replace(
+            "quote(&x)", "quote<Cell<word,bool>,word,word>(&x)"))
+        before = aliases.replace("Version<T,u8>", f"Version<{roles}>")
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 18
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        after = aliases.replace("Version<T,u8>", "Version<T,T>")
+        verify(after)
+        assert invoke(client, "run", "--entry", "main")["result"] == 18
+        verify(after.replace("pick<U>()", "pick<K>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
+    # Fixing A while leaving B variable cannot rename the caller's
+    # original pair. A different argument in the second slot still fails.
+    tri = """pub record Cell<T,V,K> payload:T other:V tag:K derive copy forget
+interface Version<Rows,Tag,Key>
+  fn item(self:&Self):word
+method pick<X,Y>(out?:word) ok = out err =
+fn fixed():word => 9
+bind pick<word,bool> fixed
+fn version<U,V,K>(p:&Cell<U,V,K>):word => pick<U,V>()
+impl<T,V,K> Version<T,V,T> for Cell<T,V,K>
+  item = version
+pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
+"""
+    (client / "lib.vive").write_text(cell.replace("Cell(n)", "Cell(n,true,n)").replace(
+        "quote(&x)", "quote<Cell<word,bool,word>,word,bool>(&x)"))
+    (provider / "lib.vive").write_text(tri)
+    assert invoke(client, "run", "--entry", "main")["result"] == 18
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(tri)
+    fixed = tri.replace("Version<T,V,T>", "Version<T,V,word>")
+    verify(fixed)
+    assert invoke(client, "run", "--entry", "main")["result"] == 18
+    verify(fixed.replace("pick<U,V>()", "pick<U,K>()"), "quote.requires now needs")
+    invoke(client, error="no implementation for")
+
     # T is a constructor containing P. Either associated position can
     # fix P later. Neither position fixes the unrelated receiver tag.
     for shape, value, argument, target in [

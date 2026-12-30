@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Instantiation.Selection
+import Vive.Core.TypeBindings
 import Vive.Core.TypeGrowth.Variables
 
 /-! A method left open by admission can reach a parameterized implementation
@@ -100,17 +101,46 @@ private def project (terms : Terms) (params : List Ty) : List (Option Ty) := Id.
 structure Arguments where
   entry : List (Option Ty)
   refined : List (Option Ty)
+  equations : TypeBindings.Env
+
+/-- A declaration may already require the same binding under another
+    name for a type. Only use equalities entailed by the selected route;
+    comparing the two calls must not solve any further variables. -/
+def established (equations : TypeBindings.Env) (calls : List ProcInstance)
+    (need : ProcInstance) : Bool := Id.run do
+  unless calls.any (·.name == need.name) do return false
+  let some terms := solve (equations.map (Ty.var ·.1)) (equations.map Prod.snd) | return false
+  return calls.any fun call =>
+    call.name == need.name && (solve call.types need.types terms false).isSome
+
+/-- Record a caller expression where a parameter occurs in the written
+    receiver or associated arguments. A later equation such as A = word
+    can fix dispatch, but cannot replace that expression in a contract. -/
+private def origins (pattern actual : List Ty) : TypeBindings.Env :=
+  let record := fun (env : TypeBindings.Env) n t =>
+    match env.lookup n with
+    | none => (n,t) :: env
+    | some prev =>
+      if TypeGrowth.isGround prev && !TypeGrowth.isGround t then (n,t) :: env else env
+  (pattern.zip actual).foldl (fun env (p,t) => TypeBindings.gather (m := Id) record env p t) []
 
 /-- A match can fix some arguments without determining the entire
     receiver. Do not export a private family variable as a caller term. -/
 def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (types : List Ty)
     (guards : List ProcInstance) : Option Arguments := do
   let params := (List.range f.params.length).map fun i => Ty.var s!"#family{i}"
-  let terms ← solve (.named name params :: f.types params) types
+  let pattern := .named name params :: f.types params
+  let terms ← solve pattern types
   guard (!overridden methods terms ⟨f.target,params⟩ && !guards.any (overridden methods terms))
-  let entry := params.map fun param =>
+  let written := origins pattern types
+  let entry := params.map fun param => do
+    let .var n := param | none
+    if let some t := written.lookup n then return t
     let arg := resolve terms param
-    if mentions params arg then none else some arg
-  return ⟨entry,project terms params⟩
+    guard (!mentions params arg)
+    return arg
+  let equations := terms.toList.filter fun (n,t) =>
+    !params.contains (.var n) && !mentions params t
+  return ⟨entry,project terms params,equations⟩
 
 end Vive.Compiler.Package.Promises.Families
