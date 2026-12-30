@@ -45,8 +45,9 @@ worker. A shift count and a comparison's operands are independent of the
 result's width. In a fresh product a peer can type a separate field,
 but cannot specialize the discarded worker. In particular, a sibling
 element does not pin its worker when the whole array widens. The check
-follows anonymous conversion targets and preserves signed defaults and
-the referents of shared loans. A forwarded
+also covers conditional arrays and calls through captured places and
+exposed child fields. It follows anonymous conversion targets, preserves
+signed defaults and compares the referents of shared loans. A forwarded
 method result uses its receiver for both execution and source-frame
 checking. A primitive can read an imported word
 without passing it to another procedure. The signed-list ambiguity check
@@ -12720,3 +12721,5 @@ Interface review at `34f2f7b76956a8a0b5ef3a4b02011cb24568c350`: Preserve scalar 
 Interface review at `53aa4a8a92f1237ad79b3e4875a145276b0a4d04`: Review 34f2f7b769..53aa4a8a92: preserve local arithmetic, comparison and shift widths while checking discarded product workers, not unrelated fields. Select local handlers by authored header, not adapter order. Both corrections enforce draft 523 without new syntax, Core instructions or package changes.
 
 Interface review at `c517144bc5bd72597f0e49d6e4ed5242923efa2b`: Review worker selection across shared fields, nested numeric conversions, signed defaults, loan referents and bounded receivers. Review ambient lookup and package-owned dispatch, callers and applications in packed dependencies. No Core language, ABI or package format change.
+
+Interface review at `909aaca60751e2e84d7eee92f934302ccf53b8c3`: Check discarded workers before conditional array storage, aggregate loan comparison and bounded arithmetic. Review captured indices, shared formals, exposed children and delayed arm projection scope in both readers. No Core language, ABI or package format change.

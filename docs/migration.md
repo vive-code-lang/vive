@@ -454,6 +454,11 @@ The same rule applies when the inactive arm supplies a generic integer.
 A floating target such as `f32` converts the completed integer instead;
 it does not select a floating worker for an integer call.
 
+Check calls through `place item = rows[index]` too. If only another
+match arm selects the width of `item.rate(edit paid)`, write the
+intended width, for example `item.rate<u16>(edit paid)`. Keep the
+alias: replacing it with `rows[index]` could read a later index.
+
 With `_:word := match ...`, the same unpinned call now selects the
 64-bit worker even beside a byte. Pin `rate<u8>(edit paid)` if the
 eight-bit charge was intended. In `_ kept:word := match ...`, `kept`

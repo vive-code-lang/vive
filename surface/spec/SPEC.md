@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c517144bc5bd72597f0e49d6e4ed5242923efa2b`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `909aaca60751e2e84d7eee92f934302ccf53b8c3`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -2401,6 +2401,18 @@ A discard MUST NOT select a worker using type information from another arm.
 This includes `_ := match ...` with just one result, in either arm order.
 A type suggested by an outer `if` is not enough if a nested worker
 still needs the other match arm to choose its type.
+This applies to fresh arrays inside a conditional even when the
+conditional has a known array layout. A method reached through a
+`place` alias uses the captured element type, just as a direct call
+does. Choosing the method MUST NOT read its index again.
+An exposed child such as `box.row` and its full path `box.inner.row`
+supply the same receiver when `inner` exposes `row`.
+Inside `with edit packet as Full(held)?`, the field `packet.row`
+and its binding `held` refer to the same opened payload when `Full`
+declares `row`. A `yield` inside the opening retains those bindings
+and field selections even when a later arm supplies the result type.
+A receiver passed to a shared formal supplies the referent type, just
+as in the corresponding explicit function call.
 In `_:T := match ...`, each arm receives `T` directly: no other arm
 can supply a narrower computing width. The same applies if every name
 sharing the annotation is `_`. An explicit worker type still wins.
@@ -2427,7 +2439,9 @@ Conversion between integer and floating types uses the completed
 expression. Neither conversion supplies a width to a worker of the
 other numeric family. A signed literal keeps its signed default in the
 absence of other local evidence. Two borrowed results compare the types
-they refer to.
+they refer to. Only an enclosing calculation supplies the arithmetic
+default in `(if p then amount() else true) ^ true` when `amount` has
+an open integer result. The bare choice supplies no such default.
 If one arm supplies a scalar value and another selects between scalar
 loans, use both referent types when resolving a common width. An assignment selects the outer writable places before
 an arm can shadow their names. A discard cannot be read and grants no
