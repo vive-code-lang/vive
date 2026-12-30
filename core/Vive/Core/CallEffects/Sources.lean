@@ -109,7 +109,7 @@ private def choices (workers : List CheckedProc) (bindings : MethodTable)
     -- The local declaration check settles closed sites once, including
     -- any constants hidden behind their selected implementations.
     let sites := (q.callSites.toOption.getD []).filter (!·.2.all TypeGrowth.isGround)
-    if sites.isEmpty then continue
+    if sites.isEmpty && !(methods.lookup n).any (·.hasDefault) then continue
     children := children.insert n (q.decl.params,sites)
     for (name,ts) in sites do
       edges := (n,name) :: edges
@@ -161,6 +161,7 @@ private def selected (routes : Choices) (methods : MethodLookup) (native : Ty �
     params := routes.params
     calls := fun n => .ok (routes.sites n)
     needed := routes.needed methods native
+    bodyInputs := routes.projected
     select := fun i => .ok (select i)
     witness := fun i => (fixed i.name i.types).find? native }
   result.toOption.join.toList

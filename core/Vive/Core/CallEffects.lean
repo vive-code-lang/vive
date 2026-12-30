@@ -92,6 +92,9 @@ def CallRestrictions.writtenEffect (r : CallRestrictions) (program : Checked)
     sites.all fun (n,ts) => !needed ⟨n,ts⟩
   match CallPolicy.firstDispatch? methods target {
       params, calls, needed, issue, safeDefault
+      -- A local issue depends on the declaration. Its selected calls
+      -- are the only type-dependent observations in this query.
+      bodyInputs := fun _ _ => []
       requireBinding := true
       select := fun i => (program.selectMethod i).map some } with
   | .ok none => return .safe

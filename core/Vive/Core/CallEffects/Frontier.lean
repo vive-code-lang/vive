@@ -138,6 +138,7 @@ private structure Projection where
   actuals : List Assignment
   seen : Std.HashSet Request := {}
   known : Std.HashSet Assignment := {}
+  observe : List Ty → List Ty := id
 
 private def Frontier.project (f : Frontier) (request : Request) : Projection := Id.run do
   let mut forward : Std.HashMap String (List Assignment) := {}
@@ -156,7 +157,10 @@ private def Frontier.project (f : Frontier) (request : Request) : Projection := 
 /-- Yield selections immediately: the first storage witness or denial
     can settle the query without exhausting even the smaller traversal. -/
 private def Projection.next (p : Projection) (f : Frontier) : Option (Projection × List ProcInstance) := do
-  let ⟨request,forward,q@(owner,site) :: patterns,input@(name,env) :: actuals,seen,known⟩ := p | none
+  let ⟨request,forward,(owner,site) :: patterns,input@(name,env) :: actuals,seen,known,observe⟩ := p | none
+  -- Deduplicate by the observation, but select only full tuples from
+  -- a real path. In particular, never synthesize an override key.
+  let q := (owner,{site with types := observe site.types})
   let mut patterns := patterns
   let mut actuals := actuals
   let mut seen := seen
@@ -178,7 +182,7 @@ private def Projection.next (p : Projection) (f : Frontier) : Option (Projection
     for (child,params) in forward[name]?.getD [] do
       let args := params.map fun (n,t) => (n,t.subst env)
       actuals := (child,args) :: actuals
-  return (⟨request,forward,patterns,actuals,seen,known⟩,hits)
+  return (⟨request,forward,patterns,actuals,seen,known,observe⟩,hits)
 
 private def Frontier.covered (f : Frontier) (request : Request) (row : ProcedureBindings) : Bool := Id.run do
   if row.targets.isEmpty then return false
@@ -199,7 +203,49 @@ structure DispatchQuery (α : Type) where
   issue : String → Option α := fun _ => none
   /-- All tuples using this ordinary default already satisfy the query. -/
   safeDefault : String → Bool := fun _ => false
+  /-- Inputs observed by the default itself, in addition to its calls. -/
+  bodyInputs : String → List Ty → List Ty := fun _ ts => ts
   requireBinding : Bool := false
+
+/-- Keep the default's operands and enough other positions to distinguish
+    all compatible exact keys. At most one key can then match a projection.
+    Any tuple using the default either differs there already, or differs
+    from that one key at some omitted position. Probe each such position
+    separately. Exact implementations are checked by `canSelect` as usual. -/
+private def defaultViews (query : DispatchQuery α) (site : ProcInstance) (row : ProcedureBindings) :
+    Result (List (List Ty → List Ty)) := do
+  let params := query.params site.name
+  if params.length != site.types.length then return []
+  let inputs := query.bodyInputs site.name (params.map Ty.var)
+  let calls ← query.calls site.name
+  let mut used : Std.HashSet String := {}
+  for t in inputs ++ calls.flatMap Prod.snd do
+    for (n,_) in TypeGrowth.variables t do used := used.insert n
+  let (keep,rest) := params.zipIdx.partition fun (n,_) => used.contains n
+  if rest.tail.isEmpty then return []
+  let keys := row.targets.filterMap fun (ts,_) =>
+    if (equations? site.types ts).isSome then some ts.toArray else none
+  let mut groups := [keys]
+  let mut shared := []
+  let mut probes := []
+  for (n,i) in keep ++ rest do
+    let mut split := []
+    let mut separates := false
+    for group in groups do
+      if group.tail.isEmpty then continue
+      let classes := Analysis.groupRows group fun key => (key[i]!,key)
+      if classes.size > 1 then separates := true
+      for (_,items) in classes do
+        unless items.tail.isEmpty do split := items :: split
+    groups := split
+    if separates || used.contains n then shared := i :: shared
+    else probes := i :: probes
+  let view := fun (indices : List Nat) (types : List Ty) =>
+    let args := types.toArray
+    indices.map fun i => args[i]!
+  if keys.isEmpty then return [view shared]
+  if probes.tail.isEmpty then return []
+  return probes.map fun i => view (i :: shared)
 
 /-- Substitute invariant inputs before deduplicating projections. Distinct
     parameter names can denote the same concrete argument in every call. -/
@@ -267,18 +313,23 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
         return (.lift {work with pending := more} :: rest,state)
       let resume := Task.lift {work with pending := more, seen := work.seen.insert request} :: rest
       if site.types.all TypeGrowth.isGround then return (.select site :: resume,state)
-      let overrides := (methods.lookup site.name).filter fun b =>
-        if b.hasDefault then query.safeDefault site.name else b.receivers.isEmpty && b.families.isEmpty
-      if let some row := overrides then
-        let mut tasks := resume
-        if !row.hasDefault && query.requireBinding then tasks := .coverage work request row :: tasks
-        for (ts,_) in row.targets do
-          if query.needed {site with types := ts} then tasks := .override work owner site ts :: tasks
-        if owner == work.root then
-          let direct := site.subst work.inputs
-          if query.needed direct then tasks := .select direct :: tasks
-        return (tasks,state)
-      return (.project work (work.project request) :: resume,state)
+      let some row := methods.lookup site.name | return (.project work (work.project request) :: resume,state)
+      let mut tasks := resume
+      if row.hasDefault then
+        unless query.safeDefault site.name do
+          let projection := work.project request
+          let views ← defaultViews query site row
+          if views.isEmpty then return (.project work projection :: resume,state)
+          for observe in views do tasks := .project work {projection with observe} :: tasks
+      else if !row.receivers.isEmpty || !row.families.isEmpty then
+        return (.project work (work.project request) :: resume,state)
+      else if query.requireBinding then tasks := .coverage work request row :: tasks
+      for (ts,_) in row.targets do
+        if query.needed {site with types := ts} then tasks := .override work owner site ts :: tasks
+      if owner == work.root then
+        let direct := site.subst work.inputs
+        if query.needed direct then tasks := .select direct :: tasks
+      return (tasks,state)
   result.2
 
 end Vive.Core.CallPolicy

@@ -1258,6 +1258,34 @@ end
             self.source.write_text(mixed.format(types=keys[1]) + overrides[0])
             subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
 
+            # All twelve distinct types can reach A. The outer override
+            # protects just the initial order, not every order with the
+            # same A. Both the initial and last type can expose storage.
+            exact = f"bind wide<u8,{types}> exact\n"
+            for missing in (None, "Marker", "bool"):
+                safe = "".join(f"bind query<{t},Marker> exact\n" for t in types.split(",")
+                               if t not in ("word", missing))
+                self.source.write_text(mixed.format(types=types) + exact + safe)
+                result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, int(missing is not None), result.stderr)
+                if missing:
+                    self.assertIn("storage with an implicit native provider", result.stderr)
+
+            # A is constant. Swapping BC and DE independently reaches
+            # four tuples. Two diagonal keys cover each column alone,
+            # but neither of the other two tuples as a whole.
+            independent = mixed.replace("B,C,D,E,F,G,H,I,J,K,L,A", "A,C,B,D,E,F,G,H,I,J,K,L").replace(
+                "B,A,C,D,E,F,G,H,I,J,K,L", "A,B,C,E,D,F,G,H,I,J,K,L")
+            swaps = (types, types.replace("word,i8,u8,i16", "i8,word,i16,u8"),
+                     types.replace("word,i8", "i8,word"), types.replace("u8,i16", "i16,u8"))
+            for count in (2, 4):
+                bindings = "".join(f"bind wide<u8,{key}> exact\n" for key in swaps[:count])
+                self.source.write_text(independent.format(types=types) + bindings)
+                result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, int(count != 4), result.stderr)
+                if count != 4:
+                    self.assertIn("storage with an implicit native provider", result.stderr)
+
     def test_worker_permission_checks_exact_overrides_as_one_tuple(self):
         program = """extern c fn tick() -> value:word = tick_word effect pure
 fn wide<A,B,C,D,E,F,G,H,I,J,K,L>():word => 1
