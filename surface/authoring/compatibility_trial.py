@@ -306,7 +306,9 @@ pub fn main(k:word):word
 
     for name, seed, role, value in [
             ('loan', 'x := word(1)\n  seed := &x', 'place', 'seed'),
-            ('length', 'seed:bytes := "AB"', 'syntax', 'seed.len')]:
+            ('length', 'seed:bytes := "AB"', 'syntax', 'seed.len'),
+            ('bit', 'seed := u8(2)', 'syntax', 'seed.bits[0]'),
+            ('window', 'seed:bytes := "AB"', 'syntax', 'seed.u16le[0,1][0]')]:
         yield f'product:{name}', f'''record Twin<T> a:T b:T derive copy forget
 fn pass<T:integer>(edit fee:word,x:T):T
   fee = T.bit_width
@@ -323,6 +325,26 @@ pub fn main(k:word):word
   expand Pick(k,fee,{value},other)
   return fee
 ''', ['0'], 64, None
+
+    for name, method, peer, fee, revised in [
+            ('narrow', 'rate', 'u8', 11, refused), ('wide', 'rate', 'word', 67, refused),
+            ('fixed', 'rate<u8>', 'word', 11, None)]:
+        yield f'supplied:{name}', f'''record Row n:word derive copy forget
+record Twin<T> a:T b:T derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee += T.bit_width +% self.n
+  return T(0)
+fragment Pick(place k, syntax b, place other)
+  _ := match k == 0
+    true => .(1, ..)
+    false => other
+pub fn main(k:word):word
+  fee := 0
+  rows := [Row(3)]
+  other := Twin({peer}(2),{peer}(3))
+  expand Pick(k,rows[0].{method}(edit fee),other)
+  return fee
+''', ['0'], fee, revised
 
     for name, operand in [('exposed', '..price'), ('stored', 'price.item.base')]:
         yield f'forwarded:{name}', f'''record Amount base:u8 derive copy forget
