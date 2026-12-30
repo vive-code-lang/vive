@@ -23,11 +23,11 @@ structure Graph where
 /-- A method obligation crossing a recursive edge can denote a whole
     orbit of type tuples. Identify the ordinary call groups lazily; a
     program without open method obligations needs no component index. -/
-private def recursiveEdges (p : Checked) : String → String → Bool := Id.run do
-  let rows := p.procs.toArray
-  let ids := Std.HashMap.ofList (p.procs.map (·.decl.name) |>.zipIdx)
-  let calls := rows.map fun q =>
-    (q.callSites.toOption.getD []).filterMap fun (name,_) => ids[name]?
+def recursiveEdges (workers : List α) (name : α → String) (children : α → List String) :
+    String → String → Bool := Id.run do
+  let rows := workers.toArray
+  let ids := Std.HashMap.ofList ((workers.map name).zipIdx)
+  let calls := rows.map fun q => (children q).filterMap fun child => ids[child]?
   let groups := TypeGrowth.labels rows.size (Vive.ControlFlow.components? calls).get!
   return fun caller callee =>
     match ids[caller]?,ids[callee]? with
@@ -52,7 +52,9 @@ def Context.ofProgram (p : Checked) (faults : CallRestrictions) (workers : Optio
   ⟨p, faults, Thunk.mk (fun _ => p.callRestrictions (faults.instances.map Prod.fst) .isolated),
     workers, procs, Thunk.mk (fun _ => BankEffects.index procs), ObjectShape.instances? p.records,
     TypeQuery.nominals p.records (Ty.dropParams p.records), ObjectShape.parameterQuery p.records,
-    deferredIndex (fun _ => p.methods.index faults.instances.length), deferredIndex fun _ => recursiveEdges p⟩
+    deferredIndex (fun _ => p.methods.index faults.instances.length),
+    deferredIndex fun _ => recursiveEdges p.procs (·.decl.name) fun q =>
+      (q.callSites.toOption.getD []).map Prod.fst⟩
 
 abbrev Context.method? (ctx : Context) (name : String) := ctx.methods.get.read.lookup name
 
