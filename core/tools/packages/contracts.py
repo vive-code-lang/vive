@@ -351,6 +351,13 @@ def public_interface(project):
             "optimization": optimization}
 
 
+def receiver_name(key):
+    """First nominal in a dispatch tuple, open receiver or family key."""
+    if isinstance(key, list):
+        key = key[0] if key else None
+    return key.get("named", {}).get("name") if isinstance(key, dict) else key
+
+
 def public_bindings(project, public):
     """Keep public methods and their constraints without exposing private targets."""
     # An image can contribute a binding even after all public names are resolved.
@@ -369,11 +376,6 @@ def public_bindings(project, public):
         for name, row in provider["bindings"]:
             if name in public:
                 methods.setdefault(name, []).append(row)
-
-    def receiver_name(key):
-        if isinstance(key, list):
-            key = key[0] if key else None
-        return key.get("named", {}).get("name") if isinstance(key, dict) else key
 
     bindings = []
     for name, rows in methods.items():

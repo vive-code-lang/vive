@@ -133,6 +133,28 @@ class PackageReview(unittest.TestCase):
         self.assertFalse(report['changed_contracts'])
         self.assertEqual(report['changed_workers'], ['prices@1/lib.vive::price'])
 
+    def test_local_receiver_can_register_an_imported_target_in_an_archive(self):
+        method = 'prices@1/lib.vive::price'
+        for kind, parameters, params, binding in (('closed', 'P', '', 'Coin'), ('open', 'P,T', '<T>', 'Coin,_')):
+            for root, target in ((self.old, 'cheap'), (self.new, 'steep')):
+                case = root / kind
+                case.mkdir()
+                _prices(case, f'pub method price<{parameters}>(out?:word) ok = out err =\n'
+                        f'pub fn cheap{params}():word => 2\npub fn steep{params}():word => 3\n',
+                        'import prices (price)\npub import prices (cheap, steep)\npub record Coin\n'
+                        f'bind price<{binding}> {target}\n')
+                archive = case.with_suffix('.vpkg')
+                self.driver('pack', 'cache', '--body', '*', '-o', archive, root=case)
+                for project in (case, archive):
+                    data = subprocess.check_output([
+                        sys.executable, '-B', '-m', 'core.tools.packages.show', target, '--project', project,
+                        '--callers', '--json'], cwd=ROOT)
+                    caller, = json.loads(data)['callers']
+                    self.assertTrue(caller['method_target'])
+                    self.assertEqual(caller['procedure'], method)
+            for name in (kind, kind + '.vpkg'):
+                self.assertEqual(review(self.old / name, self.new / name)['changed_workers'], [method])
+
     def test_reexported_family_tracks_private_target(self):
         for root, target in ((self.old, 'cheap'), (self.new, 'steep')):
             _prices(root, 'pub interface Rate\n'

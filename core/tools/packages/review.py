@@ -7,8 +7,8 @@ import time
 from .admission import sources_current
 from .build import Session
 from .cache import Store, file_stamps, files_current, stamp
-from .contracts import issuing_file, public_workers
-from .images import bounded_worker, method_targets
+from .contracts import issuing_file, public_workers, receiver_name
+from .images import bounded_worker
 from .manifest import resolve
 
 
@@ -44,13 +44,18 @@ def review_roots(project):
     # A packed unit contains the entire supplier graph. Embedding a
     # dependency neither exports its other entries nor makes them callers.
     prefix = root.identity + "/"
-    local = {sig["name"] for m in own["members"]
-             if issuing_file(sig := m["signature"]).startswith(prefix)}
-    roots.update(local)
-    # A local registration can implement an imported method even when
-    # no local body calls it. Packed registrations have merged by method.
-    roots.update(name for name, bindings in own["methods"]
-                 if not root.binary or any(n in local for n in method_targets(bindings)))
+    roots.update(sig["name"] for m in own["members"]
+                 if issuing_file(sig := m["signature"]).startswith(prefix))
+    # Core.Methods.registrar: local operations are already roots. A
+    # local nominal can register an imported method using an imported
+    # implementation, even if no local body calls either worker.
+    if root.binary and own["methods"]:
+        records = {r["name"] for r in own["records"] if r["origin"].startswith(prefix)}
+        roots.update(name for name, bindings in own["methods"]
+                     if any(receiver_name(key) in records for kind in ("targets", "receivers", "families")
+                            for key, _ in bindings[kind]))
+    else:
+        roots.update(name for name, _ in own["methods"])
 
     # A slice's published symbol names the source, not the checked worker.
     principals = {s["source"]["name"]: bounded_worker(s)
