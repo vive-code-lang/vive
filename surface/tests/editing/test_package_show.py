@@ -65,6 +65,47 @@ pub fn price(base fee:word):word => charge(.., fee: base, scale: 3)
         self.assertNotIn("steps", report)
         self.assertIn("fee=base", self.show("price"))
 
+    def test_file_and_export_select_the_same_slice_worker(self):
+        self.source.write_text("""pub fn quantity(edit child:mutslice<word>, n:word=7):word
+  return n
+""")
+        public = self.show("quantity", "--effects", "--json")
+        local = self.show("lib.vive#quantity", "--effects", "--json")
+        signature = public["signature"]
+        self.assertEqual((signature["name"], signature["scope"], signature["public"]), ("quantity", "package", True))
+        self.assertEqual(signature["parameters"], [
+            dict(name="child", mode="edit", type="mutslice<word>"),
+            dict(name="n", mode="read", type="word", default="7")])
+        self.assertEqual(signature["success"], [dict(name="", type="word")])
+        self.assertEqual(signature["failure"], [])
+        self.assertEqual(public["procedure"], "prices@1/lib.vive::quantity")
+        self.assertEqual(public["calls"], [])
+        self.assertEqual(public["effects"]["effective"], [])
+        self.assertEqual(local, dict(public, entry="lib.vive#quantity",
+                                     signature=dict(signature, name="lib.vive#quantity", scope="local")))
+
+    def test_private_slice_adapters_do_not_hide_distinct_declarations(self):
+        with (self.root / "vive.toml").open("a") as manifest:
+            manifest.write('sources=["lib.vive", "other.vive"]\n')
+        self.source.write_text("""pub fn rate(n:word):word !{spawn} => n
+fn quantity(edit child:mutslice<word>, n:word=7):word => rate(n)
+pub fn sample():word !{spawn}
+  using data:buffer<word> := ..0
+  return quantity(edit data[..])
+""")
+        (self.root / "other.vive").write_text("fn quantity(edit child:mutslice<word>, n:word=9):word => n\n")
+        error = json.loads(self.show("quantity", "--json", status=2))
+        self.assertEqual(error["message"], "ambiguous procedure 'quantity': lib.vive#quantity, other.vive#quantity")
+        first = self.show("lib.vive#quantity", "--effects", "--json")
+        second = self.show("other.vive#quantity", "--effects", "--json")
+        self.assertNotEqual(first["worker"], second["worker"])
+        self.assertEqual([r["signature"]["parameters"][1]["default"] for r in (first, second)], ["7", "9"])
+        call, = first["calls"]
+        self.assertEqual(call["callee"], "prices@1/lib.vive::rate")
+        self.assertEqual(first["effects"]["effective"], ["spawn"])
+        self.assertEqual(second["calls"], [])
+        self.assertEqual(second["effects"]["effective"], [])
+
     def test_private_transitive_effect_even_without_launch(self):
         self.source.write_text("""pub fn leaf(x:word):word !{spawn} => x
 fn relay(x:word):word => leaf(x)

@@ -26,8 +26,13 @@ def select(project, entry):
     if any(name == entry for name, _ in public_names(root.identity, image.get("logical", {}), "core")):
         return selected_member(root, image, entry)[0], entry
     path, sep, name = entry.rpartition("#")
+    # Select a slice's authored signature, not its bounded worker and adapters.
+    # Images.principal resolves the selected symbol to executable code.
+    generated = {worker for group in image["slices"] for _, worker in group["entries"]}
     local = {}
     for decl in signatures(image):
+        if decl["name"] in generated:
+            continue
         file = decl.get("issuedIn") or decl["origin"]
         label = decl["sourceName"]
         if sep:
@@ -35,12 +40,20 @@ def select(project, entry):
                 continue
         elif label != entry:
             continue
-        local[decl["name"]] = file.removeprefix(root.identity + "/") + "#" + label.rpartition(".")[2]
+        # Private slices need not publish a slice interface. Their adapters
+        # share the declaration, but only the bounded worker maps its first
+        # window's start formal back to the authored child (Core.namedChildren).
+        key = file, decl["origin"], decl["location"], label
+        if key not in local or (decl["childWindows"] and
+                                any(slot == decl["args"][1]["name"] for slot, _ in decl["sourceSlots"])):
+            selector = file.removeprefix(root.identity + "/") + "#" + label.rpartition(".")[2]
+            local[key] = decl["name"], selector
     if not local:
         raise ValueError(f"unknown package procedure {entry!r}")
     if len(local) > 1:
-        raise ValueError(f"ambiguous procedure {entry!r}: " + ", ".join(sorted(local.values())))
-    return next(iter(local.items()))
+        choices = sorted(selector for _, selector in local.values())
+        raise ValueError(f"ambiguous procedure {entry!r}: " + ", ".join(choices))
+    return next(iter(local.values()))
 
 
 def describe(session, project, args):
