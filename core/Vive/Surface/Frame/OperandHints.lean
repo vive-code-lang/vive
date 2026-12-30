@@ -554,7 +554,10 @@ private inductive Access (m : Type → Type) where
   | discard (takesFloat : Expr → m Bool)
 
 private def Access.peels (mode : Access m) (elem : Core.Ty) :=
-  (mode matches .borrow | .window) || ((mode matches .value | .selected | .discard _) && (elem.isScalar || (elem matches .var _)))
+  -- The worker projection compares referents for both stored loans
+  -- and calls. Ordinary choice inference still checks loan identity.
+  (mode matches .borrow | .window | .discard _) ||
+    ((mode matches .value | .selected) && (elem.isScalar || (elem matches .var _)))
 
 private def suppliedType (read : Access m) (ty : Core.Ty) : Producer :=
   let t := match ty with

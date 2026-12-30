@@ -867,6 +867,52 @@ pub fn caller(k:word):word
                 assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
                 self.check_framed("sourceProgram")
 
+    def test_discarded_conditional_arrays_loans_and_bounded_sums(self):
+        source = """record Row n:word derive copy forget
+fn hold<T>(edit fee:word, x:&T):&T@x
+  fee += 7
+  return &x
+fn rate<T:integer>(edit fee:word):T
+  fee += T.bit_width
+  return T(0)
+pub fn caller(k:word):word
+  fee := 0
+  b := Row(5)
+  other := {peer}
+  _ := match k < 2
+{arms}
+  return fee
+"""
+        array = "if k == 0 then [rate(edit fee),u16(1)] else [u16(2),u16(3)]"
+        choice = "(if k == 0 then rate(edit fee) else true)"
+        narrow = "[u16(7),u16(8)]"
+        wide = "[word(7),word(8)]"
+        for expr, peer, fee in (
+                (array, narrow, 16),
+                (array, wide, None),
+                (array.replace("rate(", "rate<u16>("), wide, 16),
+                ("if k < 2 then (" + array + ") else [u16(4),u16(5)]", wide, None),
+                ("if k == 0 then hold(edit fee,&b) else &b", "&b", 7),
+                (choice, "word(7)", None),
+                (choice + " ^ true", "word(7)", 64),
+                ("true ^ " + choice, "word(7)", 64),
+                (choice + " << 0", "word(7)", 64),
+                (choice + " ^ true", "u16(7)", None)):
+            arms = ["    false => other", "    true => " + expr]
+            for order in (1, -1):
+                body = source.format(peer=peer, arms="\n".join(arms[::order]))
+                if peer == wide and order == -1:
+                    # A stored wide array cannot initialize a narrow array.
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "expected array<u16,2>")
+                elif fee is None:
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                else:
+                    fn = self.export(body, [WORD], outputs=1)
+                    assert [observe(fn, k) for k in (0, 1, 2)] == [(fee,), (0,), (0,)]
+                    self.check_framed("sourceProgram")
+
     def test_discarded_open_scalar_prefixes_keep_their_workers(self):
         source = """record Twin<T> a:T b:T derive copy forget
 fn pass<T:integer>(edit fee:word, n:T):T

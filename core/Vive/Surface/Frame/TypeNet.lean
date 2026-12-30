@@ -337,7 +337,11 @@ def calculation (negative : Bool) : Build Key := create {integer := true,compute
 def numericResult (key : Key) : Build Key := do
   let i ← root key
   let v ← node i
-  if v.untyped && !v.computed then write i {v with integer := true, computed := true}
+  -- A bounded choice against a predicate is not itself a numeral.
+  -- The enclosing arithmetic supplies a default, just as it would
+  -- for a lone open integer worker, without selecting Boolean storage.
+  let openChoice := v.computed && !v.integer && v.integerBound && (choose v matches .ok none)
+  if (v.untyped && !v.computed) || openChoice then write i {v with integer := true, computed := true}
   return i
 
 /-- A numeric operator using a predicate still needs an integer width. -/

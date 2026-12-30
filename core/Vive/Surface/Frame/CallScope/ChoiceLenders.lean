@@ -139,6 +139,9 @@ private def OperandContext.matchPeer? (h : OperandContext m) (e : Expr) : m (Opt
 def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) (discarded : Bool) : m YieldHint := do
   -- Independently typed single results have already streamed.
   if declared == 1 then return {ty? := none,loan := none,node? := ← h.yieldNetwork? e true}
+  -- Decide independence before selecting storage. A view hint can
+  -- describe a fresh array whose elements still receive a destination.
+  let workerGuard? ← if discarded then h.yieldWorkerGuard? e else pure none
   let scalar := declared != 0
   -- A fresh product contributes its fields even when one arm alone
   -- could determine all of its parameters.
@@ -148,27 +151,21 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) 
       | _ => false
     if fresh then
       if let some node ← h.yieldNetwork? e then
-        return {ty? := none,loan := some false,node? := some node,workerGuard? := ← pending}
+        return {ty? := none,loan := some false,node? := some node,workerGuard?}
   if let some t ← h.yieldType? e then
     let choice := e.isChoice
     if !scalar && choice && (h.calls.storageType? t).any Callables.choiceView then
       if let some infer := h.valueType? then
         let actual ← infer e
-        return {ty? := some (unanchored actual),loan := some (h.calls.reborrows actual)}
+        return {ty? := some (unanchored actual),loan := some (h.calls.reborrows actual),workerGuard?}
     let loan ← if choice then h.sharedChoice? e else pure (some (h.calls.reborrows t))
     if choice && loan == some false && h.calls.aggregateInput t then
       if let some node ← h.yieldNetwork? e then
-        return {ty? := none,loan,node? := some node,workerGuard? := ← pending}
-    -- A written outer type is not proof that the worker inside a
-    -- choice has a width. Check its graph with no other arm present.
-    let workerGuard? ← pending
+        return {ty? := none,loan,node? := some node,workerGuard?}
     let node? ← if workerGuard?.isSome || scalar && (h.nestedWidth? e t).isSome then h.yieldNetwork? e true else pure none
     return {ty? := some (unanchored t),loan,node?,workerGuard?}
   let loan ← h.sharedChoice? e
-  return {ty? := none,loan,node? := ← h.yieldNetwork? e (scalar || loan.isNone),
-          workerGuard? := ← pending}
-where
-  pending := if discarded then h.yieldWorkerGuard? e else pure none
+  return {ty? := none,loan,node? := ← h.yieldNetwork? e (scalar || loan.isNone),workerGuard?}
 
 def YieldRole.hint (r : YieldRole) : YieldHint :=
   {ty? := r.ty?.map unanchored,loan := some r.loan,openType? := r.openType?}
