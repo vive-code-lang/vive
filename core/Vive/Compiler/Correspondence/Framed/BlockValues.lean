@@ -52,9 +52,9 @@ private def inArm (arm : Surface.Frame.Delayed (Scope × Context)) (work : Read 
 private def yieldOperands (ctx : Context) (s : Environment) : Surface.Frame.OperandContext Read :=
   {operandContext ctx s with valueType? := some (fun e => (term e).toInput.typeHint true)}
 
-private def hintRow (arity : Nat) (es : Array Surface.Expr) (declared : Array (Option String) := #[]) : Read (Array Surface.Frame.YieldHint) := do
+private def hintRow (names : Array Token) (es : Array Surface.Expr) (declared : Array (Option String) := #[]) : Read (Array Surface.Frame.YieldHint) := do
   let h := yieldOperands (← read) (← get)
-  if arity > 1 && es.size == 1 then
+  if names.size > 1 && es.size == 1 then
     if let .awaitTask _ arg := es[0]! then
       return ← (← observation arg).results.toArray.mapM fun slot => do
         let ty? ← typeOf slot
@@ -62,7 +62,7 @@ private def hintRow (arity : Nat) (es : Array Surface.Expr) (declared : Array (O
     if let some (token,args) := invocation es[0]! then
       if let some c ← callee? token args[0]? then
         return ← h.yieldHints c.signature args fun i => declared[i]?.join.bindM typeOf
-  es.mapM fun e => h.yieldHint e declared.size
+  es.mapIdxM fun i e => h.yieldHint e declared.size (names[i]?.any (·.text == "_"))
 
 private def finishArms : Read Unit := do
   let arms := (← get).delayed.reverse
@@ -70,7 +70,7 @@ private def finishArms : Read Unit := do
   let some (target@(.slots names places _ _ inferred)) := (← get).blockValue? | return
   let h := operandContext (← read) (← get)
   let rows ← if h.unaryYield target arms then pure [] else
-    arms.mapM fun a => inArm a (hintRow names.size a.operands (if inferred then #[] else places))
+    arms.mapM fun a => inArm a (hintRow names a.operands (if inferred then #[] else places))
   mark first.site first.edge
   let target ← h.yieldBindings target rows (temporary ·) typeOf label
   modify fun s => {s with blockValue? := some target}
@@ -100,7 +100,7 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
         pure #[e]
     if (names.size < 2 && !inferred) || (← get).delayed.isEmpty then
       let h := yieldOperands (← read) (← get)
-      if let some (next,hint) ← h.readyYield? target es typeOf (hintRow names.size es) then
+      if let some (next,hint) ← h.readyYield? target es typeOf (hintRow names es) then
         modify fun s => {s with blockValue? := some next}
         return ← deliver site es hint
     let edge ← label
@@ -109,11 +109,11 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
     goto site edge
 
 private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (places : Array (Option String))
-    (fresh : Bool) (exit? : Option Bool := none) : Read Unit := do
+    (fresh : Bool) (exit? : Option Bool := none) (widths : Array (Option String) := #[]) : Read Unit := do
   let previous := (← get).blockValue?
   let join ← if let some ok := exit? then pure (Surface.Frame.YieldTarget.exit ok) else Surface.Frame.YieldTarget.jump <$> label
   let pending := (← get).delayed
-  modify fun s => {s with blockValue? := some (.slots names places {target := join} (markOf s.scope.closing) places.isEmpty), delayed := []}
+  modify fun s => {s with blockValue? := some (.slots names places {target := join,widths} (markOf s.scope.closing) places.isEmpty), delayed := []}
   cases
   finishArms
   modify fun s => {s with delayed := pending}
@@ -167,7 +167,8 @@ def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   if let some raw := ty then
     let ty ← localType raw
     let dst ← temporary ty
-    intoSlots site cases #[key] #[some dst] true
+    let discarded := key.text == "_" && rest.all (·.text == "_")
+    intoSlots site cases #[key] #[some dst] true (widths := if discarded then #[none] else #[])
     shareInitial key dst ty rest
   else intoSlots site cases #[key] #[] true
 

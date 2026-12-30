@@ -136,7 +136,7 @@ private def OperandContext.matchPeer? (h : OperandContext m) (e : Expr) : m (Opt
     unless h.acceptsWidth t [← h.yieldNetwork? e true] do return none
   return some ty
 
-def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) : m YieldHint := do
+def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) (discarded : Bool) : m YieldHint := do
   -- Independently typed single results have already streamed.
   if declared == 1 then return {ty? := none,loan := none,node? := ← h.yieldNetwork? e true}
   let scalar := declared != 0
@@ -159,8 +159,11 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) 
     if choice && loan == some false && h.calls.aggregateInput t then
       if let some node ← h.yieldNetwork? e then
         return {ty? := none,loan,node? := some node,openWorker := ← h.openYieldWorker e}
-    let node? ← if scalar && (h.nestedWidth? e t).isSome then h.yieldNetwork? e true else pure none
-    return {ty? := some (unanchored t),loan,node?}
+    -- A written outer type is not proof that the worker inside a
+    -- choice has a width. Check its graph with no other arm present.
+    let openWorker ← if discarded then h.openYieldWorker e else pure false
+    let node? ← if openWorker || scalar && (h.nestedWidth? e t).isSome then h.yieldNetwork? e true else pure none
+    return {ty? := some (unanchored t),loan,node?,openWorker}
   let loan ← h.sharedChoice? e
   return {ty? := none,loan,node? := ← h.yieldNetwork? e (scalar || loan.isNone),
           openWorker := ← h.openYieldWorker e}
@@ -243,6 +246,7 @@ def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue) (es 
     (typeOf : String → m (Option String)) (forward : m (Array YieldHint)) :
     m (Option (BlockValue × Option String)) := do
   let .slots names places join keep inferred := target | return none
+  if !join.widths.isEmpty then return some (target,none)
   if names.size < 2 then
     -- A streamed scalar becomes the destination of every later arm.
     -- Keep all the evidence until a fresh discard has been checked.
@@ -256,7 +260,6 @@ def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue) (es 
     let peers := if join.peers.head?.bind (·[0]?.join) == some t then join.peers else #[some t] :: join.peers
     return some (.slots names places {join with peers} keep inferred,none)
   if inferred then return none
-  if !join.widths.isEmpty then return some (target,none)
   if places.any (·.isNone) then return none
   let slots ← places.mapM (Option.bindM typeOf)
   unless slots.any (·.any h.shapes.isInteger) do return some (target,none)
@@ -458,7 +461,7 @@ private def OperandContext.checkDiscarded (h : OperandContext m) (names : Array 
     Except String Unit := do
   unless rows matches _ :: _ :: _ do return
   let hidden := (List.range names.size).filter fun i => names[i]!.text == "_"
-  let openResult := fun (r : YieldHint) => r.ty?.isNone && (r.openWorker || r.openType?.isSome)
+  let openResult := fun (r : YieldHint) => r.openWorker || (r.ty?.isNone && r.openType?.isSome)
   let some first := hidden.find? (fun i => rows.any fun row => row[i]?.any openResult) | return
   let explain := fun (i : Nat) => s!"Discarded result {i+1} would select a worker type from another match arm. Specify type arguments on the worker or assign inside each arm of a statement match."
   let retained : List (Array YieldHint) := rows.map fun row => row.mapIdx fun i r =>

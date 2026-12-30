@@ -45,16 +45,16 @@ private def inArm (arm : Delayed YieldScope) (work : Compile α) : Compile α :=
   modify fun s => {s with toScope,cursor,logical,loop,retry,pastLabel}
   return value
 
-private def hintRow (arity : Nat) (es : Array Expr) (declared : Array (Option String) := #[]) : Compile (Array YieldHint) := do
+private def hintRow (names : Array Token) (es : Array Expr) (declared : Array (Option String) := #[]) : Compile (Array YieldHint) := do
   let h := Expressions.computedOperands (← get)
-  if arity > 1 && es.size == 1 then
+  if names.size > 1 && es.size == 1 then
     if let .awaitTask t arg := es[0]! then
       return ← (← Expressions.observation t arg).results.toArray.mapM fun slot => do
         let ty? ← placeType slot
         return {ty?,loan := some (ty?.any h.calls.reborrows)}
     if let some call ← expressionCall? es[0]! false then
       return ← h.yieldHints call.callee call.args fun i => declared[i]?.join.bindM placeType
-  es.mapM fun e => h.yieldHint e declared.size
+  es.mapIdxM fun i e => h.yieldHint e declared.size (names[i]?.any (·.text == "_"))
 
 private def finishArms : Compile Unit := do
   let arms := (← get).delayed.reverse
@@ -62,7 +62,7 @@ private def finishArms : Compile Unit := do
   let some (target@(.slots names places _ _ inferred)) := (← get).blockValue? | return
   let h := Expressions.operandContext (← get)
   let rows ← if h.unaryYield target arms then pure [] else
-    arms.mapM fun a => inArm a (hintRow names.size a.operands (if inferred then #[] else places))
+    arms.mapM fun a => inArm a (hintRow names a.operands (if inferred then #[] else places))
   -- Allocate outputs after the label so the first call can use them directly.
   Expressions.mark first.site first.edge
   let target ← do
@@ -100,7 +100,7 @@ def yieldValue (t : Token) : Compile Unit := do
       pure #[e]
     if (names.size < 2 && !inferred) || (← get).delayed.isEmpty then
       let h := Expressions.computedOperands (← get)
-      if let some (next,hint) ← h.readyYield? target es placeType (hintRow names.size es) then
+      if let some (next,hint) ← h.readyYield? target es placeType (hintRow names es) then
         modify fun s => {s with blockValue? := some next}
         return ← deliver t.toSite es hint
     let edge ← freshLabel
@@ -123,9 +123,9 @@ private def withTarget (target : BlockValue) (block : Compile Unit) : Compile (O
   modifyGet fun s => (s.blockValue?, {s with blockValue? := outer, delayed := pending})
 
 private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token) (places : Array (Option String))
-    (fresh : Bool) (exit? : Option Bool := none) : Compile Unit := do
+    (fresh : Bool) (exit? : Option Bool := none) (widths : Array (Option String) := #[]) : Compile Unit := do
   let join ← if let some ok := exit? then pure (YieldTarget.exit ok) else YieldTarget.jump <$> freshLabel
-  let result ← withTarget (.slots names places {target := join} (← get).mark places.isEmpty) block
+  let result ← withTarget (.slots names places {target := join,widths} (← get).mark places.isEmpty) block
   if let some complete := result.bind (·.join?) then
     unless complete.literals.isEmpty do
       if let some (t,err) := (Expressions.operandContext (← get)).outsidePeer? complete names.size then
@@ -172,7 +172,10 @@ def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
     if let some raw := ty then
       let ty ← localType raw
       let dst ← freshSlot ty
-      intoSlots t.toSite block #[n] #[some dst] true
+      -- With no retained copy, each arm receives the written type
+      -- directly. No peer can supply a narrower computing width.
+      let discarded := n.text == "_" && rest.all (·.text == "_")
+      intoSlots t.toSite block #[n] #[some dst] true (widths := if discarded then #[none] else #[])
       shareInitial n dst ty rest
     else intoSlots t.toSite block #[n] #[] true
 

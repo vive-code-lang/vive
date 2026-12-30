@@ -458,6 +458,40 @@ pub fn caller(k:word):word
                 assert observe(fn, 1) == (0,)
                 self.check_framed("sourceProgram")
 
+    def test_discarded_match_worker_uses_only_local_evidence(self):
+        source = """type Band = range<1,31,u8>
+fn rate<T:integer>(edit paid:word):T
+  paid = T.bit_width
+  return T(5)
+pub fn caller(k:word):word
+  paid := 0
+  r := Band(17)
+  {dest} := match k == 0
+{arms}
+  return paid
+"""
+        call = "rate(edit paid)"
+        nested = f"if k == 1 then r else (if k == 0 then {call} else false)"
+        for order in (1, -1):
+            def program(dest, expr, peer="u8", extra=""):
+                arms = [f"    true => ({expr}){extra}", f"    false => {peer}(7){extra}"]
+                return source.format(dest=dest, arms="\n".join(arms[::order]))
+
+            for peer in ("u8", "word"):
+                for dest, extra in (("_", ""), ("_ seen", ", 3")):
+                    self.source.write_text(program(dest, nested, peer, extra))
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+            for body, fee in ((program("_:word", call), 64), (program("_ _:word", call), 64),
+                              (program("_:word", nested), 64),
+                              (program("_:word", "rate<u8>(edit paid)"), 8),
+                              (program("_ next:word", call), 8), (program("next _:word", call), 8),
+                              (program("_", nested.replace(call, "rate<u8>(edit paid)"), "word"), 8),
+                              (program("_", f"if k == 0 then {call} else u8(9)", "word"), 8)):
+                fn = self.export(body, [WORD], outputs=1)
+                assert observe(fn, 0) == (fee,)
+                assert observe(fn, 1) == (0,)
+                self.check_framed("sourceProgram")
+
     def test_discarded_scalar_cannot_select_a_checked_conversion(self):
         source = """fn check_value<T:integer>(n:word) -> amount:word spare:T
   return 1,T(n)
