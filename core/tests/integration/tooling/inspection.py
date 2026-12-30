@@ -353,13 +353,15 @@ pub fn pending<R>():word => relay<R>()
 pub fn fixed<R>():word => relay<Plain>()
 """
 
-    def check(name, statement, expected):
+    def check(name, statement, expected, may_fault=None):
         point = inspect(path, name, statement)
         site, = [s for s in point["sites"] if s["call"]]
         if name == "caller":
             assert not site["reachable"], site
         effects = site["call"]["effects"]
         assert effects["workerSafe"] is expected and effects["isolated"] is expected, (statement, effects)
+        if may_fault is not None:
+            assert effects["mayFault"] is may_fault, (statement, effects)
 
     def concrete_calls():
         check("caller", "call relay<Plain> out ?", True)
@@ -374,6 +376,13 @@ pub fn fixed<R>():word => relay<Plain>()
     # Unrelated executable calls must not decide a dormant site's permissions.
     path.write_text(source + "pub fn keep():word => relay<Plain>() +% relay<Policy>()\n")
     concrete_calls()
+    faulting = source.replace("  using cells := slots.init<Q>(1)\n  return 5", "  return trip()")
+    faulting += "proc trip in out?:word ok out err -\n  fault\nend\n"
+    for keep in ("", "pub fn keep():word => relay<Policy>()\n"):
+        path.write_text(faulting + keep)
+        check("caller", "call relay<Policy> out ?", False, True)
+        check("caller", "call relay<Plain> out ?", True, False)
+        check("caller", "call relay<word> out ?", None)
 
 
 def scalar_inputs(path):

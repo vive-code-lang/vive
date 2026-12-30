@@ -34,20 +34,21 @@ private structure Frontier where
     parameter names can denote the same concrete argument in every call. -/
 private def frontier (methods : MethodLookup) (root : ProcInstance)
     (params : String → List String) (calls : String → Result (List (String × List Ty)))
-    (needed : ProcInstance → Bool) : Result Frontier := do
+    (needed : ProcInstance → Bool) (issue : String → Option α) : Result (α ⊕ Frontier) := do
   let fixed ← invariantInputs [root] params fun name env => do
     return (← calls name).filterMap fun (n,ts) =>
       if (methods.lookup n).isSome then none else some (.ofCall n ts env)
   let mut callers : Std.HashMap String (List (String × TypeBindings.Env)) := {}
   let mut choices : List (String × ProcInstance) := []
   for (name,env) in fixed do
+    if let some hit := issue name then return .inl hit
     for (n,ts) in ← calls name do
       let site := ProcInstance.ofCall n ts env
       if (methods.lookup n).isSome then
         if needed site then choices := (name,site) :: choices
       else
         callers := Analysis.prependRow callers (n,name,(params n).zip site.types)
-  return {root := root.name, inputs := (params root.name).zip root.types, callers, pending := choices}
+  return .inr {root := root.name, inputs := (params root.name).zip root.types, callers, pending := choices}
 
 private inductive Task where
   | body (target : ProcInstance)
@@ -59,15 +60,17 @@ private inductive Task where
 def firstDispatch? (methods : MethodLookup) (root : ProcInstance)
     (params : String → List String) (calls : String → Result (List (String × List Ty)))
     (needed : ProcInstance → Bool) (select : ProcInstance → Result (Option ProcInstance))
-    (witness : ProcInstance → Option α) : Result (Option α) := do
+    (witness : ProcInstance → Option α) (issue : String → Option α := fun _ => none) :
+    Result (Option α) := do
   let start : Std.HashSet ProcInstance × Option α := ({},none)
   let result ← Analysis.Worklist.run [Task.body root] start fun task rest (seen,_) => do
     match task with
     | .body target =>
       if seen.contains target then return (rest,(seen,none))
       if let some hit := witness target then return ([],(seen,some hit))
-      let work ← frontier methods target params calls needed
-      return (.lift work :: rest,(seen.insert target,none))
+      match ← frontier methods target params calls needed issue with
+      | .inl hit => return ([],(seen,some hit))
+      | .inr work => return (.lift work :: rest,(seen.insert target,none))
     | .lift work =>
       let request@(owner,site) :: more := work.pending | return (rest,(seen,none))
       if work.seen.contains request then

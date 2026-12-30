@@ -40,15 +40,16 @@ def Effects.ofChecked (p : Checked) : Result (Effects p) := do
     verdict: instantiation can introduce a thread-affine provider. -/
 def Effects.permissions (e : Effects p) (q : CheckedProc) (types : List Ty) (concreteSite := false) :
     List (String × Option Bool) :=
+  let verdict := fun (r : CallRestrictions) (policy : CallPolicy) =>
+    if concreteSite then r.writtenEffect p e.targets policy ⟨q.decl.name,types⟩
+    else r.callEffect q.decl.name types
   let permission := fun (r : CallRestrictions) (policy : CallPolicy) =>
     if r.external q.decl.name types then some false else
-    let verdict := if concreteSite then r.writtenEffect p e.targets policy ⟨q.decl.name,types⟩
-      else r.callEffect q.decl.name types
-    match verdict with
+    match verdict r policy with
     | .safe => if types.all TypeGrowth.isGround then some true else none
     | .excluded => some false
     | .conditional => none
-  let fault := match e.faults.callEffect q.decl.name types with
+  let fault := match verdict e.faults .noFault with
     | .safe => some false | .excluded => some true | .conditional => none
   [("mayFault", fault), ("workerSafe", permission e.workers .concurrent),
     ("isolated", permission e.isolation .isolated)]

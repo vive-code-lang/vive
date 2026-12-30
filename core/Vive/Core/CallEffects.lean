@@ -79,8 +79,8 @@ def CallRestrictions.writtenEffect (r : CallRestrictions) (program : Checked)
   let params := fun n => procs[n]?.elim [] (·.decl.params)
   let calls := fun n => do
     let some q := procs[n]? | throw s!"unknown procedure '{n}'"
-    if let some issue ← q.violation? policy r.nativeTypes then throw issue.reason
     q.callSites
+  let issue := fun name => procs[name]?.bind fun q => (q.violation? policy r.nativeTypes).toOption.join
   let needed := fun (i : ProcInstance) => Id.run do
     if r.callEffect i.name i.types != .safe then return true
     -- A receiver can add bounds not present on the method. Even a
@@ -88,9 +88,10 @@ def CallRestrictions.writtenEffect (r : CallRestrictions) (program : Checked)
     let .forward w := methods.choice i ProcedureBindings.receiverTarget? | return false
     return procs[w.name]?.any (!·.decl.bounds.isEmpty)
   let .ok target := program.selectMethod app | return .conditional
-  let result := CallPolicy.firstDispatch? methods target params calls needed
-    (fun i => (program.selectMethod i).map some) (fun _ => none : ProcInstance → Option Unit)
-  if result.isOk then return .safe
-  return .conditional
+  match CallPolicy.firstDispatch? methods target params calls needed
+      (fun i => (program.selectMethod i).map some) (fun _ => none) issue with
+  | .ok none => return .safe
+  | .ok (some _) => return .excluded
+  | .error _ => return .conditional
 
 end Vive.Core
