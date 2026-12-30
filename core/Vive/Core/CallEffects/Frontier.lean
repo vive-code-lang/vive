@@ -212,20 +212,23 @@ structure DispatchQuery (α : Type) where
     Any tuple using the default either differs there already, or differs
     from that one key at some omitted position. Probe each such position
     separately. Exact implementations are checked by `canSelect` as usual. -/
-private def defaultViews (query : DispatchQuery α) (site : ProcInstance) (row : ProcedureBindings) :
-    Result (List (List Ty → List Ty)) := do
+private def Frontier.defaultViews (work : Frontier) (query : DispatchQuery α)
+    (owner : String) (site : ProcInstance) (row : ProcedureBindings) :
+    Result (List (List Ty → List Ty) × List (List Ty)) := do
   let params := query.params site.name
-  if params.length != site.types.length then return []
+  if params.length != site.types.length then return ([],[])
   let inputs := query.bodyInputs site.name (params.map Ty.var)
   let calls ← query.calls site.name
   let mut used : Std.HashSet String := {}
   for t in inputs ++ calls.flatMap Prod.snd do
     for (n,_) in TypeGrowth.variables t do used := used.insert n
   let (keep,rest) := params.zipIdx.partition fun (n,_) => used.contains n
-  if rest.tail.isEmpty then return []
-  let keys := row.targets.filterMap fun (ts,_) =>
-    if (equations? site.types ts).isSome then some ts.toArray else none
-  let mut groups := [keys]
+  if rest.tail.isEmpty then return ([],[])
+  -- A syntactically matching key can require two copies of an input
+  -- that occurs just once. It neither excludes a default nor justifies
+  -- keeping extra positions in the projection for this caller.
+  let keys ← (row.targets.map Prod.fst).filterM (work.canSelect owner site.types)
+  let mut groups := [keys.map List.toArray]
   let mut shared := []
   let mut probes := []
   for (n,i) in keep ++ rest do
@@ -243,9 +246,9 @@ private def defaultViews (query : DispatchQuery α) (site : ProcInstance) (row :
   let view := fun (indices : List Nat) (types : List Ty) =>
     let args := types.toArray
     indices.map fun i => args[i]!
-  if keys.isEmpty then return [view shared]
-  if probes.tail.isEmpty then return []
-  return probes.map fun i => view (i :: shared)
+  if keys.isEmpty then return ([view shared],[])
+  if probes.tail.isEmpty then return ([],[])
+  return (probes.map fun i => view (i :: shared),keys)
 
 /-- Substitute invariant inputs before deduplicating projections. Distinct
     parameter names can denote the same concrete argument in every call. -/
@@ -318,9 +321,13 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
       if row.hasDefault then
         unless query.safeDefault site.name do
           let projection := work.project request
-          let views ← defaultViews query site row
+          let (views,keys) ← work.defaultViews query owner site row
           if views.isEmpty then return (.project work projection :: resume,state)
           for observe in views do tasks := .project work {projection with observe} :: tasks
+          for types in keys do
+            let exact := {site with types}
+            if query.needed exact then tasks := .select exact :: tasks
+          return (tasks,state)
       else if !row.receivers.isEmpty || !row.families.isEmpty then
         return (.project work (work.project request) :: resume,state)
       else if query.requireBinding then tasks := .coverage work request row :: tasks
