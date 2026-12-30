@@ -1071,6 +1071,62 @@ pub fn caller():word => apply<word>()
                             result = subprocess.check_output([VIVE, "run", self.source, "caller"])
                             self.assertEqual(json.loads(result), {"status": "ok", "result": 7})
 
+    def test_worker_permission_selects_nested_storage_for_inspection_and_dormant_calls(self):
+        source = """opaque record Marker dispose via cleanup item:word
+fn cleanup(x:word)
+  return
+fn inner<Q>():word
+  using cells := slots.init<Q>(1)
+  return 5
+fn idle():word => 9
+bind inner<{choice}> idle
+fn pair<P>():word => inner<P>()
+"""
+        for choice, allowed in (("word", False), ("Marker", True)):
+            body = source.format(choice=choice)
+            self.source.write_text(body + "pub fn caller():word => pair<Marker>()\n")
+            line = body.count("\n") + 1
+            point = json.loads(subprocess.check_output([VIVE, "inspect", self.source, "caller", f"line:{line}"]))
+            call, = [site["call"] for site in point["sites"] if site["call"]]
+            for field in ("isolated", "workerSafe"):
+                self.assertEqual(point["effects"][field], allowed)
+                self.assertEqual(call["effects"][field], allowed)
+            self.source.write_text(body + """pub proc caller in out?:word ok out err -
+  set out 1
+  return ok
+dormant:
+  call.isolated pair<Marker> out ?
+  return ok
+end
+""")
+            if allowed:
+                result = subprocess.check_output([VIVE, "run", self.source, "caller"])
+                self.assertEqual(json.loads(result), {"status": "ok", "result": 1})
+            else:
+                self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
+
+    def test_worker_permission_skips_dormant_dispatch_without_storage(self):
+        self.source.write_text("""opaque record Marker dispose via close item:word
+fn close(x:word)
+  return
+fn query<X>():word => 7
+fn exact():word => 2
+bind query<word> exact
+fn step<A,B,C,D,E,F,G,H,I,J,K,L>(n:word):word
+  if n == 0 return query<A>()
+  return step<B,C,D,E,F,G,H,I,J,K,L,A>(n - 1) +% step<B,A,C,D,E,F,G,H,I,J,K,L>(n - 1)
+pub proc caller in n:word answer?:word ok answer err -
+  set answer 1
+  drop n
+  return ok
+dormant:
+  call.isolated step<Marker,word,i8,u8,i16,u16,i32,u32,i64,f32,f64,bool> n answer ?
+  return ok
+end
+""")
+        result = subprocess.check_output([VIVE, "run", self.source, "caller", "5"], timeout=5)
+        self.assertEqual(json.loads(result), {"status": "ok", "result": 1})
+
     def test_worker_permission_does_not_expand_unrelated_requests(self):
         # Two transfers generate every permutation, but never reach a native slot.
         self.source.write_text("""opaque record Marker dispose via cleanup item:word

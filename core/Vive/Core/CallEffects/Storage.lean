@@ -32,9 +32,12 @@ def edges (records : List Record) :=
 structure Index where
   providers : Std.HashSet String := {}
   inputs : String → List Ty → List Ty := fun _ _ => []
+  /-- Names which may select a stored native constant inside a generic call. -/
+  pending : Thunk (Std.HashSet String) := Thunk.pure {}
 
 def Index.arguments (s : Index) (name : String) (types : List Ty) : List Ty :=
-  if types.any (uses s.providers.contains) then s.inputs name types else []
+  if !types.isEmpty && (types.any (uses s.providers.contains) || s.pending.get.contains name)
+  then s.inputs name types else []
 
 def Index.external (s : Index) (name : String) (types : List Ty) : Bool :=
   (s.arguments name types).any (uses s.providers.contains)

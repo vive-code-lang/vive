@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.Fold
 import Vive.Core.CallEffects.Faults
 import Vive.Core.CallEffects.Methods
 import Vive.Core.CallEffects.Storage
@@ -19,17 +20,19 @@ def CallPolicy.Storage.resolve (records : List Record) : Std.HashSet String :=
 
 namespace CallPolicy.Storage
 
-/-- Only fixed calls contribute unconditional storage dependencies. An
-    exact binding has no remaining type parameters. A competing override
-    must first be settled by the caller's existing selection obligation. -/
-private def application (methods : MethodLookup) (i : ProcInstance) : Option ProcInstance := do
+/-- A call obligation uses only fixed dependencies. For a declaration's
+    unconditional promises, a default which can still run also matters.
+    An actual exact match erases the key in either case. -/
+private def application (methods : MethodLookup) (possible : Bool)
+    (i : ProcInstance) : Option ProcInstance := do
   guard (!i.types.isEmpty)
-  let row := methods.lookup i.name
-  let some b := row | return i
-  guard (!b.mayOverride i.types)
-  match b.choose i.types ProcedureBindings.receiverTarget? with
+  let some b := methods.lookup i.name | return i
+  guard (possible || !b.mayOverride i.types)
+  match (b.choose i.types ProcedureBindings.receiverTarget?).enter methods.target? with
   | .original => return i
-  | .forward w => w.fixedWorker? (methods.lookup w.name)
+  | .forward w =>
+    guard (possible || !(methods.lookup w.name).any (·.mayOverride w.types))
+    return w
   | .exact _ | .missing => none
 
 private abbrev Parameter := String × String
@@ -37,9 +40,9 @@ private abbrev Parameter := String × String
 /-- A parameter matters if it occurs in a frame, or flows to such a
     parameter at a feasible call (including a driver callback). Recursive
     permutations visit formals, never the product of their actual types. -/
-private def project (workers : List CheckedProc) (bindings : MethodTable) :
+private def project (workers : List CheckedProc) (methods : MethodLookup) (possible : Bool) :
     String → List Ty → List Ty := Id.run do
-  let methods := (bindings.index workers.length).read
+  let select := application methods possible
   let params := Std.HashMap.ofList (workers.map fun q => (q.decl.name,q.decl.params))
   let mut slots : List Parameter := []
   let mut calls : List (Parameter × Parameter) := []
@@ -50,19 +53,80 @@ private def project (workers : List CheckedProc) (bindings : MethodTable) :
         slots := (q.decl.name,n) :: slots
     -- Collection itself propagates a body-flow failure to the caller.
     for (name,ts) in q.callSites.toOption.getD [] do
-      let some w := application methods ⟨name,ts⟩ | continue
+      let some w := select ⟨name,ts⟩ | continue
       for arg in w.types, formal in params.getD w.name [] do
         for (n,_) in TypeGrowth.variables arg do
           calls := ((q.decl.name,n),(w.name,formal)) :: calls
   let needed := Dependents.members calls slots
   return fun name ts => Id.run do
-    let some w := application methods ⟨name,ts⟩ | return []
+    let some w := select ⟨name,ts⟩ | return []
     return ((params.getD w.name []).zip w.types).filterMap fun (n,t) =>
       if needed.contains (w.name,n) then some t else none
 
-def index (records : List Record) (workers : List CheckedProc) (methods : MethodTable) : Index :=
-  let inputs := deferredIndex fun _ => project workers methods
-  ⟨resolve records, fun n ts => inputs.get n ts⟩
+private structure Choices where
+  variableCalls : Std.HashSet String
+  constants : Std.HashSet String
+  children : Std.HashMap String (List String × List (String × List Ty))
+
+/-- An exact override can interrupt parameter flow. Record which
+    generic paths need selection, including a native argument introduced
+    inside a helper rather than supplied in the root request. -/
+private def choices (workers : List CheckedProc) (bindings : MethodTable)
+    (methods : MethodLookup) (native : Ty → Bool) : Choices := Id.run do
+  let mut edges := (Methods.collect bindings).2
+  let mut children : Std.HashMap String (List String × List (String × List Ty)) := {}
+  let mut sources := []
+  let mut frames := []
+  let possible := deferredIndex fun _ => project workers methods true
+  for q in workers do
+    if q.decl.params.isEmpty then continue
+    let n := q.decl.name
+    if q.decl.slots.any (fun slot => !TypeGrowth.isGround slot.ty) then
+      frames := n :: frames
+    let sites := (q.callSites.toOption.getD []).filter (!·.2.isEmpty)
+    if sites.isEmpty then continue
+    children := children.insert n (q.decl.params,sites)
+    for (name,ts) in sites do
+      edges := (n,name) :: edges
+      if ts.any native && (possible.get name ts).any native then
+        sources := n :: sources
+  -- A selector with no path to a parameterized slot cannot change
+  -- storage, even if its caller permutes every argument recursively.
+  let stores := Dependents.members edges frames
+  let varying := (Methods.choices bindings).filter stores.contains
+  return ⟨Dependents.members edges varying,Dependents.members edges sources,children⟩
+
+/-- Replay only a narrowed dispatch path. A fixed subtree already
+    projects its relevant formals; no concrete walk is needed there.
+    Never enter unrelated calls just because a generic has an override. -/
+private def selected (routes : Choices) (methods : MethodLookup) (native : Ty → Bool)
+    (fixed : String → List Ty → List Ty) (root : ProcInstance) : List Ty :=
+  let next : ProcInstance → Result (List ProcInstance) := fun i => .ok <| Id.run do
+    unless routes.variableCalls.contains i.name do return []
+    let some (params,sites) := routes.children[i.name]? | return []
+    let env := params.zip i.types
+    return sites.filterMap fun (name,ts) => do
+      let child ← application methods false (.ofCall name ts env)
+      guard (child.types.any native || routes.constants.contains child.name)
+      return child
+  (Analysis.Reachable.collectFromRoots [root] id next fun i =>
+    (fixed i.name i.types).filter native).toOption.getD []
+
+def index (records : List Record) (workers : List CheckedProc) (bindings : MethodTable) : Index :=
+  let providers := resolve records
+  let native := uses providers.contains
+  let methods := (bindings.index workers.length).read
+  let fixed := deferredIndex fun _ => project workers methods false
+  let routes := deferredIndex fun _ => choices workers bindings methods native
+  let pending : Thunk (Std.HashSet String) :=
+    if bindings.isEmpty then Thunk.pure {} else deferredIndex fun _ => routes.get.constants
+  let inputs := fun n ts => Id.run do
+    let args := fixed.get n ts
+    if bindings.isEmpty || args.any native || !ts.all TypeGrowth.isGround then return args
+    let some root := application methods false ⟨n,ts⟩ | return []
+    unless routes.get.variableCalls.contains root.name do return args
+    return selected routes.get methods native fixed.get root
+  ⟨providers,inputs,pending⟩
 
 end CallPolicy.Storage
 
