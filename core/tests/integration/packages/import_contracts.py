@@ -2107,6 +2107,54 @@ end
     assert warm["contracts"]["proc/" + symbol] != before["contracts"]["proc/" + symbol]
 
 
+def recursive_binding_promises(work):
+    source = """pub record Plain derive copy forget
+pub method pick<R,A,B>(out?:word) ok = out err =
+fn exact():word => 7
+bind pick<Plain,word,u8> exact
+pub fn rotate<R,A,B>(n:word):word
+  if n == 0 return pick<R,A,B>()
+  return rotate<R,A,B>(n - 1)
+"""
+    provider = package(work, "rotation", source)
+    facade = package(work, "facade", "pub import rotation (rotate as turn)\n", "rotation")
+    packed = package(work, "packed", "pub import rotation (rotate as turn)\n")
+    with (packed / "vive.toml").open("a") as manifest:
+        manifest.write('rotation={artifact="../rotation.vpkg"}\n')
+    client = package(work, "client", """import rotation (Plain, rotate)
+pub fn main():word => rotate<Plain,word,u8>(1)
+""", "rotation")
+    projects = [(provider, "rotate"), (facade, "turn"), (packed, "turn")]
+    manifests = {p: (p / "vive.toml").read_text() for p, _ in projects}
+    body = provider / "lib.vive"
+
+    def install(text):
+        body.write_text(text)
+        invoke(provider, "pack", "-o", work / "rotation.vpkg")
+
+    for initial in (source, source.replace("return rotate<R,A,B>(n - 1)",
+            "return helper<R,A,B>(n - 1)\nfn helper<R,A,B>(k:word):word => rotate<R,A,B>(k)")):
+        install(initial)
+        assert invoke(client, "run", "--entry", "main")["result"] == 7
+        pins = {}
+        for p, name in projects:
+            pins[p] = invoke(p, "contract", "--entry", name)[name]["requires"]
+        assert pins[facade] == pins[packed]
+        for replacement, changed in ((initial.replace("=> 7", "=> 9"), False),
+                                     (initial.replace("=> rotate<R,A,B>", "=> rotate<R,B,A>")
+                                      .replace("return rotate<R,A,B>", "return rotate<R,B,A>"), True)):
+            install(replacement)
+            if changed:
+                invoke(client, error="no implementation for")
+            else:
+                assert invoke(client, "run", "--entry", "main")["result"] == 9
+            for p, name in projects:
+                (p / "api.json").write_text(json.dumps({name: {"requires": pins[p]}}))
+                (p / "vive.toml").write_text(manifests[p].replace("[package]", '[package]\ncontract="api.json"'))
+                invoke(p, error=f"{name}.requires now needs" if changed else None)
+                (p / "vive.toml").write_text(manifests[p])
+
+
 def private_fault(work):
     # Risk already makes the generic potentially faulty. Changing an opaque
     # helper makes even Fast unsafe while the caller owns a Receipt.
@@ -3930,6 +3978,7 @@ if __name__ == "__main__":
     run(imported_exclusive_binding)
     run(exclusive_bindings)
     run(partially_applied_binding)
+    run(recursive_binding_promises)
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults, private_provider_layout,
         shared_numeric_predicate, computed_columns, folded_price_inputs, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,

@@ -129,9 +129,42 @@ structure Published where
   worker : Member
   shape : Option Json
 
+/-- A recursive binding duty names the checked application, not every
+    tuple in its closure. A pin must also retain the substitutions that
+    produce that closure. Record each edge, expanding a worker only once
+    per entry, including through a private member of a mutual recursion. -/
+private def recursiveBindings (workers : Std.HashMap String Member) (use : Core.Requirements.Use) :
+    List Core.Requirements.Use := Id.run do
+  let .binding root := use.goal | return []
+  unless use.selectedBodies.contains root do return []
+  let mut pending := [(root,use.selectedBodies)]
+  let mut seen : Std.HashSet String := {}
+  let mut rows := []
+  repeat
+    let (call,guards) :: rest := pending | break
+    pending := rest
+    if seen.contains call.name then continue
+    seen := seen.insert call.name
+    let some worker := workers[call.name]? | continue
+    let some types := worker.callTypes? | continue
+    let env := worker.signature.params.zip call.types
+    for name in worker.calls, args in types do
+      let some target := workers[name]? | continue
+      unless target.requirements.any (fun u => match u.goal with
+          | .binding app => app.name == name && u.selectedBodies.contains app
+          | _ => false) do continue
+      let next := Core.ProcInstance.ofCall name args env
+      if next == call then continue
+      rows := {use with goal := .binding next, selectedBodies := guards} :: rows
+      unless seen.contains name do pending := (next,next :: guards) :: pending
+  return rows
+
 /-- Pin the authored target even if a new declaration renumbers its worker. -/
-def sourceRequirements (children : Std.HashMap String (Core.Proc × Core.ExclusiveSlices.Prefix))
+def sourceRequirements (workers : Std.HashMap String Member)
+    (children : Std.HashMap String (Core.Proc × Core.ExclusiveSlices.Prefix))
     (uses : List Core.Requirements.Use) :=
+  let extra := uses.flatMap (recursiveBindings workers)
+  let uses := if extra.isEmpty then uses else extra ++ uses
   if children.isEmpty then uses else
     let frame := fun n => (children[n]?).map Prod.snd
     let name := fun n => (children[n]?).elim n fun (d,_) => d.name
@@ -148,7 +181,7 @@ def publish (identity : String) (modules : List Surface.Package.Interface)
   let find : String → String → Option Published := fun label symbol => do
     let m ← workers[symbol]?
     guard (!m.signature.isPrivate)
-    return ⟨label,{m with requirements := sourceRequirements children m.requirements},headers[symbol]?⟩
+    return ⟨label,{m with requirements := sourceRequirements workers children m.requirements},headers[symbol]?⟩
   ((Surface.Package.exportedNames identity modules).filterMap fun e => find e.name e.symbol, find)
 
 def add (wanted : String → Bool) (result : Json) (m : Published) : Result Json := do
