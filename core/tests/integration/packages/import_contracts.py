@@ -1,4 +1,5 @@
 """Recheck aliases, inherited policies and promises on procedure exits."""
+from itertools import permutations
 import json
 import subprocess
 import tomllib
@@ -1802,6 +1803,33 @@ bind pick<Grain> ordinary
     # Keep the disposer-only grant when a loan exposes Grain with both hooks.
     pin({"providers": row["providers"]}, "pub import grain (view as forward)\n")
     verify(body.format(hook=pool + " " + dispose, result="19") + "pub fn view<T>(row:&Grain):word => 19\n")
+
+    # Keep every public operation on a cycle, not just the first path
+    # to the disposer. An unrelated recursive call has no provider.
+    roles = package(work, "roles", body.format(hook=dispose, result="19") + """
+pub fn idle<T>(n:word):word
+  if n == 0 return 0
+  return idle<T>(n - 1)
+pub policy fn fee<R,A,B,C,D>():word => reserve<Grain,A>()
+pub fn rotate<A,B,C,D>(n:word):word
+  if n == 0
+    return fee<word,A,B,C,D>() +% idle<A>(n)
+  if n == 1
+    return rotate<B,C,D,A>(0)
+  return rotate<B,A,C,D>(n - 1)
+""")
+    with (roles / "vive.toml").open("a") as f:
+        f.write('[native]\ntrust=["roles@1/lib.vive"]\n')
+    report = invoke(roles, "contract")
+    assert not report["idle"]["providers"]
+    provider, = report["rotate"]["providers"]
+    assert provider["leaf"]["external"]["symbol"] == "grain_release"
+    expected = []
+    for order in permutations("0123"):
+        types = [{"kind": "parameter", "name": i} for i in order]
+        expected.append({"declaration": "roles@1::rotate", "types": types})
+        expected.append({"declaration": "roles@1::fee", "types": [{"kind": "word"}, *types]})
+    assert provider["operations"] == sorted(expected, key=lambda op: json.dumps(op, sort_keys=True))
 
 
 def callback_bindings(work):

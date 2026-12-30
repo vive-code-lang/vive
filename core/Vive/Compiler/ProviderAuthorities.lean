@@ -3,6 +3,7 @@ import Vive.Compiler.ProviderContract
 import Vive.Compiler.Package.Dependencies
 import Vive.Core.DeferredIndex
 import Vive.Analysis.Reachable.Fold
+import Vive.Analysis.Reachable.Indexed
 import Vive.Core.Foreign.Grants
 import Vive.Core.Instantiation.MethodIndex
 
@@ -96,12 +97,25 @@ private def instances (edges : List (String × List String)) (methods : MethodTa
     Node.mk (key i) i (cs.map (key ∘ Prod.fst)) roles keys
   return (fun n => key ⟨n,[]⟩,nodes)
 
-/-- Only operations that reach a provider can contribute labels. -/
-@[inline] def paths (index : Package.Dependencies.Index (List String)) (role : String → Bool) :=
-  let names := Package.Dependencies.names
-  let extend := fun n prior offer =>
-    if prior.isEmpty && role n then some (n :: offer) else names.extend prior offer
-  {names.flow index.callers with extend}.solve index.table index.pending
+/-- Propagate provider keys, not every operation on every path to them.
+    A single provider can serve many permutations of a recursive call. -/
+@[inline] def providers (nodes : List a) (name : a -> String) (children : a -> List String)
+    (direct : String -> Bool) :=
+  Package.Dependencies.names.analyze nodes fun e =>
+    ⟨name e, children e, if direct (name e) then [name e] else []⟩
+
+abbrev Links := Std.HashMap String (List String)
+
+/-- Repeated declarations contribute all their outgoing edges. -/
+@[inline] def outgoing (nodes : List a) (name : a -> String) (children : a -> List String) : Links :=
+  nodes.foldl (init := {}) fun acc e =>
+    acc.alter (name e) fun old => some ((children e).reverseAux (old.getD []))
+
+/-- Collect the public operations of one requested entry. The provider
+    index excludes cycles that cannot reach any authority. -/
+def paths (links reach : Links) (direct role : String -> Bool) (entry : String) :=
+  (Analysis.Reachable.visit links {} [entry]).toList.filter fun key =>
+    (direct key || role key) && !(reach.getD key []).isEmpty
 
 structure Report where
   rows : String → Json
@@ -138,9 +152,8 @@ def authorities (records : List Record) (sites : List Site)
     return (n,Direct.mk host (d.callback.bind fun _ => children.head?) (storage.map Prod.snd) grants)
   let roles := Std.HashMap.ofList <| edges.filterMap fun e =>
     if e.roles.isEmpty then none else some (e.key,e.roles)
-  let index := edges.foldl (init := {}) fun acc e =>
-    Package.Dependencies.names.add acc ⟨e.key,e.children,if sources.contains e.key then [e.key] else []⟩
-  let reach := paths index roles.contains
+  let reach := providers edges Node.key Node.children sources.contains
+  let links := deferredIndex fun _ => outgoing edges Node.key Node.children
   let collect := fun (start : String → String) (host : Direct → Option Json) => Id.run do
     let rows := sources.map fun _ s => (host s).toList ++ s.storage
     if roles.isEmpty then
@@ -154,12 +167,14 @@ def authorities (records : List Record) (sites : List Site)
     -- Box the lookup so Lean keeps the graph outside the per-worker query.
     return Thunk.pure fun name => Id.run do
       let n := start name
+      let offered := grants n
+      if offered.isEmpty then return .arr #[]
       let mut labels := {}
-      for key in reach.getD n [] do
+      for key in paths links.get reach sources.contains roles.contains n do
         for (target,role) in roles.getD key [] do
           for (authority,_) in grants target do
             labels := Analysis.prependRow labels (authority,role)
-      return Package.Promises.unique <| (grants n).map fun (authority,row) =>
+      return Package.Promises.unique <| offered.map fun (authority,row) =>
         (labels[authority]?).elim row fun rs => row.setObjVal! "operations" (Package.Promises.unique rs)
   -- A flat delegated set stays finite if a callback reaches its own driver.
   let plain := deferredIndex fun _ => collect id Direct.host?
