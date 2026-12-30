@@ -1181,6 +1181,33 @@ end
         self.source.write_text(self.source.read_text().replace("step<word,Marker", "step<u8,Marker"))
         self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
 
+    def test_permit_reuses_plain_transfers_but_keeps_dispatch_and_resource_identity(self):
+        program = """extern c threadsafe fn tick(id:word) -> value:word = tick_word effect sync@id
+method pick<P>(out?:word) ok = out err =
+fn fixed():word => 2
+bind pick<word> fixed
+fn step<A,B,C,D,E,F,G,H,I,J,K,L>(n:word):word
+  if n == 0 return 1
+  using cells := slots.init<A>(1)
+  return step<B,C,D,E,F,G,H,I,J,K,L,A>(n - 1) +% step<B,A,C,D,E,F,G,H,I,J,K,L>(n - 1)
+fn keep<T>(n:word):word => n
+fn relay<P,A,B,C,D,E,F,G,H,I,J,K,L>(n other:word):word
+  return tick(keep<A>(n)) +% pick<P>() +% step<A,B,C,D,E,F,G,H,I,J,K,L>(keep<B>(other))
+pub proc caller in n:word other:word answer?:word ok answer err -
+  set answer 1
+  drop n
+  drop other
+  return ok
+dormant:
+  call.permit[sync@n] relay<word,word,i8,u8,i16,u16,i32,u32,i64,bool,f32,f64,range<0,9>> n other answer ?
+  return ok
+end
+"""
+        self.source.write_text(program)
+        subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
+        self.source.write_text(program.replace("sync@n", "sync@other"))
+        self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
+
     def test_worker_permission_does_not_expand_unrelated_requests(self):
         # Two transfers generate every permutation, but never reach a native slot.
         self.source.write_text("""opaque record Marker dispose via cleanup item:word

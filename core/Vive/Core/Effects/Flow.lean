@@ -285,10 +285,24 @@ private def Program.methodInputs (p : Program) (methods : MethodTable)
           inputs := inputs.insert (app,values.map (applyValue args c.pc))
   return inputs.toList
 
-private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInstance)
-    (openBody := false) : Infer Flow := do
+/-- Only dispatch and providers inspect substituted types when computing
+    resource origins. A plain helper still needs its full transfer on each
+    exit, but its callers can reuse that transfer for every type tuple. -/
+private def typedFlows (ctx : Context) := deferredIndex fun _ => Id.run do
+  let mut roots := CallPolicy.Methods.choices ctx.program.methods
+  let mut edges := []
+  for q in ctx.program.procs do
+    if q.decl.nativeLeaf.isSome then roots := q.decl.name :: roots
+    for (name,_) in q.callSites.toOption.getD [] do
+      edges := (q.decl.name,name) :: edges
+  return Dependents.members edges roots
+
+private partial def analyze (ordered : Bool) (ctx : Context) (typed : Thunk (Std.HashSet String))
+    (request : ProcInstance) (openBody := false) : Infer Flow := do
   let inst ← if openBody then pure request else liftM (ctx.program.selectMethod request)
-  match (← get)[inst]? with
+  let key := if openBody || inst.types.isEmpty || ctx.isolation.blocked.contains inst.name ||
+      typed.get.contains inst.name then inst else {inst with types := []}
+  match (← get)[key]? with
   | some (.inferred f _) => return f
   | some (.refused why) => throw why
   | some .active =>
@@ -298,15 +312,15 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
   | none => pure ()
   let q := ctx.procs.get! inst.name
   let d := q.decl
-  modify fun memo => memo.insert inst .active
+  modify fun memo => memo.insert key .active
   let finish := fun (f : Flow) (inputs : Inputs) => do
-    modify fun (memo : Memo) => memo.insert inst (.inferred f inputs)
+    modify fun (memo : Memo) => memo.insert key (.inferred f inputs)
     return f
   let callee := fun (target : ProcInstance) =>
     if openBody && (ctx.program.methods.lookup target.name).isSome then
       let decl := ctx.procs[target.name]!.decl
       pure (unknown decl decl.requiredReadOnly)
-    else analyze ordered ctx target openBody
+    else analyze ordered ctx typed target openBody
   try
     if let some (.linked w) := d.nativeLeaf then
       if let some f := w.resourceFlow then
@@ -346,16 +360,16 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
     if openBody then return ← finish f (p.methodInputs ctx.program.methods states (← get))
     return ← finish f []
   catch e =>
-    modify fun memo => memo.insert inst (.refused e)
+    modify fun memo => memo.insert key (.refused e)
     throw e
 
 def infer (ctx : Context) (inst : ProcInstance) (ordered := true) : Result Flow :=
-  (analyze ordered ctx inst).run.run' {}
+  (analyze ordered ctx (typedFlows ctx) inst).run.run' {}
 
 /-- For a source contract, stop at methods whose implementations have
     separate rows. Concrete admission always follows the selected body. -/
 def body (ctx : Context) (call : ProcInstance) : Option (Flow × List (ProcInstance × State)) :=
-  let (_,memo) := (analyze false ctx call true).run.run {}
+  let (_,memo) := (analyze false ctx (typedFlows ctx) call true).run.run {}
   match memo[call]? with
   | some (.inferred f inputs) => some (f,inputs)
   | _ => none
@@ -368,12 +382,13 @@ def published (ctx : Context) (roots : List String) : Std.HashMap String Flow :=
   unless ctx.program.procs.any (fun q => q.decl.providerEffect.isSome ||
       (isolation.blocked.contains q.decl.name && q.code.any (·.nonblockingEffect?.isSome)) ||
       (match q.decl.nativeLeaf with | some (.linked w) => w.resourceFlow.isSome | _ => false)) do return {}
+  let typed := typedFlows ctx
   let mut memo := {}
   let mut table := {}
   for name in roots do
     let q := ctx.procs.get! name
     if !q.decl.params.isEmpty || q.decl.isMethod then continue
-    let (result,next) := (analyze true ctx ⟨name,[]⟩).run.run memo
+    let (result,next) := (analyze true ctx typed ⟨name,[]⟩).run.run memo
     memo := next
     if let .ok f := result then table := table.insert name f
   return table
