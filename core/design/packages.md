@@ -5365,6 +5365,10 @@ The same rule works inside a constructor. If `Box<A>`, `Box<B[2]>` and
 `Box<C[2]>` name one argument, selection establishes both `A=B[2]` and
 `B=C`. The checker can use either equality at every occurrence, including
 when a second call with the same argument disappears.
+If the guard itself is `leaf<visit#0,visit#1>`, both arguments
+matter. A caller that already selected `leaf<A,B>` covers the same
+selection in `visit` when its arguments are `A,B`. Moving the call
+does not authorize `leaf<A,A>` unless `B=A` is known.
 Keep the whole `requires` list when approving the change. These entries
 describe one selected call, not additional calls made at run time.
 

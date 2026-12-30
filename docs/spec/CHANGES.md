@@ -12823,3 +12823,7 @@ Interface review at `f4baef3f48d8c0825f58c8bf5361153daf35b9bb`: Compare shared c
 Interface review at `c5381e39da77261653e17ca530bdba909f15e511`: Compare binding evidence per field, meet each argument under its own incoming selections and check the typed approval correspondence.
 
 Interface review at `89274b1531b6a7cffaa29c1dd4bd578d8563762c`: Check binding goals under selected equations, retain chained evidence through nested constructors and verify transitivity of approval.
+
+Interface review at `e312caec941101a2b36995e728827190e4057c31`: Compare selected default guards in caller coordinates and recover bounded common constructors from different route equations.
+
+Interface review at `26f518746ce7dc74acbac15b7f8c17c46b741d40`: Keep both equivalent caller names and the common constructor they imply when a route is removed.

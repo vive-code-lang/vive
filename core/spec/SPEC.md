@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `89274b1531b6a7cffaa29c1dd4bd578d8563762c`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `26f518746ce7dc74acbac15b7f8c17c46b741d40`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3428,6 +3428,12 @@ A receiver can become fixed in the caller rather than the helper.
 Check each argument on every route, under that route's equations.
 For example, passing `A` where `A=B` and passing `B` elsewhere
 still supplies `B` throughout. It need not establish `A=B` elsewhere.
+Two routes can also supply `C[2]` via different equations without
+either writing `C[2]` directly. Prefer a written argument. If
+constructing a new one would require more type nodes than the
+entry arguments and equations being combined, keep that position
+local instead. Approval does not require expanding a shared type
+graph into an unbounded tree.
 A registration for `Plain` can fix `R` to `Plain` on one route.
 The caller still passes `R` when comparing that route with another
 call on the same parameter. All occurrences of the receiver and
@@ -3439,10 +3445,10 @@ the exact selection for `T` still applies when `K` is unknown.
 If selection requires `T` to agree with the caller's `A` and `B`,
 a saved call on either argument covers the same call on `T`.
 This does not establish a binding for `K`. Each saved condition
-and equation must still hold for the replacement. Compare the
-operands using the replacement's equations, including those
-inside constructors. Approval checks MUST NOT assign an open
-argument to obtain a match.
+and equation must still hold for the replacement. Compare both
+the default selections and the binding's operands using the
+replacement's equations, including those inside constructors.
+Approval checks MUST NOT assign an open argument to obtain a match.
 
 A declaration or reexport MUST promise `faultFree`, `workerSafe` or
 `isolated` only when every worker the application can select supports
@@ -6283,10 +6289,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/89274b1531b6a7cffaa29c1dd4bd578d8563762c/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/26f518746ce7dc74acbac15b7f8c17c46b741d40/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 89274b1531b6a7cffaa29c1dd4bd578d8563762c:core/Vive/Core/Check.lean
+git show 26f518746ce7dc74acbac15b7f8c17c46b741d40:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
