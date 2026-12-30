@@ -348,14 +348,16 @@ private partial def recursiveTransfer (ctx : Context) (root : String) : Infer Fl
 private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInstance)
     (openBody := false) : Infer Flow := do
   let inst ← if openBody then pure request else liftM (ctx.program.selectMethod request)
-  let plain := !openBody && !inst.types.isEmpty && !ctx.isolation.blocked.contains inst.name &&
+  -- Admission may already have absorbed the type arguments into a
+  -- concrete worker name. Its recursive exits still need solving.
+  let plain := fun _ : Unit => !openBody && !ctx.isolation.blocked.contains inst.name &&
     ctx.isolation.plainTransfer.get inst.name
-  let key := if plain then {inst with types := []} else inst
+  let key := if !inst.types.isEmpty && plain () then {inst with types := []} else inst
   match (← get)[key]? with
   | some (.inferred f _) => return f
   | some (.refused why) => throw why
   | some .active =>
-    if plain then return ← recursiveTransfer ctx inst.name
+    if plain () then return ← recursiveTransfer ctx inst.name
     let d := (ctx.procs.get! inst.name).decl
     if ctx.isolation.callEffect inst.name inst.types == .safe then return unknown d d.requiredReadOnly
     throw s!"recursive effects of '{d.sourceName}' are unresolved"

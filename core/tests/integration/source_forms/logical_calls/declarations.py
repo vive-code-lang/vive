@@ -1326,7 +1326,13 @@ dormant:
 end
 """
         reverse = program.replace("return n,x", "return y,n").replace("tick(second)", "tick(first)")
-        for source in (program, reverse):
+        # Concrete admission can give the recursive instance its own
+        # zero-parameter name. That cannot change a dormant permit.
+        named = program.replace("relay<word,u8>", "relay<word,word>") + """fn quiet(n other:word):word => 0
+bind relay<u8,u8> quiet
+"""
+        client = "pub fn keep(n other:word):word => relay<word,word>(n,other)\n"
+        for source in (program, reverse, named, named + client):
             self.source.write_text(source)
             subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
             for bad in (source.replace("sync@n", "sync@other"), source.replace("n,d -% 1", "d,d -% 1")):
