@@ -942,7 +942,13 @@ pub fn caller(k:word):word
                 ("x := word(1)\n  seed := &x", "place", "seed"),
                 ('seed:bytes := "AB"', "syntax", "seed.len"),
                 ('seed:bytes := "AB"', "syntax", "seed.u16le.stride"),
-                ("seed := u8(2)", "syntax", "seed.bits")):
+                ('seed:bytes := "AB"', "syntax", "seed.len.low"),
+                ('seed:bytes := "AB"', "syntax", "seed.u16le[0,1][0]"),
+                ("seed := [word(1),word(2)]", "syntax", "seed[0,2].len"),
+                ("seed := u8(2)", "syntax", "seed.bits"),
+                ("seed := u8(2)", "syntax", "seed.bits.high"),
+                ("seed := u8(2)", "syntax", "seed.bits[0]"),
+                ("seed := u8(2)", "syntax", "seed.bits[0..=2]")):
             for arg in ("..", "b"):
                 for order in (1, -1):
                     arms = [f"    true => .(pass(edit fee,1), {arg})", "    false => other"]
@@ -952,6 +958,40 @@ pub fn caller(k:word):word
                     self.check_framed("sourceProgram")
                     self.source.write_text(source.format(**inputs, peer="u8"))
                     self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+
+    def test_discarded_range_checks_the_supplied_method(self):
+        source = """record Row n:word derive copy forget
+record Twin<T> a:T b:T derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee += T.bit_width +% self.n
+  return T(0)
+fragment Pick(place k, syntax b, place other)
+  _ := match k == 0
+{arms}
+pub fn caller(k:word):word
+  fee := 0
+  rows := [Row(3)]
+  other := Twin({peer}(2),{peer}(3))
+  expand Pick(k,rows[0].{method}(edit fee),other)
+  return fee
+"""
+        # Only the written Twin links the two fields without a peer.
+        # Its literal then supplies the independent word default.
+        for owner, peer, method, fee in (
+                (".", "u8", "rate", None), (".", "word", "rate", None),
+                ("Twin", "u8", "rate", None), ("Twin", "word", "rate", 67),
+                (".", "u8", "rate<u8>", 11), (".", "word", "rate<u8>", 11),
+                ("Twin", "u8", "rate<u8>", 11), ("Twin", "word", "rate<u8>", 11)):
+            arms = [f"    true => {owner}(1, ..)", "    false => other"]
+            for order in (1, -1):
+                body = source.format(arms="\n".join(arms[::order]), peer=peer, method=method)
+                if fee is None:
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                    continue
+                fn = self.export(body, [WORD], outputs=1)
+                assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
+                self.check_framed("sourceProgram")
 
     def test_discarded_forwards_use_the_selected_case_default(self):
         source = """variant Box<T> = Empty | Full item:T bonus:word=7 derive copy forget

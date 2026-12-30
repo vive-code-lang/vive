@@ -89,7 +89,10 @@ private def reuse (q : ProducerQuery) (e : Expr) (query : Compile q.Answer) : Co
 @[inline] def operandContext (ctx : State) : OperandContext Compile :=
   let declared := ctx.inputViews.operandEvidence ctx.cursor.fieldNames
   let role := ctx.calls.forwardedOperand? ctx.cursor ctx.codes ctx.logical.inputGroups
-  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,declared,role,callAt,reuse,none⟩
+  let capture : Compile (Compile (Option TypeNet.Producer) → Option TypeNet.Producer) := do
+    let scope ← get
+    return fun probe => (Pass.finish probe scope).toOption.bind Prod.fst
+  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,declared,role,callAt,reuse,capture,none⟩
 
 def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
   ⟨{operandContext ctx with valueType? := some hint},id,hint⟩

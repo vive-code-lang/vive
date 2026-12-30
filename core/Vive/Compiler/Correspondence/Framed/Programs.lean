@@ -576,8 +576,11 @@ private def PlaceScope.syntaxFor (scope : PlaceScope) (c : Context) (places : St
   let role := fun label =>
     let caller := scope.syntaxFor ctx places aliases
     ctx.calls.forwardedOperand? (Phrase.cursor caller []) caller.codes caller.exits.inputGroups label
+  let capture : Read (Read (Option Surface.Frame.TypeNet.Producer) → Option Surface.Frame.TypeNet.Producer) := do
+    let state ← get
+    return fun probe => ((probe.run ctx).run state).toOption.bind Prod.fst
   ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,declared,role,
-    (fun t => liftM (ctx.targetAt t)),(fun _ _ query => query),none⟩
+    (fun t => liftM (ctx.targetAt t)),(fun _ _ query => query),capture,none⟩
 
 @[inline] def operandContext (ctx : Context) (s : Environment) :=
   PlaceScope.operandContext ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx s.scope.declared s.scope.fieldNames

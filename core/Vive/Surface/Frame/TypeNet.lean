@@ -13,6 +13,7 @@ inductive FieldValue where
   | input (key : Key)
   | value (ty : Ty)
   | again (key : Key)
+  | supplied (ty : Option Ty) (accepts : Ty → Bool)
 
 abbrev Inputs := List (Option Key)
 abbrev FieldMap := String → Option (List String × List (Ty × FieldValue))
@@ -50,6 +51,11 @@ structure Graph where
   /-- Anonymous singletons may be numeric conversions or constructors.
       Replay a numeric receiver only after the surrounding shape is known. -/
   conversions : List (Key × Key × Bool) := []
+  /-- Only the receiving nominal identifies which roles a bare range
+      supplied. Their independent workers must still agree with the
+      selected field types after the receiver has been linked. -/
+  deferredFields : Bool := false
+  fieldChecks : List (Key × (Ty → Bool)) := []
 
 /-- An unsupported shape leaves the operand to ordinary type checking. -/
 abbrev Build := StateT Graph Option
@@ -151,7 +157,8 @@ partial_fixpoint
 
 @[inline] private def root (i : Key) : Build Key := return leader (← get).nodes i
 
-def construct (arm : String) (fields : Inputs) (forward : Inputs → FieldMap) : Build Key :=
+def construct (arm : String) (fields : Inputs) (forward : Inputs → FieldMap) (deferredFields := false) : Build Key := do
+  if deferredFields then modify fun g => {g with deferredFields := true}
   create {needs := [.fields arm fields forward]}
 
 private def supply (ty : Application) (req : Request) : Build Unit := do
@@ -186,6 +193,10 @@ private def supply (ty : Application) (req : Request) : Build Unit := do
       | .input i => pure i
       | .again k => do create (← node k)
       | .value t => scalar t
+      | .supplied t check => do
+        let key ← t.elim fresh scalar
+        modify fun g => {g with fieldChecks := (key,check) :: g.fieldChecks}
+        pure key
     link (← term bs formal) k
 
 private def merge (i j : Key) (a b : Node) : Build Unit := do
@@ -532,15 +543,26 @@ private def workerTypes (shapes : RecordShapes) (g : Graph) : Option (List Ty) :
     Compare exactly those applications, not the whole storage type. -/
 def workerGuard? (shapes : RecordShapes) (value : Producer) : Option (Ty → Bool) := Id.run do
   let some (out,g) := resolve value | return some (fun _ => false)
-  if g.exposed.isEmpty then return none
+  if g.exposed.isEmpty && !g.deferredFields then return none
   let some before := workerTypes shapes g | return some (fun _ => false)
   return some fun dst => Id.run do
     -- The worker projection exposes the referent even when every
     -- yielding arm lends its result and storage holds the reference.
     let receive : Build Unit := do link out (← known dst.referent)
     let some (_,received) := (receive <* drain).run g | return false
+    if !received.fieldChecks.isEmpty then
+      let .ok types := assemble received.nodes (received.fieldChecks.map Prod.fst) | return false
+      for (_,check) in received.fieldChecks, ty in types do
+        unless check ty do return false
     let some after := workerTypes shapes received | return false
     return before == after
+
+/-- An implicit operand is an expression in its own right. Its graph has
+    its own key space, not the parent's keys or a sibling's receiver. -/
+def suppliedField? (shapes : RecordShapes) (value : Producer) : Option FieldValue := do
+  let ty := (selectArgs (do return [← value])).toOption.bind List.head?
+  if let some check := workerGuard? shapes value then return .supplied ty check
+  return .value (← ty)
 
 /-- All outputs of a forwarded worker start from the same inputs.
     Copy only the constraints reachable from the requested output. -/
