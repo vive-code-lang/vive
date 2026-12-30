@@ -440,7 +440,19 @@ fixes the eight-bit worker. A peer may still give the second field a
 type. Replacing `u8(1)` with `1` leaves the first calculation at its
 `word` default. If a peer would narrow it, name the worker explicitly.
 In `(rate(edit paid) == u16(5)) +% 1`, the comparison selects the
-16-bit worker regardless of the width of the sum.
+16-bit worker regardless of the width of the sum. An interval test such
+as `rate(edit paid) in u16(0)..=u16(7)` also selects 16 bits.
+
+For `[rate(edit paid), u8(1)]` opposite a stored array of words,
+the second element does not pin the first worker. Explicitly request
+`rate<u8>(edit paid)` for an eight-bit charge or `rate<word>(edit paid)`
+for 64 bits. Apply the same check to two fields that share a parameter.
+An anonymous conversion can pass its target to the expression inside it.
+For `.(rate(edit paid) +% 1)`, choose the worker explicitly or write the
+conversion type, for example `u8(rate(edit paid) +% 1)`.
+The same rule applies when the inactive arm supplies a generic integer.
+A floating target such as `f32` converts the completed integer instead;
+it does not select a floating worker for an integer call.
 
 With `_:word := match ...`, the same unpinned call now selects the
 64-bit worker even beside a byte. Pin `rate<u8>(edit paid)` if the

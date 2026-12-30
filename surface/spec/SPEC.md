@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `53aa4a8a92f1237ad79b3e4875a145276b0a4d04`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c517144bc5bd72597f0e49d6e4ed5242923efa2b`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -2414,6 +2414,20 @@ worker's type arguments, not the whole product. In `Pair(id(x), 1)`,
 `id<T>(v:T):T` can use the type of `x` while a peer supplies the width
 of the second field. A peer MUST NOT change the default type of `id(1)`
 from `word` to `u8` in the discarded position.
+An array element or shared record parameter can give a worker a type
+when the product stands alone. Each field still receives the final
+element type at construction. For example, `[rate(), u8(1)]` does not
+pin `rate<T>():T` to `u8` when another arm supplies an array of words.
+Write `rate<u8>()` to preserve that selection. A scalar choice that
+finishes selecting its worker locally keeps it inside any enclosing
+product or choice. An anonymous `.(x)` can take its target from the
+receiver. That target MUST NOT change a worker inside `x`, including
+when it supplies a concrete record field or an integer type parameter.
+Conversion between integer and floating types uses the completed
+expression. Neither conversion supplies a width to a worker of the
+other numeric family. A signed literal keeps its signed default in the
+absence of other local evidence. Two borrowed results compare the types
+they refer to.
 If one arm supplies a scalar value and another selects between scalar
 loans, use both referent types when resolving a common width. An assignment selects the outer writable places before
 an arm can shadow their names. A discard cannot be read and grants no

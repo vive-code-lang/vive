@@ -43,14 +43,21 @@ instructions or the package format. Scalar storage may widen after an
 input, an associated type, a local choice or a retained field fixes the
 worker. A shift count and a comparison's operands are independent of the
 result's width. In a fresh product a peer can type a separate field,
-but cannot specialize the discarded worker. A forwarded
+but cannot specialize the discarded worker. In particular, a sibling
+element does not pin its worker when the whole array widens. The check
+follows anonymous conversion targets and preserves signed defaults and
+the referents of shared loans. A forwarded
 method result uses its receiver for both execution and source-frame
 checking. A primitive can read an imported word
 without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
 keeps separate declaration sites, including a type and a code family
 with the same name. `vive show` with `FILE#NAME` selects the declared
-edit handler rather than a generated adapter that calls it.
+edit handler rather than a generated adapter that calls it. Local
+lookup includes ambient operations. Packing dependencies does not
+add their unrelated workers to the package's callers, specializations
+or local names. A local receiver's registration remains visible even
+when the method and its implementation both come from a dependency.
 Migration follows reexports, checked record layouts
 and private dispatch targets by type tuple, not just worker bodies.
 
@@ -12711,3 +12718,5 @@ Interface review at `039e51054899f45e944cf8d93717db1c77ee7ecf`: Review 039e51054
 Interface review at `34f2f7b76956a8a0b5ef3a4b02011cb24568c350`: Preserve scalar workers fixed by inputs, implementation selection or local choices before widening a discard. Keep shift counts independent. Include implicit and indexed method receivers in forwarded row evidence. Resolve authored slice selectors and retain checked bodies across opaque aliases. No change to Core instructions, the package format or the draft pair.
 
 Interface review at `53aa4a8a92f1237ad79b3e4875a145276b0a4d04`: Review 34f2f7b769..53aa4a8a92: preserve local arithmetic, comparison and shift widths while checking discarded product workers, not unrelated fields. Select local handlers by authored header, not adapter order. Both corrections enforce draft 523 without new syntax, Core instructions or package changes.
+
+Interface review at `c517144bc5bd72597f0e49d6e4ed5242923efa2b`: Review worker selection across shared fields, nested numeric conversions, signed defaults, loan referents and bounded receivers. Review ambient lookup and package-owned dispatch, callers and applications in packed dependencies. No Core language, ABI or package format change.
