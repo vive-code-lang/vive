@@ -99,6 +99,7 @@ python3 surface/authoring/compatibility_trial.py --before "$draft522" --vive "$c
 python3 surface/authoring/migration_trial.py --previous-sdk "$old_sdk" --vive "$compiler"
 python3 surface/authoring/authoring_trial.py --vive "$compiler"
 python3 surface/authoring/blood_trial.py --blood "$blood" --vive "$compiler"
+python3 surface/authoring/blood_trial.py --blood "$blood27" --blood-release 0.0.27 --vive "$compiler"
 ```
 
 The first client keeps the callers fixed while changing providers, mode
@@ -111,7 +112,12 @@ body edits. It counts the task, guide, queries, scaffold, unsuccessful
 attempt, replacement and verification separately from final source size.
 The [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26)
 comparison covers batching, typed refusal, a big-endian field and a budgeted
-prefix. Count definitions separately from the driver and repair traffic.
+prefix. For [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27),
+set `blood27` to its executable and run the last command. It uses the
+same sources, repair and observations. The client records the requested
+release and the actual banner. A mismatch fails the comparison rather
+than substituting another release. Count definitions separately from the
+driver and repair traffic.
 These are public scripted controls, not samples of agent behavior, provider
 usage or substitutes for held-out evaluation.
 

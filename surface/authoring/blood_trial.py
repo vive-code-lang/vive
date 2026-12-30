@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Public development fixtures, not held-out tasks, model usage or agent outcomes.
 
-Run with the installed Vive CLI, tiktoken and Blood v0.0.26 (Clang 16+).
-Blood syntax, effects, byte readers and package layout follow the release cards:
+Run with the installed Vive CLI, tiktoken and a selected Blood release (Clang 16+).
+The public programs stay fixed across releases. Their original reference is:
 https://github.com/anomalyco/blood/tree/v0.0.26/docs/guide (5e39bf1df3).
 """
 import argparse
@@ -249,13 +249,15 @@ def checked_repair(vive, path, encoders):
     return result
 
 
-def run(vive, blood, root):
+def run(vive, blood, root, release):
     encoders = [tiktoken.get_encoding(name) for name in ('cl100k_base', 'o200k_base')]
     versions = {key: capture(root, exe, '--version') for key, exe in [('blood', blood), ('vive', vive)]}
-    release = versions['blood']
-    ready = dict(blood=release['exit'] == 0 and bool(re.search(r'\bv?0\.0\.26\b', release['stdout'] + release['stderr'])),
+    banner = versions['blood']
+    match = re.match(r'blood v?(\d+\.\d+\.\d+)(?:\s|$)', (banner['stdout'] + banner['stderr']).strip())
+    ready = dict(blood=banner['exit'] == 0 and match is not None and match[1] == release,
                  vive=versions['vive']['exit'] == 0)
     report = dict(scope='Public development replay only. No model or held-out measurements.',
+                  requested_blood_release=release,
                   accounting='Source counts cover definitions only; no namespace, manifest, drivers or probes. '
                              'Full-file edits count raw before/after text including the Blood namespace. '
                              'Checked edit counts compact JSON argv, CLI replies and body; '
@@ -311,9 +313,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--vive', default='vive', type=executable)
     parser.add_argument('--blood', default='blood', type=executable)
+    parser.add_argument('--blood-release', choices=('0.0.26', '0.0.27'), default='0.0.26',
+                        help='Require this compiler release; defaults to the original 0.0.26 control.')
     args = parser.parse_args()
     os.environ.update(BLOOD_TOOLCHAIN='local', BLOOD_OFFLINE='1')
     with TemporaryDirectory() as tmp:
-        result = run(args.vive, args.blood, Path(tmp))
+        result = run(args.vive, args.blood, Path(tmp), args.blood_release)
     print(json.dumps(result, indent=2))
     raise SystemExit(0 if result['passed'] else 1)
