@@ -2408,6 +2408,21 @@ pub fn main():word
             verify(after.replace(f"{target}<U>()", f"{target}<K>()"), "quote.requires now needs")
             invoke(client, error="no implementation for")
 
+            # An existing open K duty must not inherit a guard for U.
+            # Neither the duty nor its own default conditions use U.
+            def sibling(text):
+                return text.replace(f"{target}<U>()", f"{target}<K>()").replace(
+                    f"bind {target}<{exact}> fixed", f"bind {target}<bool> fixed")
+
+            (provider / "lib.vive").write_text(sibling(before))
+            assert invoke(client, "run", "--entry", "main")["result"] == 9
+            pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+            verify(sibling(before))
+            verify(sibling(after))
+            assert invoke(client, "run", "--entry", "main")["result"] == 9
+            verify(sibling(after).replace(f"{target}<K>()", f"{target}<U>()"), "quote.requires now needs")
+            invoke(client, error="no implementation for")
+
 
 def private_fault(work):
     # Risk already makes the generic potentially faulty. Changing an opaque

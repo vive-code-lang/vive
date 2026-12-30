@@ -261,6 +261,20 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
       more := enter more family.target (fromFamily name family args.entry) args.refined
     return more
 
+/-- An entry substitution describes this duty, not every other call
+    made by the same worker. Keep unrelated positions local even if
+    dispatch learned their values from another associated equation. -/
+private def bindingGuards (scope : Core.ProcInstance) (route : BindingRoute)
+    (duty : Core.Requirements.Use) : List Core.ProcInstance := Id.run do
+  let some args := route.entry | return [scope]
+  let .binding app := duty.goal | return [scope]
+  let uses := fun t => (app :: duty.selectedBodies).any fun call =>
+    call.types.any fun arg => arg.anyTerm (· == t)
+  let types := args.zipWith (fun arg localTy =>
+    if arg.isSome && uses localTy then arg.getD localTy else localTy) scope.types
+  if types == scope.types then return [scope]
+  return [scope,{scope with types}]
+
 /-- Keep stable local coordinates when a route disappears. A worker
     reached with just one tuple can also be interpreted in the entry's
     coordinates. The entry and each refinement can lose uniqueness only once. -/
@@ -288,17 +302,12 @@ private def recursiveBindings (workers : Std.HashMap String Member)
     let some worker := workers[name]? | continue
     let params := worker.signature.params
     let scope := bindingScope name params.length
-    -- An open field keeps its local binding, not a fresh name from the
-    -- solver. Only the positions known at entry can establish coverage.
-    let guards := scope :: route.entry.toList.filterMap fun args =>
-      if args.any Option.isSome then
-        some {scope with types := args.zipWith (fun t localTy => t.getD localTy) scope.types}
-      else none
     let env := params.zip scope.types
     let applied := (route.arguments params).2.1
     for duty in body do
       unless activeBinding groups.choices applied duty do continue
       let projected := duty.subst env
+      let guards := bindingGuards scope route projected
       rows := {projected with selectedBodies := guards ++ projected.selectedBodies} :: rows
   return rows
 
