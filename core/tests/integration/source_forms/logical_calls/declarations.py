@@ -1328,6 +1328,9 @@ end
             for field in ("workerSafe", "isolated"):
                 self.assertIs(call["effects"][field], expected)
             self.assertIs(call["effects"]["mayFault"], None if expected is None else not expected)
+            if expected is True:
+                self.source.write_text(code.replace("call step", "call.isolated step"))
+                subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
 
         observe([], None)
         observe([args], None, worker="quiet")
@@ -1340,6 +1343,19 @@ end
                 observe([unreachable], None, via=via, chosen=chosen)
                 observe([unreachable, denied], False, via=via, chosen=chosen)
                 observe([denied, unreachable], False, via=via, chosen=chosen)
+
+            # The same two generators have twelve concrete assignments
+            # here, but twelve factorial permutations of the formal names.
+            inputs = ["u8"] + ["word"] * 11
+            for projection in (params, params.replace("A,B", "A,A")):
+                rotations = [inputs[i:] + inputs[:i] for i in range(len(inputs))]
+                keys = [",".join(row[ord(n) - ord("A")] for n in projection.split(",")) for row in rotations]
+                observe(keys, True, actual=",".join(inputs), via=via, chosen=projection, worker="quiet")
+                observe(keys[:-1], None, actual=",".join(inputs), via=via, chosen=projection, worker="quiet")
+            # Conversely, all concrete inputs differ but the key only
+            # observes one position. Do not enumerate the other eleven.
+            observe([",".join([ty] * 12) for ty in distinct], True,
+                    via=via, chosen=",".join(["A"] * 12), worker="quiet")
 
     def test_permit_reuses_plain_transfers_but_keeps_dispatch_and_resource_identity(self):
         program = """extern c threadsafe fn tick(id:word) -> value:word = tick_word effect sync@id

@@ -125,19 +125,48 @@ private def Frontier.canSelect (f : Frontier) (owner : String) (types exact : Li
     return (pending,(seen,false))
   return result.2
 
-/-- An exact-only method can leave an application unbound. Stop this
-    coverage check at the first hole; the separate exact-key tasks still
-    look for decisive witnesses on the other paths. -/
-private def Frontier.covered (f : Frontier) (request : Request) (row : ProcedureBindings) : Bool :=
-  if row.targets.isEmpty then false else
-    let keys := Std.HashSet.ofList (row.targets.map Prod.fst)
-    let next : Request → Result (List Request) := fun (name,site) => do
-      if site.types.all TypeGrowth.isGround then return []
-      let (entries,loops) := (f.callers[name]?.getD []).partition fun (caller,_) => caller != name
-      return (entries ++ loops).map fun (caller,env) => (caller,site.subst env)
-    Analysis.Reachable.allFromRoots [request] next fun (name,site) =>
-      if site.types.all TypeGrowth.isGround then keys.contains site.types
-      else name != f.root || keys.contains (site.subst f.inputs).types
+/-- Two exact traversals decide the same coverage question. A projection
+    of one position has few symbolic forms even on distinct inputs; with
+    repeated inputs there may instead be very few concrete assignments.
+    Advance them together and stop when either finishes or finds a hole. -/
+private def Frontier.covered (f : Frontier) (request : Request) (row : ProcedureBindings) : Bool := Id.run do
+  if row.targets.isEmpty then return false
+  let keys := Std.HashSet.ofList (row.targets.map Prod.fst)
+  let mut forward : Std.HashMap String (List (String × TypeBindings.Env)) := {}
+  let mut names := [request.1]
+  let mut relevant : Std.HashSet String := {}
+  repeat
+    let name :: rest := names | break
+    names := rest
+    if relevant.contains name then continue
+    relevant := relevant.insert name
+    for (caller,env) in f.callers[name]?.getD [] do
+      forward := Analysis.prependRow forward (caller,name,env)
+      names := caller :: names
+  let mut patterns := [request]
+  let mut seen : Std.HashSet Request := {}
+  let mut actuals := [(f.root,f.inputs)]
+  let mut known : Std.HashSet (String × TypeBindings.Env) := {}
+  repeat
+    let q@(owner,site) :: earlier := patterns | break
+    patterns := earlier
+    unless seen.contains q do
+      seen := seen.insert q
+      if site.types.all TypeGrowth.isGround then
+        unless keys.contains site.types do return false
+      else
+        if owner == f.root && !keys.contains (site.subst f.inputs).types then return false
+        for (caller,env) in f.callers[owner]?.getD [] do
+          patterns := (caller,site.subst env) :: patterns
+    let input@(name,env) :: later := actuals | break
+    actuals := later
+    unless known.contains input do
+      known := known.insert input
+      if name == request.1 && !keys.contains (request.2.subst env).types then return false
+      for (child,params) in forward[name]?.getD [] do
+        let args := params.map fun (n,t) => (n,t.subst env)
+        actuals := (child,args) :: actuals
+  return true
 
 structure DispatchQuery (α : Type) where
   params : String → List String
@@ -199,7 +228,7 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
       | .inl hit => return ([],(seen,.ok (some hit)))
       | .inr work => return (.lift work :: rest,(seen.insert target,pendingResult))
     | .coverage work request row =>
-      if work.covered request row then return (rest,state)
+      if !pendingResult.isOk || work.covered request row then return (rest,state)
       return (rest,(seen,.error request.2.unbound))
     | .override work owner site types =>
       if ← work.canSelect owner site.types types then
