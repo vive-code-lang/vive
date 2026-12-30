@@ -14,7 +14,7 @@ from .. import input_parser
 from .build import compiler_binary, signature_query
 from .compiler import package_compiler
 from .bindings import Workers
-from .contracts import signatures
+from .contracts import local_signatures
 from .manifest import encode, public_names, selected_member
 from .review import checked_package, checked_steps, review_roots, verify
 
@@ -26,34 +26,17 @@ def select(project, entry):
     if any(name == entry for name, _ in public_names(root.identity, image.get("logical", {}), "core")):
         return selected_member(root, image, entry)[0], entry
     path, sep, name = entry.rpartition("#")
-    # Select a slice's authored signature, not its bounded worker and adapters.
-    # Images.principal resolves the selected symbol to executable code.
-    generated = {worker for group in image["slices"] for _, worker in group["entries"]}
+    issuer = root.identity + "/" + path if sep else None
     local = {}
-    for decl in signatures(image):
-        if decl["name"] in generated:
-            continue
+    for decl in local_signatures(image, name, issuer):
         file = decl.get("issuedIn") or decl["origin"]
-        label = decl["sourceName"]
-        if sep:
-            if file != root.identity + "/" + path or label.rpartition(".")[2] != name:
-                continue
-        elif label != entry:
-            continue
-        # Private slices need not publish a slice interface. Their adapters
-        # share the declaration, but only the bounded worker maps its first
-        # window's start formal back to the authored child (Core.namedChildren).
-        key = file, decl["origin"], decl["location"], label
-        if key not in local or (decl["childWindows"] and
-                                any(slot == decl["args"][1]["name"] for slot, _ in decl["sourceSlots"])):
-            selector = file.removeprefix(root.identity + "/") + "#" + label.rpartition(".")[2]
-            local[key] = decl["name"], selector
+        label = decl["sourceName"].rpartition(".")[2]
+        local[decl["name"]] = file.removeprefix(root.identity + "/") + "#" + label
     if not local:
         raise ValueError(f"unknown package procedure {entry!r}")
     if len(local) > 1:
-        choices = sorted(selector for _, selector in local.values())
-        raise ValueError(f"ambiguous procedure {entry!r}: " + ", ".join(choices))
-    return next(iter(local.values()))
+        raise ValueError(f"ambiguous procedure {entry!r}: " + ", ".join(sorted(local.values())))
+    return next(iter(local.items()))
 
 
 def describe(session, project, args):

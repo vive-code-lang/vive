@@ -84,6 +84,25 @@ pub fn price(base fee:word):word => charge(.., fee: base, scale: 3)
         self.assertEqual(local, dict(public, entry="lib.vive#quantity",
                                      signature=dict(signature, name="lib.vive#quantity", scope="local")))
 
+    def test_local_edit_handler_never_selects_a_resident_adapter(self):
+        for visibility in ("pub ", ""):
+            self.source.write_text(f"""pub record Row repr C items:array<word,2> derive copy forget
+{visibility}fn increment(edit x:word)
+  x +%= 1
+pub fn first(edit row:Row)
+  edit.call increment row.items 0 ?
+pub fn last(edit row:Row)
+  edit.call increment row.items 1 ?
+""")
+            direct = self.show("increment", "--expanded", "--json")
+            local = self.show("lib.vive#increment", "--expanded", "--json")
+            self.assertEqual(local["worker"], direct["worker"])
+            self.assertEqual(local["steps"], direct["steps"])
+            self.assertEqual(local["steps"]["inputs"], 1)
+            self.assertEqual(local["calls"], [])
+            self.assertEqual(local["signature"]["parameters"], [dict(name="x", mode="edit", type="word")])
+            self.assertEqual(local["signature"]["public"], bool(visibility))
+
     def test_private_slice_adapters_do_not_hide_distinct_declarations(self):
         with (self.root / "vive.toml").open("a") as manifest:
             manifest.write('sources=["lib.vive", "other.vive"]\n')

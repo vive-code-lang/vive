@@ -22,7 +22,8 @@ from .. import input_parser
 from .admission import admit, installed_wheel, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
-from .contracts import declaration_name, defining_types, procedure_key, public_interface, signature_key, signatures
+from .contracts import (declaration_name, defining_types, local_signatures, procedure_key, public_interface,
+                        signature_key, signatures)
 from .images import UNIT_FIELDS, supplier_order
 from .manifest import SDK_ROOT, lock, manifest_path, selected_member, public_names, resolve
 from .regions import Regions
@@ -243,8 +244,7 @@ def signature_query(packages, images, entry):
         path, _, label = entry.rpartition("#")
         file = root.identity + "/" + path
         image = images.header(root)
-        local = [s for s in signatures(image) if (s.get("issuedIn") or s["origin"]) == file
-                 and s["sourceName"].rsplit(".", 1)[-1] == label]
+        local = list(local_signatures(image, label, file))
         request["caseSlots"] = list(case_slots(packages, images, local, label))
         request["loanRoots"].extend(loan_roots(local, "sourceName"))
         for h in image["headers"]:

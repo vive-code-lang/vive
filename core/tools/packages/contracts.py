@@ -13,6 +13,39 @@ def signatures(image):
     yield from (s["source"] for s in image["slices"])
 
 
+def local_signatures(image, label, file=None):
+    """Match authored declarations, not adapters sharing their source location."""
+    declarations = set()
+    for header in image["headers"]:
+        if file is not None and header["file"] != file:
+            continue
+        for decl in header["declarations"]:
+            if not (proc := decl["procedure"]):
+                continue
+            symbol = declaration_name(proc["name"])
+            source = decl.get("sourceName") or symbol
+            if (source.rpartition(".")[2] if file is not None else source) == label:
+                declarations.add((header["file"], symbol))
+    # Published slices have an authored signature. A package-private
+    # slice without an interface retains the child names on the bounded
+    # worker's start slots (Core.ExclusiveSlices.namedChildren).
+    adapters = {name for s in image["slices"] for _, name in s["entries"]}
+    for sig in signatures(image):
+        issuer = sig.get("issuedIn") or sig["origin"]
+        if file is not None and issuer != file:
+            continue
+        source = sig["sourceName"]
+        if (source.rpartition(".")[2] if file is not None else source) != label:
+            continue
+        # ProcedureScope.assignName qualifies private package symbols by origin.
+        symbol = sig["name"].removesuffix("@" + sig["origin"]) if sig["isPrivate"] else sig["name"]
+        if (issuer, symbol) in declarations:
+            yield sig
+        elif (sig["name"] not in adapters and sig["childWindows"] and
+              any(slot == sig["args"][1]["name"] for slot, _ in sig["sourceSlots"])):
+            yield sig
+
+
 def procedure_key(file, decl):
     name = declaration_name(decl["procedure"]["name"])
     if decl["header"]["words"][0] == "private":
