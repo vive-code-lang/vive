@@ -1146,21 +1146,24 @@ fn query<X,Y>():word
 fn exact():word => 2
 bind query<word,u8> exact
 bind query<word,Marker> exact
-fn closed<T>():word => query<T,Marker>()
-fn step<A,B,C,D,E,F,G,H,I,J,K,L>(n:word):word
-  if n == 0 return query<A,u8>() +% closed<word>()
-  return step<B,C,D,E,F,G,H,I,J,K,L,A>(n - 1) +% step<B,A,C,D,E,F,G,H,I,J,K,L>(n - 1)
+fn closed<T,U>():word => query<T,Marker>()
+fn step<P,A,B,C,D,E,F,G,H,I,J,K,L>(n:word):word
+  if n == 0 return query<A,u8>() +% closed<word,A>() +% closed<P,B>()
+  return step<P,B,C,D,E,F,G,H,I,J,K,L,A>(n - 1) +% step<P,B,A,C,D,E,F,G,H,I,J,K,L>(n - 1)
 pub proc caller in n:word answer?:word ok answer err -
   set answer 1
   drop n
   return ok
 dormant:
-  call.isolated step<Marker,word,i8,u8,i16,u16,i32,u32,i64,f32,f64,bool> n answer ?
+  call.isolated step<word,Marker,word,i8,u8,i16,u16,i32,u32,i64,f32,f64,bool> n answer ?
   return ok
 end
 """)
         result = subprocess.check_output([VIVE, "run", self.source, "caller", "5"], timeout=5)
         self.assertEqual(json.loads(result), {"status": "ok", "result": 1})
+        # Only the invariant key changes. The same frame is now native.
+        self.source.write_text(self.source.read_text().replace("step<word,Marker", "step<u8,Marker"))
+        self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
 
     def test_worker_permission_does_not_expand_unrelated_requests(self):
         # Two transfers generate every permutation, but never reach a native slot.

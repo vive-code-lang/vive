@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Worklist
 import Vive.Core.CallEffects.Faults
+import Vive.Core.CallEffects.Frontier
 import Vive.Core.CallEffects.Methods
 import Vive.Core.CallEffects.Storage
 import Vive.Core.Dependents
@@ -128,6 +128,9 @@ private def Choices.relevant (routes : Choices) (i : ProcInstance) :=
     Never enter unrelated calls just because a generic has an override. -/
 private def selected (routes : Choices) (methods : MethodLookup) (native : Ty → Bool)
     (fixed : String → List Ty → List Ty) (root : ProcInstance) : List Ty :=
+  let params := fun n => (routes.children[n]?.map Prod.fst).getD []
+  let calls := fun n => if routes.variableCalls.contains n then
+      (routes.children[n]?.map Prod.snd).getD [] else []
   let start : Std.HashSet ProcInstance × List Ty := ({},[])
   let result := Analysis.Worklist.run [root] start fun i rest (seen,_) => do
     if seen.contains i then return (rest,(seen,[]))
@@ -135,10 +138,9 @@ private def selected (routes : Choices) (methods : MethodLookup) (native : Ty �
     -- the rest of a recursive frontier after finding that witness.
     if let some t := (fixed i.name i.types).find? native then return ([],(seen,[t]))
     unless routes.variableCalls.contains i.name do return (rest,(seen,[]))
-    let some (params,sites) := routes.children[i.name]? | return (rest,(seen,[]))
-    let env := params.zip i.types
-    let children := sites.filterMap fun (name,ts) => do
-      let child ← application methods false (.ofCall name ts env)
+    let sites ← dispatchFrontier methods i params (fun n => .ok (calls n))
+    let children := sites.filterMap fun request => do
+      let child ← application methods false request
       guard (routes.relevant child)
       return child
     return (children ++ rest,(seen.insert i,[]))
