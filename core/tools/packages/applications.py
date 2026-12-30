@@ -84,6 +84,7 @@ class FamilyBudget:
     """
     def __init__(self):
         self.nodes = {}
+        self.atoms = {}
         self.remaining = 65536
 
     def reserve(self, count):
@@ -114,8 +115,6 @@ class FamilyBudget:
         kind, value = next(iter(ty.items()))
         if kind == 'var':
             return self.node(kind, value['name']) if scope is None else scope[value['name']]
-        if kind == 'integer':
-            return self.node(kind, _Integer.read(value['domain']))
         if kind == 'named':
             if len(value['args']) >= 65536:
                 _exhausted()
@@ -124,7 +123,22 @@ class FamilyBudget:
         if 'elem' in value:
             child = self.read(value['elem'], scope, depth + 1)
             return self.node(kind, value.get('count', value.get('writable')), (child,))
-        return self.node(kind, encode(value))
+        node = self.node(kind, _Integer.read(value['domain']) if kind == 'integer' else encode(value))
+        self.atoms[node] = ty
+        return node
+
+    def closed(self, ty):
+        """Encode a budgeted ground substitution for the checked-frame reader."""
+        if ty.kind == 'named':
+            return {'named': {'name': ty.value, 'args': list(map(self.closed, ty.args))}}
+        if ty.args:
+            data = {'elem': self.closed(ty.args[0])}
+            if ty.kind == 'view':
+                data['writable'] = ty.value
+            elif ty.kind in ('array', 'arrayPrefix'):
+                data['count'] = ty.value
+            return {ty.kind: data}
+        return self.atoms[ty] if ty.value is not None else ty.kind
 
     def substitute(self, bindings):
         """Memoize one simultaneous substitution across all pending calls."""

@@ -62,6 +62,10 @@ def _groups(calls, observers, excluded):
 _CLAIMS = ('associated', 'supplied', 'default')
 
 
+class _Check(NamedTuple):
+    index: int
+
+
 class _Projection(NamedTuple):
     observation: str
     inputs: tuple
@@ -129,11 +133,13 @@ class _Search:
             bounds = self.properties.setdefault(name, [])
             for limit, param in limits:
                 bounds.append((IntegerLimit.read(limit), param))
+        self.checks = dict(facts['checks'])
+        self.ground = defaultdict(list)
         self.faults = set(facts['faults'])
         self.risky = dict(facts['risky']) if facts['held'] else {}
         self.held = {(name, i): ts for name, i, ts in facts['held']}
         self.dispatch = selected_workers(reverse, self.methods)
-        self.active = self.needed | self.dispatch | selected_workers(reverse, self.properties)
+        self.active = self.needed | self.dispatch | selected_workers(reverse, self.properties.keys() | self.checks.keys())
         if self.held:
             self.active.update(self.risky)
         self.bodies = {}
@@ -220,6 +226,8 @@ class _Search:
                        if kind in ('integer', 'floating') or isinstance(kind, IntegerLimit)}
             for kind, param in properties:
                 add(key, kind, 'bound', (scope[param],))
+            for i, (_, params) in enumerate(self.checks.get(name, ())):
+                project(key, 'check', name, _Check(i), tuple(scope[p] for p in params))
             if name in self.storage:
                 roots = [self.budget.read(a['ty'], scope) for a in sig['args']]
                 roots.extend(self.budget.read(t, scope) for t in member['storageTypes'])
@@ -330,7 +338,7 @@ class _Search:
             # still check bounds on their original, possibly shared variables.
             _, mode, args = role
             if (not correlated and isinstance(mode, _Projection)
-                    and mode.observation not in ('bound', 'fault', 'resident')
+                    and mode.observation not in ('bound', 'fault', 'resident', 'check')
                     and any(t.open for t in args)):
                 role, = canonical((role,), (), (), self.budget)[0]
             if role not in state.sites:
@@ -355,7 +363,13 @@ class _Search:
         for (name, mode, types), site in pending:
             if mode in _CLAIMS:
                 continue
-            if mode == 'stored':
+            if isinstance(mode, _Check):
+                role = name, mode, types
+                if any(t.open for t in types):
+                    claims.append((role, site))
+                else:
+                    self.ground[role].append(state)
+            elif mode == 'stored':
                 observe(name, types, site)
             elif mode in ('body', 'call'):
                 sig = self.members[name]['signature']
@@ -427,7 +441,7 @@ class _Search:
         calls.extend(claims)
         for group in _groups(calls, observers, excluded):
             (name, mode, operands), site = group[0]
-            if mode in _CLAIMS:
+            if mode in _CLAIMS or isinstance(mode, _Check):
                 continue
             sig = self.members[name]['signature']
             arity = len(sig['params'])
@@ -471,7 +485,22 @@ class _Search:
                     tasks.append(((name, 'default', types), site))
                 alternatives.add(self.enter(tasks, *valid))
 
-    def run(self, roots, direct):
+    def settle(self, query, paths, failed):
+        requests, owners = [], []
+        for (name, test, types), states in self.ground.items():
+            if all(state in failed for state in states):
+                continue
+            goal, params = self.checks[name][test.index]
+            self.budget.charge(types)
+            requests.append((goal, list(zip(params, map(self.budget.closed, types), strict=True))))
+            owners.append(states)
+        if requests:
+            decisions = query('cleanup-checks', [paths, requests])
+            for states, allowed in zip(owners, decisions, strict=True):
+                if not allowed:
+                    yield from states
+
+    def run(self, roots, direct, query, paths):
         initial = set()
         for name in self.needed.intersection(roots):
             params = self.members[name]['signature']['params']
@@ -484,20 +513,33 @@ class _Search:
         # encountered before it. Reject a component only when its last choice
         # fails; a closed cycle of compatible applications is not a failure.
         users = defaultdict(list)
-        failed = set()
+        pending = []
         for state in self.queue:
             for choices in state.branches:
                 if not choices:
-                    failed.add(state)
+                    pending.append(state)
                 for child in choices:
                     users[child].append((state, choices))
-        pending = list(failed)
-        for child in pending:
-            for state, choices in users[child]:
-                choices.remove(child)
-                if not choices and state not in failed:
-                    failed.add(state)
-                    pending.append(state)
+
+        failed = set()
+
+        def reject():
+            while pending:
+                child = pending.pop()
+                if child in failed:
+                    continue
+                failed.add(child)
+                for state, choices in users[child]:
+                    choices.remove(child)
+                    if not choices:
+                        pending.append(state)
+
+        # A missing binding already rules out its entire path. Asking
+        # Core to specialize it would reject the other alternatives too.
+        reject()
+        if self.ground:
+            pending.extend(self.settle(query, paths, failed))
+            reject()
 
         reached = initial - failed
         pending = list(reached)
@@ -535,9 +577,10 @@ class CleanupCalls:
         members = {m['signature']['name']: m for header in headers for m in header['members']}
         storage = {n for n, m in members.items() if 'storageTypes' in m}
         if storage:
-            facts = query('cleanup', project.images.admission_paths(project.packages, full=True))
+            paths = project.images.admission_paths(project.packages, full=True)
+            facts = query('cleanup', paths)
             search = _Search(headers, project.call_index, records, hooks, members, storage, self.parents, facts)
-            search.run(roots, self.direct)
+            search.run(roots, self.direct, query, paths)
 
     def affected(self, changed):
         seeds = (site for hook in self.direct.keys() & changed for site in self.direct[hook])

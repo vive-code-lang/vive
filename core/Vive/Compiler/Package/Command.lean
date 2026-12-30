@@ -265,6 +265,7 @@ private def cleanupFacts (units : List Unit) : Result Json := do
   let mut calls := #[]
   let mut properties := #[]
   let mut limits := #[]
+  let mut checks := #[]
   let mut held := #[]
   for q in program.procs do
     let name := q.decl.name
@@ -277,15 +278,23 @@ private def cleanupFacts (units : List Unit) : Result Json := do
       sites.flatMap (fun s => s.uses q program ctx.method?) ++ (← Requirements.objectUses ctx q sites)
     let mut bounds := #[]
     let mut integers := #[]
+    let mut residual := #[]
     for u in uses do
       match u.goal with
       | .property k ty =>
         let some params := k.parameters program.records ty | throw (k.refusal ty)
         for param in params do bounds := bounds.push (k,param)
       | .integerLimit (.var param) limit => integers := integers.push (limit,param)
-      | _ => pure ()
+      | .bytePlain ty => residual := residual.push (u.goal,[ty])
+      | .sharedBank app _ | .isolated app | .workerSafe app | .restricted app _ =>
+        residual := residual.push (u.goal,app.types)
+      | .integerLimit .. | .binding .. | .disposeOnFault .. => pure ()
     if !bounds.isEmpty then properties := properties.push (name,bounds.toList.eraseDups)
     if !integers.isEmpty then limits := limits.push (name,integers.toList.eraseDups)
+    if !residual.isEmpty then
+      let tests := residual.toList.eraseDups.map fun (g,types) =>
+        (g,q.decl.params.filter fun n => types.any fun (t : Ty) => t.anyTerm (· == Ty.var n))
+      checks := checks.push (name,tests)
     -- Site order is the order of the published reachable call operands.
     let mut index := 0
     for s in sites do
@@ -296,7 +305,36 @@ private def cleanupFacts (units : List Unit) : Result Json := do
           held := held.push (Json.arr #[toJson name,toJson index,toJson residents.eraseDups])
       index := index + 1
   return Json.mkObj [("properties",toJson properties),("limits",toJson limits),
-    ("faults",toJson sources.direct),("risky",toJson calls),("held",toJson held)]
+    ("checks",toJson checks),("faults",toJson sources.direct),("risky",toJson calls),("held",toJson held)]
+
+/-- Only a complete substitution fixes padding, bank forwarding or a
+    worker's effect. Resolve those obligations together on the checked graph. -/
+private def cleanupChecks (units : List Unit)
+    (requests : List (Requirements.Predicate × List (String × Ty))) : Result Json := do
+  let p ← link units
+  let goals := requests.map fun (g,bs) => g.subst bs
+  let roots := goals.filterMap fun
+    | .isolated app | .workerSafe app | .restricted app _ => some app
+    | _ => none
+  let procs := p.proceduresByName
+  let banks := deferredIndex fun _ => BankEffects.index procs
+  let methods := p.methodReader roots.length
+  let policies := Thunk.mk fun _ => do
+    let selected ← methods.select roots.eraseDups
+    p.callPolicies (← p.indexedInstances procs methods selected)
+  let allowed := fun (effects : CallRestrictions) (app : ProcInstance) =>
+    effects.callEffect app.name app.types == .safe && !effects.external app.types
+  let results ← goals.mapM fun goal => do
+    match goal with
+    | .bytePlain t => return (ObjectShape.opening p.records (.view false t) .bytes).isOk
+    | .sharedBank app i => return (BankEffects.shared p.methods banks.get (app,i) (fun _ => false)).isOk
+    | .workerSafe app => return allowed (← policies.get).workers app
+    | .isolated app => return allowed (← policies.get).isolation app
+    | .restricted app policy =>
+      let limits ← policies.get
+      return allowed limits.workers app && (Effects.check ⟨p,procs,limits.isolation⟩ app policy).isOk
+    | _ => throw "unexpected cleanup condition"
+  return toJson results
 
 private def run (mode input output : String) (previous : Option SelectedPlan := none) : IO PUnit := do
   let data ← match mode with
@@ -328,6 +366,9 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
     | "cleanup" => do
       let paths : List String ← read input
       IO.ofExcept (cleanupFacts (← paths.mapM readImage))
+    | "cleanup-checks" => do
+      let (paths,goals) ← read input
+      IO.ofExcept (cleanupChecks (← (paths : List String).mapM readImage) goals)
     | "declarations" => do
       let paths : List String ← read input
       let units ← paths.mapM readImage
@@ -417,7 +458,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|discover|signature|contract|source-contract|refresh|cleanup|declarations|run|data-reads|data|inspect|inspect-edits|plan|loops|emit|emit-many REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|discover|signature|contract|source-contract|refresh|cleanup|cleanup-checks|declarations|run|data-reads|data|inspect|inspect-edits|plan|loops|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

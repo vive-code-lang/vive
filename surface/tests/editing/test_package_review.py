@@ -776,6 +776,51 @@ end
                             self.assertEqual(outcome.returncode, 1, outcome.stderr)
                             self.assertIn('has no implicit disposer', outcome.stderr)
 
+    def test_selected_byte_window_must_have_no_padding_or_restricted_bits(self):
+        self.check_open_storage('''pub record Pair<T> repr C small:u8 big:T
+method small<P>(out?:word) ok = out err =
+method large<P>(out?:word) ok = out err =
+method refined<P>(out?:word) ok = out err =
+fn safe():word => 9
+bind small<u8> safe
+bind large<word> safe
+bind refined<range<0,9>> safe
+fn project<T>(data:view<T>):word
+  let raw:bytes
+  view.open raw data 0 1 ?
+  drop raw
+  return 1
+pub fn packed<P>(data:view<Pair<P>>):word => project(data) +% small<P>() +% reserve<Grain,P>()
+pub fn padded<P>(data:view<Pair<P>>):word => project(data) +% large<P>() +% reserve<Spare,P>()
+pub fn partial<P>(data:view<P>):word => project(data) +% refined<P>() +% reserve<Spare,P>()
+''', 'Pair, packed, padded, partial', ['reserve', 'packed'])
+
+    def test_isolation_depends_on_the_selected_worker(self):
+        self.check_open_storage('''method small<P>(out?:word) ok = out err =
+method large<P>(out?:word) ok = out err =
+fn safe():word => 9
+bind small<i8> safe
+bind large<word> safe
+method either<P>(out?:word) ok = out err =
+bind either<i8> safe
+bind either<word> safe
+fn unsafe_leaf():word
+  note(1)
+  return 2
+fn pair<P,Q>():word => 2
+bind pair<word,word> unsafe_leaf
+fn step<P>():word => pair<P,word>()
+fn alone<P>():word
+  isolated invoke step<P>(x)?
+  return x
+pub fn allowed<P>():word => alone<P>() +% small<P>() +% reserve<Grain,P>()
+pub fn blocked<P>():word => alone<P>() +% large<P>() +% reserve<Spare,P>()
+fn inside<P>():word => small<P>()
+pub fn mixed<P>():word
+  isolated invoke inside<P>(x)?
+  return x +% either<P>() +% reserve<Grain,P>()
+''', 'allowed, blocked, mixed', ['reserve', 'allowed', 'mixed'])
+
     def test_integer_limits_apply_to_the_selected_body(self):
         # 128 is not an i8 operand. A refined u8 still accepts 128
         # in comparisons, but not as a stored value or a wrapping result.
