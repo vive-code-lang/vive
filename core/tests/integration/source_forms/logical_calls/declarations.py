@@ -1379,6 +1379,14 @@ bind relay<u8,u8> quiet
                 self.source.write_text(bad)
                 self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
 
+        # Do not erase the actuals when the recursive edge selects a
+        # nontrivial override. Its first result now follows the counter.
+        rebound = selected.replace("relay<word,word>", "relay<word,u8>").replace("step<u8,u8>", "step<u8,word>")
+        self.source.write_text(rebound)
+        subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
+        self.source.write_text(rebound.replace("=> n,n", "=> d,n"))
+        self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
+
     def test_worker_permission_does_not_expand_unrelated_requests(self):
         # Two transfers generate every permutation, but never reach a native slot.
         self.source.write_text("""opaque record Marker dispose via cleanup item:word

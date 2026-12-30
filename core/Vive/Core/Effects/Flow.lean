@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallSlots
 import Vive.Core.Effects.Identity
-import Vive.Core.CallEffects.Restrictions
-import Vive.Core.CallEffects.Sources
-import Vive.Core.Instantiation.Callees
+import Vive.Core.CallEffects
 import Vive.Core.IR.ExitMasks
 import Vive.Core.Parallel.Site
 
@@ -308,58 +306,70 @@ private def programFor (q : CheckedProc) (bindings : TypeBindings.Env)
     sites := sites.set! j.gate (.join j left right)
   return ⟨q,Slot.addresses d.slots.toArray,sites⟩
 
-/-- No dispatch, providers or events occur in this region. Start with no
-    returning paths. Each discovered exit adds a path or removes an origin
-    that no longer agrees across all paths. Only its callers need revisiting. -/
-private partial def recursiveTransfer (ctx : Context) (root : String) : Infer Flow := do
-  let key := fun name => ProcInstance.mk name []
+/-- Erase types only where the whole transfer is independent of dispatch.
+    Elsewhere keep the selected tuple, even for an isolated procedure. -/
+private def Context.transferKey (ctx : Context) (i : ProcInstance) : ProcInstance :=
+  if !i.types.isEmpty && !ctx.isolation.blocked.contains i.name && ctx.isolation.plainTransfer.get i.name
+  then {i with types := []} else i
+
+/-- Solve returning paths on selected, event-free bodies. An unrelated
+    override must neither exclude the selected cycle nor let different
+    selections share an origin. Start with no exits; each new path adds
+    an exit or removes information that no longer agrees. -/
+private partial def recursiveTransfer (ctx : Context) (root : ProcInstance) : Infer (Option Flow) := do
+  let methods := ctx.program.methodReader ctx.procs.size
+  let resolve := fun site => ctx.transferKey <$> methods.selectMethod site
   let memo ← get
-  let fresh := fun name => !(memo[key name]? matches some (.inferred ..))
-  let sites := fun name => ctx.procs[name]!.callSites
-  let names ← liftM <| Analysis.Reachable.reachableFromRoots [root] fun name => do
-    return (← sites name).filterMap fun (n,_) => if fresh n then some n else none
-  let mut callers : Std.HashMap String (List String) := {}
+  let fresh := fun i => !(memo[i]? matches some (.inferred ..))
+  let children := fun (i : ProcInstance) => do
+    let sites ← ctx.procs[i.name]!.calleesAt i.types
+    return (← sites.mapM resolve).filter fresh
+  let keys ← liftM <| Analysis.Reachable.reachableFromRoots [root] children
+  let mut callers : Std.HashMap ProcInstance (List ProcInstance) := {}
+  for i in keys do
+    let q := ctx.procs[i.name]!
+    if q.decl.nativeLeaf.isSome || q.code.any (·.nonblockingEffect?.isSome) then return none
+    for child in ← liftM (children i) do
+      callers := Analysis.prependRow callers (child,i)
   let empty : Flow := {yes := none, no := none}
-  for name in names do
-    for (n,_) in ← liftM (sites name) do
-      if fresh n then callers := Analysis.prependRow callers (n,name)
-  for name in names do
-    modify fun state => state.insert (key name) (.inferred empty [])
-  let read : String → Infer Flow := fun name => do
-    let some (.inferred flow _) := (← getThe Memo)[key name]? | unreachable!
+  for i in keys do
+    modify fun state => state.insert i (.inferred empty [])
+  let read : ProcInstance → Infer Flow := fun i => do
+    let some (.inferred flow _) := (← getThe Memo)[i]? | unreachable!
     pure flow
-  let mut pending := names.reverse
-  let mut queued := Std.HashSet.ofList names
+  let mut pending := keys.reverse
+  let mut queued := Std.HashSet.ofList keys
   repeat
-    let name :: rest := pending | break
+    let i :: rest := pending | break
     pending := rest
-    queued := queued.erase name
-    let p ← programFor ctx.procs[name]! [] (fun target => read target.name)
+    queued := queued.erase i
+    let q := ctx.procs[i.name]!
+    let p ← programFor q (q.decl.params.zip i.types) fun site => do read (← liftM (resolve site))
     let flow := p.summarize false p.states
-    let old ← read name
+    let old ← read i
     if flow.yes == old.yes && flow.no == old.no then continue
-    modify fun state => state.insert (key name) (.inferred flow [])
-    for n in callers[name]?.getD [] do
-      unless queued.contains n do
-        pending := n :: pending
-        queued := queued.insert n
-  read root
+    modify fun state => state.insert i (.inferred flow [])
+    for caller in callers[i]?.getD [] do
+      unless queued.contains caller do
+        pending := caller :: pending
+        queued := queued.insert caller
+  return some (← read root)
 
 private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInstance)
     (openBody := false) : Infer Flow := do
   let inst ← if openBody then pure request else liftM (ctx.program.selectMethod request)
-  -- Admission may already have absorbed the type arguments into a
-  -- concrete worker name. Its recursive exits still need solving.
-  let plain := fun _ : Unit => !openBody && !ctx.isolation.blocked.contains inst.name &&
-    ctx.isolation.plainTransfer.get inst.name
-  let key := if !inst.types.isEmpty && plain () then {inst with types := []} else inst
+  let key := if openBody then inst else ctx.transferKey inst
   match (← get)[key]? with
   | some (.inferred f _) => return f
   | some (.refused why) => throw why
   | some .active =>
-    if plain () then return ← recursiveTransfer ctx inst.name
     let d := (ctx.procs.get! inst.name).decl
-    if ctx.isolation.callEffect inst.name inst.types == .safe then return unknown d d.requiredReadOnly
+    let verdict := if openBody then ctx.isolation.callEffect inst.name inst.types
+      else ctx.isolation.writtenEffect ctx.program ctx.procs .isolated inst
+    if verdict == .safe then
+      unless openBody do
+        if let some flow ← recursiveTransfer ctx key then return flow
+      return unknown d d.requiredReadOnly
     throw s!"recursive effects of '{d.sourceName}' are unresolved"
   | none => pure ()
   let q := ctx.procs.get! inst.name
