@@ -7,6 +7,7 @@ import Vive.Core.Check.BankEffects
 import Vive.Core.CallEffects
 import Vive.Core.CallEffects.Diagnostic
 import Vive.Core.Effects.Policy
+import Vive.Core.TypeGrowth
 
 /-! Propagate each residual requirement to its callers under the call's type substitution.
     An explanation names the direct operation or forwarding call in that procedure. -/
@@ -19,6 +20,20 @@ structure Graph where
   roots : List Fact := []
   callers : Std.HashMap String (List Call) := {}
 
+/-- A method obligation crossing a recursive edge can denote a whole
+    orbit of type tuples. Identify the ordinary call groups lazily; a
+    program without open method obligations needs no component index. -/
+private def recursiveEdges (p : Checked) : String → String → Bool := Id.run do
+  let rows := p.procs.toArray
+  let ids := Std.HashMap.ofList (p.procs.map (·.decl.name) |>.zipIdx)
+  let calls := rows.map fun q =>
+    (q.callSites.toOption.getD []).filterMap fun (name,_) => ids[name]?
+  let groups := TypeGrowth.labels rows.size (Vive.ControlFlow.components? calls).get!
+  return fun caller callee =>
+    match ids[caller]?,ids[callee]? with
+    | some a, some b => groups[a]! == groups[b]!
+    | _, _ => false
+
 structure Context where
   program : Checked
   faults : CallRestrictions
@@ -30,13 +45,14 @@ structure Context where
   disposal : TypeQuery (Ty.dropParams program.records)
   objectParams : TypeQuery (ObjectShape.parametersOf program.records)
   methods : Thunk (MethodIndex program.methods)
+  recursive : Thunk (String → String → Bool)
 
 def Context.ofProgram (p : Checked) (faults : CallRestrictions) (workers : Option CallRestrictions) : Context :=
   let procs := p.proceduresByName
   ⟨p, faults, Thunk.mk (fun _ => p.callRestrictions (faults.instances.map Prod.fst) .isolated),
     workers, procs, Thunk.mk (fun _ => BankEffects.index procs), ObjectShape.instances? p.records,
     TypeQuery.nominals p.records (Ty.dropParams p.records), ObjectShape.parameterQuery p.records,
-    deferredIndex fun _ => p.methods.index faults.instances.length⟩
+    deferredIndex (fun _ => p.methods.index faults.instances.length), deferredIndex fun _ => recursiveEdges p⟩
 
 abbrev Context.method? (ctx : Context) (name : String) := ctx.methods.get.read.lookup name
 
@@ -65,6 +81,16 @@ private def Context.sourceName (ctx : Context) (name : String) : String :=
 private def Context.describe (ctx : Context) : Origin → String
   | .call name => (Origin.call (ctx.sourceName name)).describe
   | op => op.describe
+
+/-- An executable instance already has a checked callee closure. For a
+    deferred recursive application outside it, resolve actual bindings
+    before discharging the selected-call obligation. -/
+private def Context.checkBindings (ctx : Context) (app : ProcInstance) : Result Unit := do
+  let first ← ctx.program.selectMethod app
+  if ctx.faults.selected.contains first then return
+  let next := fun (i : ProcInstance) =>
+    if ctx.faults.selected.contains i then .ok [] else ctx.program.indexedCallees ctx.procs i
+  discard <| Analysis.Reachable.extendFromRoots [first] next {}
 
 def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact) := do
   let program := ctx.program
@@ -139,8 +165,16 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     if ctx.methods.get.read.target? app.name app.types |>.isSome then return []
     -- A generic library can be linked to a policy supplied by its concrete client.
     if ctx.isConcrete procedure then
-      discard <| (program.selectMethod app).mapError fun e => s!"{use.location}: {e}"
+      (ctx.checkBindings app).mapError fun e => s!"{use.location}: {e}"
       return []
+    -- Retain the direct binding, but express a recursive substitution
+    -- as a check on the enclosing application. Its body is mandatory;
+    -- do not list every permutation as an independent method contract.
+    if let .call via := use.origin then
+      if !app.types.all TypeGrowth.isGround && ctx.recursive.get procedure via then
+        let some q := ctx.procs[procedure]? | return [fact use.goal]
+        let self := ProcInstance.mk procedure (q.decl.params.map Ty.var)
+        return [⟨procedure,{use with goal := .binding self, selectedBodies := [self]}⟩]
     return [fact use.goal]
 
 /-- Normalized direct uses and generic calls in one checked body. -/

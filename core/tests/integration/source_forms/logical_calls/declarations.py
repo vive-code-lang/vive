@@ -1181,6 +1181,61 @@ end
         self.source.write_text(self.source.read_text().replace("step<word,Marker", "step<u8,Marker"))
         self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
 
+    def test_recursive_method_retains_the_binding_after_a_swap(self):
+        program = """record Plain derive copy forget
+method pick<R,A,B>(out?:word) ok = out err =
+fn exact():word => 7
+bind pick<Plain,word,u8> exact
+pub fn rotate<R,A,B>(n:word):word
+  if n == 0 return pick<R,A,B>()
+  return rotate<R,B,A>(n - 1)
+"""
+        self.source.write_text(program)
+        subprocess.run([VIVE, "check", self.source], check=True)
+        client = "pub fn caller():word => rotate<Plain,word,u8>(1)\n"
+        self.source.write_text(program + client)
+        self.assert_rejected([VIVE, "check", self.source], "no implementation for 'pick<Plain,u8,word>'")
+        self.source.write_text(program + "bind pick<Plain,u8,word> exact\n" + client)
+        result = subprocess.check_output([VIVE, "run", self.source, "caller"])
+        self.assertEqual(json.loads(result), {"status": "ok", "result": 7})
+
+    def test_worker_permission_projects_invariant_and_equal_dispatch_keys(self):
+        program = """record Plain derive copy forget
+opaque record Marker dispose via close item:word
+fn close(x:word)
+  return
+fn query<X,Y>():word
+  using cells := slots.init<Y>(1)
+  return 7
+fn exact():word => 2
+bind query<word,Marker> exact
+method pick<R,A,B,C,D,E,F,G,H,I,J,K,L>(out?:word) ok = out err =
+fn idle<A,B,C,D,E,F,G,H,I,J,K,L>():word => 1
+bind pick<Plain,_,_,_,_,_,_,_,_,_,_,_,_> idle
+fn wide<T,A,B,C,D,E,F,G,H,I,J,K,L>():word => query<T,Marker>()
+bind wide<word,word,word,word,word,word,word,word,word,word,word,word,word> exact
+fn step<R,T,A,B,C,D,E,F,G,H,I,J,K,L>(n:word):word
+  if n == 0 return pick<R,A,B,C,D,E,F,G,H,I,J,K,L>() +% wide<T,A,B,C,D,E,F,G,H,I,J,K,L>()
+  return step<R,T,B,C,D,E,F,G,H,I,J,K,L,A>(n - 1) +% step<R,T,B,A,C,D,E,F,G,H,I,J,K,L>(n - 1)
+pub proc caller in n:word answer?:word ok answer err -
+  set answer 1
+  drop n
+  return ok
+dormant:
+  call.isolated step<Plain,word,{types}> n answer ?
+  return ok
+end
+"""
+        for types in (",".join(["word"] * 12), "Marker,word,i8,u8,i16,u16,i32,u32,i64,f32,f64,bool"):
+            self.source.write_text(program.format(types=types))
+            subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
+            rejected = program.replace("step<Plain,word,", "step<Plain,u8,")
+            self.source.write_text(rejected.format(types=types))
+            self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
+        # The first tuple is exempt. A rotation must still check the default.
+        self.source.write_text((rejected + "bind wide<u8,{types}> exact\n").format(types=types))
+        self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
+
     def test_permit_reuses_plain_transfers_but_keeps_dispatch_and_resource_identity(self):
         program = """extern c threadsafe fn tick(id:word) -> value:word = tick_word effect sync@id
 method pick<P>(out?:word) ok = out err =

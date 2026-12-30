@@ -90,7 +90,7 @@ private def project (workers : List CheckedProc) (methods : MethodLookup) (possi
 private structure Choices where
   variableCalls : Std.HashSet String
   constants : Std.HashSet String
-  carries : String → List Ty → Bool
+  projected : String → List Ty → List Ty
   children : Std.HashMap String (List String × List (String × List Ty))
 
 /-- An exact override can interrupt parameter flow. Record which
@@ -115,36 +115,52 @@ private def choices (workers : List CheckedProc) (bindings : MethodTable)
       edges := (n,name) :: edges
       if carries name ts then sources := n :: sources
   return ⟨Dependents.members edges (Methods.choices bindings),
-          Dependents.members edges sources,carries,children⟩
+          Dependents.members edges sources,possible.get,children⟩
 
 /-- A native argument matters only if that position can feed storage.
     Other parameters, even those of a stored sibling, are not a reason
     to specialize recursive permutations. -/
-private def Choices.relevant (routes : Choices) (i : ProcInstance) :=
-  routes.constants.contains i.name || routes.carries i.name i.types
+private def Choices.relevant (routes : Choices) (native : Ty → Bool) (i : ProcInstance) :=
+  routes.constants.contains i.name || (i.types.any native && (routes.projected i.name i.types).any native)
+
+private def Choices.params (routes : Choices) (n : String) :=
+  (routes.children[n]?.map Prod.fst).getD []
+
+private def Choices.sites (routes : Choices) (n : String) :=
+  if routes.variableCalls.contains n then (routes.children[n]?.map Prod.snd).getD [] else []
+
+/-- An exact override erases all type arguments. If the remaining body
+    cannot store an input or introduce a native constant, even before
+    resolving competing overrides, no permutation of this site matters.
+    An unresolved receiver or a possibly stored input requires replay. -/
+private def Choices.needed (routes : Choices) (methods : MethodLookup) (native : Ty → Bool)
+    (site : ProcInstance) : Bool := Id.run do
+  if site.types.all TypeGrowth.isGround then return true
+  let follow : ProcInstance → Result (List ProcInstance) := fun i => do
+    let worker ← match methods.choice i ProcedureBindings.receiverTarget? with
+      | .exact _ => return []
+      | .missing => throw "unresolved receiver"
+      | .forward w => pure w
+      | .original => pure i
+    if (routes.projected worker.name worker.types).any (fun t => native t || !TypeGrowth.isGround t) then
+      throw "possible storage argument"
+    return if routes.constants.contains worker.name then [worker] else []
+  let .ok roots := follow site | return true
+  if roots.isEmpty then return false
+  let result := invariantInputs roots routes.params fun n env =>
+    (routes.sites n).flatMapM fun (name,ts) => follow (.ofCall name ts env)
+  return !result.isOk
 
 /-- Replay only a narrowed dispatch path. A fixed subtree already
     projects its relevant formals; no concrete walk is needed there.
     Never enter unrelated calls just because a generic has an override. -/
 private def selected (routes : Choices) (methods : MethodLookup) (native : Ty → Bool)
     (fixed : String → List Ty → List Ty) (root : ProcInstance) : List Ty :=
-  let params := fun n => (routes.children[n]?.map Prod.fst).getD []
-  let calls := fun n => if routes.variableCalls.contains n then
-      (routes.children[n]?.map Prod.snd).getD [] else []
-  let start : Std.HashSet ProcInstance × List Ty := ({},[])
-  let result := Analysis.Worklist.run [root] start fun i rest (seen,_) => do
-    if seen.contains i then return (rest,(seen,[]))
-    -- One actual slot suffices to exclude the worker. Do not expand
-    -- the rest of a recursive frontier after finding that witness.
-    if let some t := (fixed i.name i.types).find? native then return ([],(seen,[t]))
-    unless routes.variableCalls.contains i.name do return (rest,(seen,[]))
-    let sites ← dispatchFrontier methods i params (fun n => .ok (calls n))
-    let children := sites.filterMap fun request => do
-      let child ← application methods false request
-      guard (routes.relevant child)
-      return child
-    return (children ++ rest,(seen.insert i,[]))
-  (result.toOption.map Prod.snd).getD []
+  let select := fun request => (application methods false request).filter (routes.relevant native)
+  let result := firstDispatch? methods root routes.params (fun n => .ok (routes.sites n))
+    (routes.needed methods native) (fun i => .ok (select i))
+    (fun i => (fixed i.name i.types).find? native)
+  result.toOption.join.toList
 
 def index (records : List Record) (workers : List CheckedProc) (bindings : MethodTable) : Index :=
   let providers := resolve records
@@ -158,7 +174,7 @@ def index (records : List Record) (workers : List CheckedProc) (bindings : Metho
     let args := fixed.get n ts
     if bindings.isEmpty || args.any native || !ts.all TypeGrowth.isGround then return args
     let some root := application methods false ⟨n,ts⟩ | return []
-    unless routes.get.variableCalls.contains root.name && routes.get.relevant root do return args
+    unless routes.get.variableCalls.contains root.name && routes.get.relevant native root do return args
     return selected routes.get methods native fixed.get root
   ⟨providers,inputs,pending⟩
 
