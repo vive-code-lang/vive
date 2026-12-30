@@ -65,7 +65,7 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `497019f433bf6d5e9584361616f46ee9ac6cb2cd`, draft 523 / contract 535; reviewed source `c517144bc5`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52662482796), [source coverage](https://github.com/vive-code-lang/vive/actions/runs/52662499167) and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
+| Preview | `c589e58d144ac9331048078e12f97ab13ddab6af`, draft 523 / contract 535; reviewed source `909aaca607`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52674629238), [source coverage](https://github.com/vive-code-lang/vive/actions/runs/52674640847) and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
 | Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) on the earlier `89395ec095` Linux x86-64 wheel installed offline. | **VERIFIED locally on that revision only**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Release repairs use the dedicated `vive-repair28` worktree. The original `vive` at `c2e0c89101` and `vive-count-four` at `725f6afbb8` are historical controls. | Preserve other worktrees and unowned changes. Verify the intended branch and upstream before landing. |
@@ -91,10 +91,11 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
 - [Draft changes](docs/spec/CHANGES.md) and [migration choices](docs/migration.md):
   explicit signed members, mode names, discarded worker selection and
   indentation. Keep automatic fixes limited to compiler-identified sites.
-- [Local qualification through `c517144bc5`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8207333239)
-  passed 73 paired draft cases, 55 source tests, 14 package signature and
-  51 SDK tests. Normal and optimized migration reports matched. These are
-  checkout results, not replacement wheel or hosted evidence.
+- [Local qualification through `909aaca607`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8209181152)
+  passed 92 paired draft cases (63 accepted and 29 expected diagnostics),
+  60 source tests, 14 package signature and 51 SDK tests. Normal and optimized
+  migration reports matched. The 21 proof targets and both rendered readers
+  passed. These are checkout results, not replacement wheel or hosted evidence.
   Check the effect of the selected worker, not just the discarded value.
   A sibling field can supply a width without fixing the worker. Distinguish
   precision selection from conversion of an already evaluated number.
@@ -184,7 +185,12 @@ Later reviews withdrew `5cd0fa8e26` and `d081d31233`, including over
 and [independent product fields](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8205428356).
 `b46e23f4bb` was [withdrawn](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8205897884)
 after changing only an inactive width changed the active worker's fee.
-None of those wheel runs qualify a preview. Require four new
+The [conditional-array review](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8208147576)
+withdrew `497019f433`. Both hosted runs were cancelled. The replacement
+also repairs [receiver resolution](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8208792138)
+through captured indices, shared formals and opened fields. Preserve the
+opening for delayed yields but not for the next statement outside it.
+None of those withdrawn wheel runs qualify a preview. Require four new
 independent decisions against the exact replacement, including an assessment
 of both hosts' build and native observations.
 The [historical placement replay](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8175365656)
@@ -198,7 +204,7 @@ reviewer or a recorded deferral when the decision owner is unavailable.
 ## 7. First action and roadmap
 
 **First action: evaluate the [#520](https://github.com/vive-code-lang/vive/issues/520)
-release checks and independent decisions on `497019f433`, not moving main.**
+release checks and independent decisions on `c589e58d14`, not moving main.**
 Before publishing, recheck the draft target and all four asset hashes.
 After approval and publication, verify the tag and repeat the
 [release checks](docs/spec/CPU.md#release-checks) on fresh downloads.
