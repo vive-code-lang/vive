@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `864e8da0a75e8d3b717863c5bb7c6a94c4b70cb3`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a5b8461823ff7e1c60a6a2492d56481ca255028e`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3151,6 +3151,13 @@ bound for `relay` on the strength of that binding. Check `relay<word>`
 and `relay<u8>` separately. Apply the same selection when inspecting a
 call or checking a written permission in an unreachable block.
 
+A helper can introduce a native argument even if the caller supplies
+only a plain receiver. For example, `pick<R,Grain>` can select
+`reserve<Grain>` for one `R` and a worker that stores no `Grain`
+for another. Follow the argument that reaches storage. If only `Y`
+reaches a slot in `query<X,Y>`, changing `X` matters only when it
+selects a different implementation.
+
 The callback of `shared_with` must also be isolated. Both ordinary exits release the lock and preserve edits. To synchronize with a host while holding a lock, use an explicit guard. A separate opt-in checks lock order.
 
 A restricted call sets an upper bound on interactions. Framed Surface uses `permit[write@store.file,sync@store.file] invoke log.execute(store,view,req,response,n)`. Core uses `call.permit[write@0.file,sync@0.file]` before the callee and actuals. Each entry names an effect, an input and optionally a field path. A path covers its descendants. The checker follows selected methods, callbacks and both exits. Unknown resources or effects do not meet a bound. The callee must also be worker-safe. See the [store guard](../../examples/durable-kv/service/server.vive).
@@ -6222,10 +6229,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/864e8da0a75e8d3b717863c5bb7c6a94c4b70cb3/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/a5b8461823ff7e1c60a6a2492d56481ca255028e/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 864e8da0a75e8d3b717863c5bb7c6a94c4b70cb3:core/Vive/Core/Check.lean
+git show a5b8461823ff7e1c60a6a2492d56481ca255028e:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

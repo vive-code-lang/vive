@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `864e8da0a75e8d3b717863c5bb7c6a94c4b70cb3`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a5b8461823ff7e1c60a6a2492d56481ca255028e`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -3104,8 +3104,11 @@ link `V` and `W` merely because both accept the same integer literals.
 The link can pass through a field. Supplying `Pair<V,Cell<V>>` to
 the same `split` makes the second result `Cell<T>`. If a retained
 `Cell<u8>` fixes that field, the first result is computed with `u8`
-even when discarded. With `Pair<V,Cell<W>>`, that field fixes only
-`W`. Pin `V` separately if it would depend on a discarded peer.
+even when its discarded position also receives a `word` from another
+arm. Widen only after the call. With `Pair<V,Cell<W>>`, that field
+fixes only `W`. Pin `V` separately if it would depend on a discarded
+peer. For example, `separate<word>(edit paid)` can fix `V` and leave
+`W` for the retained result.
 
 A scalar expression can fix the workers in that expression before
 its result widens. It does not settle a worker in a different field

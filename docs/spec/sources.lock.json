@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "864e8da0a75e8d3b717863c5bb7c6a94c4b70cb3",
+  "reviewed_commit": "a5b8461823ff7e1c60a6a2492d56481ca255028e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Review nested input equations and selected storage promises across package declarations, call inspection and dormant guards.",
+  "review_reason": "Trace native storage through symbolic receivers and retain fixed or shared input fields when emitting widened scalar results.",
   "paths": [
     ".github/workflows/",
     "Makefile",

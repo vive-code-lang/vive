@@ -80,8 +80,10 @@ does block it. Check the worker actually selected by the client.
 The same distinction applies to `send<Grain,T>` while `T` is open.
 If only `send<Grain,word>` bypasses storage, do not rely on an
 isolation promise from a wrapper that accepts any `T`. Check the
-specific application, including through a reexport. The absence of
-a published effect bound does not mean the effect list is empty.
+specific application, including through a reexport. A plain receiver
+can still select storage for a native argument introduced inside a
+helper. The absence of a published effect bound does not mean the
+effect list is empty.
 A change to these permissions alone can place a helper in
 `changed_workers`. Check for the disposer itself before attributing
 the change to cleanup.
