@@ -1236,6 +1236,48 @@ end
         self.source.write_text((rejected + "bind wide<u8,{types}> exact\n").format(types=types))
         self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
 
+    def test_worker_permission_checks_exact_overrides_as_one_tuple(self):
+        program = """extern c fn tick() -> value:word = tick_word effect pure
+fn wide<A,B,C,D,E,F,G,H,I,J,K,L>():word => 1
+fn external():word => tick()
+bind wide<{key}> external
+fn step<A,B,C,D,E,F,G,H,I,J,K,L>(n:word):word
+  if n == 0 return wide<A,B,C,D,E,F,G,H,I,J,K,L>()
+  return step<B,C,D,E,F,G,H,I,J,K,L,A>(n - 1) +% step<B,A,C,D,E,F,G,H,I,J,K,L>(n - 1)
+fn relay<A,B,C,D,E,F,G,H,I,J,K,L>():word => step<A,B,C,D,E,F,G,H,I,J,K,L>(1)
+pub proc caller in out?:word ok out err -
+  set out 1
+  return ok
+dormant:
+  call relay<{args}> out ?
+  return ok
+end
+"""
+        key = ",".join(["word"] * 12)
+        distinct = ["word", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "f32", "f64", "bool", "range<0,9>"]
+        args = ",".join(distinct)
+        # Every position can receive word, but not all at the same time.
+        words = ",".join(["word"] * 11)
+        for actual, override, safe in (
+                (args, key, True), (key, key, False),
+                ("u8," + words, words + ",u8", False),
+                (args, args.replace("i8", "word"), True),
+                (args, ",".join(reversed(distinct)), False)):
+            code = program.format(args=actual, key=override)
+            self.source.write_text(code)
+            line = code.splitlines().index(f"  call relay<{actual}> out ?") + 1
+            point = json.loads(subprocess.check_output(
+                [VIVE, "inspect", self.source, "caller", f"line:{line}"], timeout=5))
+            site, = [s for s in point["sites"] if s["call"]]
+            self.assertFalse(site["reachable"])
+            for field in ("workerSafe", "isolated"):
+                self.assertIs(site["call"]["effects"][field], safe)
+            self.source.write_text(code.replace("call relay", "call.isolated relay"))
+            if safe:
+                subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
+            else:
+                self.assert_rejected([VIVE, "check", self.source], "isolated call")
+
     def test_permit_reuses_plain_transfers_but_keeps_dispatch_and_resource_identity(self):
         program = """extern c threadsafe fn tick(id:word) -> value:word = tick_word effect sync@id
 method pick<P>(out?:word) ok = out err =

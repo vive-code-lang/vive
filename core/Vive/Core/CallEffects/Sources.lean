@@ -157,9 +157,12 @@ private def Choices.needed (routes : Choices) (methods : MethodLookup) (native :
 private def selected (routes : Choices) (methods : MethodLookup) (native : Ty → Bool)
     (fixed : String → List Ty → List Ty) (root : ProcInstance) : List Ty :=
   let select := fun request => (application methods false request).filter (routes.relevant native)
-  let result := firstDispatch? methods root routes.params (fun n => .ok (routes.sites n))
-    (routes.needed methods native) (fun i => .ok (select i))
-    (fun i => (fixed i.name i.types).find? native)
+  let result := firstDispatch? methods root {
+    params := routes.params
+    calls := fun n => .ok (routes.sites n)
+    needed := routes.needed methods native
+    select := fun i => .ok (select i)
+    witness := fun i => (fixed i.name i.types).find? native }
   result.toOption.join.toList
 
 def index (records : List Record) (workers : List CheckedProc) (bindings : MethodTable) : Index :=

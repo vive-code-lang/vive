@@ -88,8 +88,11 @@ def CallRestrictions.writtenEffect (r : CallRestrictions) (program : Checked)
     let .forward w := methods.choice i ProcedureBindings.receiverTarget? | return false
     return procs[w.name]?.any (!·.decl.bounds.isEmpty)
   let .ok target := program.selectMethod app | return .conditional
-  match CallPolicy.firstDispatch? methods target params calls needed
-      (fun i => (program.selectMethod i).map some) (fun _ => none) issue with
+  let safeDefault := fun name => (issue name).isNone && (calls name).toOption.any fun sites =>
+    sites.all fun (n,ts) => !needed ⟨n,ts⟩
+  match CallPolicy.firstDispatch? methods target {
+      params, calls, needed, issue, safeDefault
+      select := fun i => (program.selectMethod i).map some } with
   | .ok none => return .safe
   | .ok (some _) => return .excluded
   | .error _ => return .conditional

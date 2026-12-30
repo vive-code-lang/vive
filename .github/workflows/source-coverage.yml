@@ -89,6 +89,7 @@ jobs:
             declarations.Declarations.test_worker_permission_skips_dormant_dispatch_without_storage \
             declarations.Declarations.test_recursive_method_retains_the_binding_after_a_swap \
             declarations.Declarations.test_worker_permission_projects_invariant_and_equal_dispatch_keys \
+            declarations.Declarations.test_worker_permission_checks_exact_overrides_as_one_tuple \
             declarations.Declarations.test_worker_permission_does_not_expand_unrelated_requests \
             declarations.Declarations.test_permit_reuses_plain_transfers_but_keeps_dispatch_and_resource_identity \
             declarations.Declarations.test_permit_tracks_recursive_result_origins_after_permuting_types \
