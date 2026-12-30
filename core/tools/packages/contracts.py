@@ -72,9 +72,9 @@ def selection_inputs(image):
     for m in image["members"]:
         frame = m["signature"]
         name = frame["name"]
-        # A recursive selected call can keep the same compact obligation
-        # while a new backedge requires a different method application.
-        deferred = any(u["selectedBodies"] and "binding" in u["goal"] for u in m["requirements"])
+        # Even an unguarded method can select a helper only after the
+        # caller supplies its receiver. Its body contributes to the pin.
+        deferred = any("binding" in u["goal"] for u in m["requirements"])
         if m["abi"]["grants"] or "storageTypes" in m or deferred:
             workers.append(name)
         # Keep the declared callback frame even after redirecting its calls.
@@ -102,7 +102,7 @@ def selection_inputs(image):
 
 def selection_index(images, pkg):
     """Avoid decoding an unchanged dependency's physical frames to replay a pin."""
-    return images.store.derive("review-inputs", pkg.key, "header", lambda: selection_inputs(images.header(pkg)))
+    return images.store.derive("review-selection", pkg.key, "header", lambda: selection_inputs(images.header(pkg)))
 
 
 def selection_paths(indices):

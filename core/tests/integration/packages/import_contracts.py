@@ -2174,11 +2174,16 @@ bind leaf<Plain,word,u8> exact""")
         "bind leaf<Plain,word,u8> exact\n", "")
     leaf = "leaf<R,A,B>():word => 7"
     requires_pick = "leaf<R,A,B>():word => pick<R,A,B>()"
+    # No default guard or recursive self-duty tells the facade that
+    # the selected helper changed. Its original selector is unchanged.
+    unguarded = only_relay.replace("bind leaf<Plain,word,u8> exact\n", "").replace(
+        leaf, requires_pick).replace("leaf<R,X,B>()", "leaf<R,A,B>()")
     cases = [
         (source, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
         (receiver, "return pick<R,A,B>", "return pick<R,B,A>", 7),
         (routes, leaf, requires_pick, 14),
         (only_relay, leaf, requires_pick, 14),
+        (unguarded, "=> leaf<R,A,B>()", "=> leaf<R,X,B>()", 14),
         (open_relay, leaf, requires_pick, 14),
         (shared, leaf, "leaf<R,A,B>():word => pick<R,B,A>()", 14),
         (direct, "if n == 0 return pick<R,A,B>", "if n == 0 return pick<R,B,A>", 21),
