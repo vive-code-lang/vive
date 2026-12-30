@@ -34,8 +34,17 @@ to `u32` also changes a caller of `width<Cell>()`. Inspect
 `changed_workers` even when `changed_steps` is empty.
 A reexport can also depend on a private disposer. If `forward<T>`
 calls `reserve<Grain,T>` and that worker owns `slots<Grain>`, review
-changes to the disposer of `Grain` even while `T` is open. This is a
-checked dependency, not evidence that an empty store ran the disposer.
+changes to the disposer of `Grain` even while `T` is open.
+The same applies if `choose<P,Grain,word>` can select `reserve`
+when the caller supplies `P`. An exact binding that bypasses `reserve`
+does not add that storage dependency. These are checked dependencies,
+not evidence that an empty store ran a disposer.
+
+A recursive implementation can require a different associated type
+at each level of an unknown receiver. If inferring those implementations
+requires more than 65,536 type nodes or 128 levels of nesting, review
+stops rather than returning a partial list. Narrow the receiver or
+review the implementation separately.
 
 A difference returns status 1
 and blocks application; rejection or stale inputs return

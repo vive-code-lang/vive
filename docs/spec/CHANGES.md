@@ -12728,3 +12728,5 @@ Interface review at `c517144bc5bd72597f0e49d6e4ed5242923efa2b`: Review worker se
 Interface review at `909aaca60751e2e84d7eee92f934302ccf53b8c3`: Check discarded workers before conditional array storage, aggregate loan comparison and bounded arithmetic. Review captured indices, shared formals, exposed children and delayed arm projection scope in both readers. No Core language, ABI or package format change.
 
 Interface review at `40e70e4d2aaa80056e3cd84a6d2cc9628c5775eb`: Review the selected roles, labels and paths of forwarded operands in both readers, including private fragment suppliers and exposed fields. Compare the bodies of selected generic storage disposers across reexports. No Core language, ABI or package format change.
+
+Interface review at `4456910fe24c62de18144e7e942573c6fd9e22fc`: Resolve detached scalar loans and descriptor properties like written product fields. Include compatible open-policy implementations and exact overrides when comparing private cleanup workers. No Core language, ABI or package format change.
