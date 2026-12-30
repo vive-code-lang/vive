@@ -666,6 +666,56 @@ pub fn bounded<P:integer>():word => choose<P,Spare,word>()
 pub fn selected<P>():word => choose<P,Spare,word>()
 ''', 'Choice, forward, bounded, selected', ['reserve', 'choose', 'selected'], worker='discard')
 
+    def test_only_selected_bodies_require_inferred_keys(self):
+        # Ticket can select reserve but cannot satisfy ref.hash. Both
+        # policies can skip the hash for a client record, even if the
+        # supplier had no registrations when it published relay.
+        self.check_open_storage('''pub resource Ticket id:word
+pub record Rate amount:word derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Ticket,_,_> reserve
+fn bypass():word => 1
+bind choose<word,Grain,word> bypass
+bind choose<word,Spare,word> bypass
+fn key<P>(p:&P):word
+  let h:word
+  ref.hash(h, p)
+  return h
+pub policy fn fee<R,P>(p:&P):word => key<P>(p)
+pub policy fn price<R,P>(p:&P):word => key<P>(p)
+fn cap(p:&word):word => 1
+bind price<Rate,word> cap
+fn relay<R,P>(p:&P):word => fee<R,P>(p)
+pub fn first<R,P>(p:&P):word => relay<R,P>(p) +% choose<P,Grain,word>()
+pub fn second<R,P>(p:&P):word => choose<P,Grain,word>() +% price<R,P>(p)
+pub fn blocked<P>(p:&P):word
+  let h:word
+  ref.hash(h, p)
+  return h +% choose<P,Spare,word>()
+pub fn indirect<P>(p:&P):word => choose<P,Spare,word>() +% key<P>(p)
+''', 'Ticket, fee, price, first, second, blocked, indirect', ['reserve', 'choose', 'first', 'second'])
+
+        client = self.work / 'client'
+        client.mkdir()
+        for dependency in ('"../new"', '{artifact="../new/shop.vpkg"}'):
+            (client / 'vive.toml').write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
+                                              f'[dependencies]\nshop={dependency}\n')
+            for override in (False, True):
+                bindings = 'bind fee<Buyer,Ticket> cost\nbind price<Buyer,Ticket> cost\n' if override else ''
+                (client / 'lib.vive').write_text('''import shop (Ticket, fee, price, first, second)
+record Buyer derive copy forget
+fn cost(p:&Ticket):word => 1
+''' + bindings + '''pub fn buy(p:&Ticket):word => first<Buyer,Ticket>(p) +% second<Buyer,Ticket>(p)
+''')
+                with self.subTest(dependency=dependency, override=override):
+                    if override:
+                        self.driver('check', 'cache', root=client)
+                    else:
+                        with self.assertRaises(subprocess.CalledProcessError) as err:
+                            subprocess.check_output([ROOT / 'vive', 'package', 'check', client, '--cache',
+                                                     self.work / 'cache'], stderr=subprocess.STDOUT)
+                        self.assertIn(b'does not satisfy the key bound', err.exception.output)
+
     def test_open_receiver_cannot_escape_both_float_overrides(self):
         # No floating receiver can reach the default's Grain storage.
         # The Spare default still has a legal double-precision caller.

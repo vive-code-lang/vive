@@ -179,8 +179,78 @@ def associated_bindings(claims, budget):
     return _solve(left, right, budget) if left else {}
 
 
+def _fields(kind, record):
+    """Fields required by Core.Property.step, or None for a rejected product."""
+    fields = record['fields']
+    if kind in ('key', 'order'):
+        if record['cases']:
+            return None
+        projection = [f for f in fields if f['isOrderField']]
+        if projection:
+            return projection if kind == 'order' else None
+        if record['isResource'] or record['isHostOwned']:
+            return None
+    elif kind == 'dispose':
+        if record['isResource']:
+            return None
+        if record['isHostOwned']:
+            return () if record['hostBinding'] else None
+    elif kind == 'cObject':
+        if not record['reprC'] or record['isHostOwned'] or record['cases']:
+            return None
+    elif record['isHostOwned'] or record['anchor'] or record['pairedFields']:
+        return None
+    elif kind in ('duplicate', 'forget'):
+        if record['isResource'] or kind not in record['derives']:
+            return None
+    else:
+        sharing = kind == 'sharedElement'
+        explicit = 'share' in record['derives'] if sharing else record['mobile']
+        if not explicit and (record['isPrivate'] or record['isResource']):
+            return None
+        if record['isHostView'] or record['vtable'] or (sharing and record['allocator']):
+            return None
+    return fields
+
+
+def _components(kind, ty, records, budget):
+    """Reduce one concrete obligation, preserving simultaneous substitution."""
+    if kind == 'client':
+        # Clients own fresh nominals, never primitives or existing constructors.
+        return None
+    if kind == 'floating':
+        return () if ty.kind == 'fp' else None
+    if ty.kind in ('word', 'octet', 'integer'):
+        return ()
+    if kind == 'integer':
+        return None
+    if ty.kind == 'named':
+        record = records.get(ty.value)
+        if not record or (fields := _fields(kind, record)) is None:
+            return None
+        scope = dict(zip(record['params'], ty.args))
+        return (budget.read(f['ty'], scope) for f in fields)
+    if kind in ('key', 'order'):
+        return () if ty.kind == 'owner' else None
+    if ty.kind in ('boolean', 'fp', 'array'):
+        return ty.args
+    if kind == 'dispose':
+        if ty.kind in ('destination', 'destinations'):
+            return None
+        if ty.kind in ('arrayPrefix', 'cell', 'buf', 'slots', 'compact'):
+            return ty.args
+        return ()
+    if kind in ('duplicate', 'forget'):
+        return () if ty.kind == 'host' else None
+    if kind in ('mobile', 'sharedElement') and ty.kind in ('cell', 'buf', 'slots'):
+        return ty.args
+    if kind == 'mobile' and ty.kind in ('owner', 'destination', 'destinations'):
+        return ty.args
+    return None
+
+
 def _bounds(records, requirements, budget):
-    """Reduce declared bounds to the parameters observed by Core.Property.step."""
+    """Reduce declared and inferred properties to residual parameter bounds."""
     pending = list(requirements)
     seen, free = set(), defaultdict(set)
     for kind, ty in pending:
@@ -190,32 +260,14 @@ def _bounds(records, requirements, budget):
         if ty.kind == 'var':
             kinds = free[ty]
             kinds.add(kind)
-            if ('floating' in kinds and len(kinds) > 1) or ('client' in kinds and 'integer' in kinds):
+            if ('floating' in kinds and not kinds.isdisjoint(('integer', 'key', 'order', 'client'))
+                    or 'integer' in kinds and 'client' in kinds):
                 return None
-        elif kind == 'client':
-            # A client owns a fresh nominal, never a primitive or an existing
-            # constructor, even when that constructor has open arguments.
-            return None
-        elif kind == 'floating':
-            if ty.kind != 'fp':
+        else:
+            children = _components(kind, ty, records, budget)
+            if children is None:
                 return None
-        elif ty.kind in ('word', 'octet', 'integer'):
-            continue
-        elif kind == 'integer':
-            return None
-        elif ty.kind != 'owner':
-            if ty.kind != 'named' or not (record := records.get(ty.value)) or record['cases']:
-                return None
-            fields = record['fields']
-            projection = [f for f in fields if f['isOrderField']]
-            if projection:
-                if kind != 'order':
-                    return None
-                fields = projection
-            elif record['isResource'] or record['isHostOwned']:
-                return None
-            scope = dict(zip(record['params'], ty.args))
-            pending.extend((kind, budget.read(f['ty'], scope)) for f in fields)
+            pending.extend((kind, child) for child in children)
     return frozenset((kind, var) for var, kinds in free.items() for kind in kinds)
 
 

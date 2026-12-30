@@ -84,6 +84,18 @@ def _client_policy(sig):
     return not sig['isPrivate'] and (sig['isMethod'] or sig['policyDefault'])
 
 
+def _body_bounds(member):
+    """Check properties where they arise, after selecting the body.
+
+    A forwarded summary may look unconditional before a client adds
+    the first override. Follow the call instead of imposing the supplier's
+    default on every caller, including through ordinary relays.
+    """
+    for use in member['requirements']:
+        if 'direct' in use['origin'] and not use['selectedBodies'] and (prop := use['goal'].get('property')):
+            yield prop['kind'], prop['type']['var']['name']
+
+
 class _Search:
     def __init__(self, headers, index, records, hooks, members, storage, parents):
         self.records, self.hooks = records, hooks
@@ -113,9 +125,15 @@ class _Search:
                 for child in children:
                     reverse[child].append(name)
         self.needed = selected_workers(reverse, storage)
-        bounded = {n for n, m in members.items() if m['signature']['bounds']}
+        self.properties = {}
+        for name, member in members.items():
+            declared = member['signature']['bounds']
+            required = set(_body_bounds(member))
+            required.update((kind, param) for kind, param in declared)
+            if required:
+                self.properties[name] = required
         self.dispatch = selected_workers(reverse, self.methods)
-        self.active = self.needed | self.dispatch | selected_workers(reverse, bounded)
+        self.active = self.needed | self.dispatch | selected_workers(reverse, self.properties)
         self.bodies = {}
         self.receivers = self.policy_inputs(reverse)
 
@@ -176,8 +194,9 @@ class _Search:
             member = self.members[name]
             sig = member['signature']
             scope = {p: self.budget.node('var', i) for i, p in enumerate(sig['params'])}
-            numeric = {scope[param].value for kind, param in sig['bounds'] if kind in ('integer', 'floating')}
-            for kind, param in sig['bounds']:
+            properties = self.properties.get(name, ())
+            numeric = {scope[param].value for kind, param in properties if kind in ('integer', 'floating')}
+            for kind, param in properties:
                 add(key, kind, 'bound', (scope[param],))
             if name in self.storage:
                 roots = [self.budget.read(a['ty'], scope) for a in sig['args']]
