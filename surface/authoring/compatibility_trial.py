@@ -125,21 +125,41 @@ def cases(work):
 
     # Neither the associated result nor the count takes its width from
     # the other match arm. The retained result observes the selected path.
-    for kind, arg, value in [('associated', '0', 3), ('count', '1', 5), ('other', '2', 7)]:
+    for kind, arg, value in [('associated', '0', 3), ('count', '1', 69), ('other', '2', 7)]:
         yield f'local:{kind}', '''type Count = word
 interface Decode<Item>
   fn get(x:Self):Item
 fn narrow(x:Count):u8 => u8(x)
 impl Decode<u8> for Count
   get = narrow
-fn pass<T>(v:T):T => v
+fn pass<T:integer>(edit paid:word, v:T):T
+  paid = T.bit_width
+  return v
 pub fn main(k:Count):word
+  paid := 0
   _ kept := match k
     0 => Decode.get(k), 3
-    1 => 1 <<% pass(k), 5
+    1 => 1 <<% pass(edit paid, k), 5
     _ => u8(7), 7
-  return kept
+  return kept +% paid
 ''', [arg], value, None
+
+    for kind, expr, peer, expected, revised in [
+            ('fixed', 'u8(1)', 'word', 8, None),
+            ('default', '1', 'word', 64, None),
+            ('narrow', '1', 'u8', 8, ('S_TYPE: Discarded result 1', 'Specify type arguments'))]:
+        yield f'product:{kind}', f'''record Pair<A,B> left:A right:B derive copy forget
+fn rate<T:integer>(edit paid:word):T
+  paid += T.bit_width
+  return T(5)
+pub fn main(k:word):word
+  paid := 0
+  other := Pair({peer}(7),u8(7))
+  _ := match k == 0
+    true => Pair(rate(edit paid) +% {expr},1)
+    false => other
+  return paid
+''', ['0'], expected, revised
 
     for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
                               ('difference', '(15 -4), 19', 12)]:
