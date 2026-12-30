@@ -2149,8 +2149,11 @@ fn inner<R,A,B>(k:word):word
   if k == 0 return pick<R,A,B>()
   return inner<R,A,B>(k - 1)
 """
+    ground = nested.replace("if n == 0", "if n == 1").replace(
+        "return rotate<R,A,B>(n - 1)", "return rotate<Plain,word,word>(1)") + "bind pick<Plain,word,word> exact\n"
     cases = [
         (source, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
+        (ground, "return pick<R,A,B>", "return pick<R,B,A>", 7),
         (indirect, "=> rotate<R,A,B>", "=> rotate<R,B,A>", 7),
         (both, "=> rotate<R,A,B>", "=> rotate<R,B,A>", 14),
         (nested, "return pick<R,A,B>", "return pick<R,B,A>", 7),
@@ -2180,18 +2183,24 @@ fn inner<R,A,B>(k:word):word
             equivalent = equivalent.replace(" => rotate<R,A,B>(k)",
                                              "\n  if k == 0 return pick<R,A,B>()\n  return rotate<R,A,B>(k)")
         swapped = initial.replace(edge, replacement_edge)
-        for replacement, changed in ((equivalent, False), (swapped, True)):
+        replacements = [(equivalent, 18 if initial == both else 9)]
+        if initial == both:
+            # Removing a route must not change the names of the formals
+            # on the remaining edge. Keep the two calls, then drop one.
+            replacements += [(both.replace(equal, first), 14), (both.replace(f" +% {equal}", ""), 7)]
+        replacements.append((swapped, None))
+        for trial, (replacement, expected) in enumerate(replacements):
             install(replacement)
-            if changed:
+            if expected is None:
                 invoke(client, error="no implementation for")
             else:
-                assert invoke(client, "run", "--entry", "main")["result"] == (18 if initial == both else 9)
+                assert invoke(client, "run", "--entry", "main")["result"] == expected
             for p, name in projects:
                 if p == provider:
                     pin(p, name)
-                error = f"{name}.requires now needs" if changed else None
+                error = f"{name}.requires now needs" if expected is None else None
                 invoke(p, error=error)
-                invoke(p, cache=f"cold-{index}-{p.name}-{changed}", error=error)
+                invoke(p, cache=f"cold-{index}-{p.name}-{trial}", error=error)
                 if p == provider:
                     (p / "vive.toml").write_text(manifests[p])
         for p, _ in projects[1:]:

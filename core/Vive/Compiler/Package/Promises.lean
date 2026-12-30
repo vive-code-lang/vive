@@ -149,20 +149,19 @@ private def bindingBody (workers : Std.HashMap String Member) (m : Member)
   if let some types := m.callTypes? then
     for name in m.calls, args in types do
       let some target := workers[name]? | continue
-      unless target.requirements.any (fun u => match u.goal with
-          | .binding app => app.name == name && u.selectedBodies.contains app
-          | _ => false) do continue
+      -- A ground return to the entry needs no self-duty in the helper.
+      -- Its own open method calls still constrain the incoming tuple.
+      unless target.requirements.any (·.goal matches .binding _) do continue
       let next := Core.ProcInstance.mk name args
       if next == self then continue
       let link := {witness with goal := .binding next, selectedBodies := []}
       body := ⟨link :: body.demands,next :: body.calls⟩
   return body
 
-/-- Emit one set of binding rules per worker, not per route to it.
-    A unique incoming tuple can be written in the caller's coordinates.
-    At a join with different tuples, retain the local parameters instead:
-    two formals equal on entry can differ after the first backedge.
-    Each worker changes from a single tuple to a local rule at most once. -/
+/-- Keep rules in stable worker-local coordinates even when a replacement
+    removes all but one path. A unique incoming tuple is useful only for
+    eliminating duties already imposed by the public entry. Each worker
+    can lose that uniqueness at most once. -/
 private def recursiveBindings (workers : Std.HashMap String Member) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
   let mut pending := uses.filterMap fun u => do
@@ -184,16 +183,21 @@ private def recursiveBindings (workers : Std.HashMap String Member) (uses : List
     let env := actual.map (worker.signature.params.zip ·)
     for call in body.calls do
       pending := (call.name,env.map (fun bs => (call.subst bs).types),witness) :: pending
+  let required := Std.HashSet.ofList (uses.filterMap fun u => do
+    let .binding call := u.goal | none
+    guard u.selectedBodies.isEmpty
+    return call)
   let mut rows := []
   for (name,body,actual) in bodies do
     let some worker := workers[name]? | continue
     let params := worker.signature.params
-    let types := match actual with
-      | some ts => ts
-      | none => params.zipIdx.map fun (_,i) => Core.Ty.var s!"{name}#{i}"
+    let types := params.zipIdx.map fun (_,i) => Core.Ty.var s!"{name}#{i}"
     let scope := Core.ProcInstance.mk name types
     let env := params.zip types
+    let known := actual.map (params.zip ·)
     for duty in body.demands do
+      if let .binding call := duty.goal then
+        if known.any (fun bs => required.contains (call.subst bs)) then continue
       let projected := duty.subst env
       rows := {projected with selectedBodies := scope :: projected.selectedBodies} :: rows
   return rows
