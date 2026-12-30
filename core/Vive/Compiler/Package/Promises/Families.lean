@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Instantiation.Selection
+import Vive.Core.IR.TypeTraversal
 import Vive.Core.TypeBindings
 import Vive.Core.TypeGrowth.Variables
 
@@ -150,44 +151,46 @@ structure Arguments where
   equations : List (Ty × Ty)
   deriving DecidableEq
 
-/-- Find a common spelling for two written operands. If the operands
-    are compounds, a common child need not occur in either outer term.
-    Only descend through matching written constructors, never through
-    the potentially much larger solved graph. -/
-private def commonTerm (l r : Std.HashMap Ty Ty) (first : Std.HashMap (Ty × Ty) Ty)
+private def nodes (t : Ty) : Nat := t.foldTerms (fun n _ => n + 1) 0
+
+/-- Intersect the two solved graphs, preferring an existing spelling
+    at every node. If X=B[2] and Y=E[2] with B and E both supplied
+    by C, the common spelling C[2] need not occur on either route.
+    Track the size before serializing: never turn shared evidence
+    into a larger tree than the written terms being combined. -/
+private def commonTerm (first : Std.HashMap (Ty × Ty) Ty) (budget : Nat)
     (lhs rhs : Ty) : Option Ty := do
   let mut pending := [(lhs,rhs)]
-  let mut known : Std.HashMap (Ty × Ty) Ty := {}
+  let mut known : Std.HashMap (Ty × Ty) (Ty × Nat) := {}
   repeat
     let (x,y) :: rest := pending | break
     if known.contains (x,y) then
       pending := rest
       continue
-    if x == y || r[x]! == r[y]! then
-      known := known.insert (x,y) x
-    else if let some t := first[(l[x]!,r[y]!)]? then
-      known := known.insert (x,y) t
+    if let some t := first[(x,y)]? then
+      known := known.insert (x,y) (t,nodes t)
     else
       let args ← match x,y with
         | .named n xs,.named m ys => do
           guard (n == m && xs.length == ys.length)
           pure (xs.zip ys)
         | _,_ => do
-          let a ← x.inner?
-          let b ← y.inner?
-          guard (x.withInner b == y)
-          pure [(a,b)]
+          guard (x.withInner .word == y.withInner .word)
+          pure (x.inner?.toList.zip y.inner?.toList)
       let missing := args.filter (!known.contains ·)
       unless missing.isEmpty do
         pending := missing ++ pending
         continue
-      let fields := args.map fun pair => known[pair]!
-      let t := match x with
-        | .named n _ => Ty.named n fields
-        | _ => x.withInner fields.head!
-      known := known.insert (x,y) t
+      let size := args.foldl (fun n pair => n + known[pair]!.2) 1
+      guard (size <= budget)
+      let fields := args.map fun pair => known[pair]!.1
+      let t := match x,fields with
+        | .named n _,_ => Ty.named n fields
+        | _,[child] => x.withInner child
+        | _,_ => x
+      known := known.insert (x,y) (t,size)
     pending := rest
-  return known[(lhs,rhs)]!
+  return known[(lhs,rhs)]!.1
 
 /-- Each written term has two images, one on each incoming route.
     Equal image pairs give the common equations. For an argument
@@ -220,11 +223,12 @@ def Arguments.common (a b : Arguments) : Arguments := Id.run do
     else first := first.insert value t
   for t in roots do
     first := first.insertIfNew (l[t]!,r[t]!) t
+  let budget := Thunk.mk fun _ => roots.foldl (fun n t => n + nodes t) 0
   let entry := a.entry.zipWith (fun x y => do
     let lhs ← x
     let rhs ← y
-    if lhs == rhs then return lhs
-    commonTerm l r first lhs rhs) b.entry
+    if lhs == rhs || r[lhs]! == r[rhs]! then return lhs
+    commonTerm first budget.get l[lhs]! r[rhs]!) b.entry
   return ⟨entry,refined,pairs.reverse⟩
 
 /-- Exhibit each equality at a single occurrence. For example, under

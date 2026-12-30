@@ -2638,6 +2638,28 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
     chained("T,V,V,K,K", "Box<A>,A,C[2],C,B", "Box<B[2]>,A,A,C,C",
             "Box<word[2]>", "Cell<Box<word[2]>,word[2],word>", "Cell(Box([n,n]),[n,n],n)")
 
+    # Two different names both resolve to C[2], which neither route
+    # spells as a single term. A saved pick<C[2]> covers either path.
+    for shape, value in (("X[2]", "[n,n]"), ("Cell<X,X,bool>", "Cell(n,n,true)")):
+        bound = shape.replace("X", "word")
+        base = tri.split("pub fn quote")[0].replace("interface Version<Rows,Tag,Key>",
+            "interface Version<Rows,Tag,Key,Last>").replace("pick<X,Y>", "pick<X>").replace(
+            "pick<word,bool>", f"pick<{bound}>").replace("pick<U,V>()", "7").replace(
+            "Version<T,V,T>", f"Version<T,{shape.replace('X', 'V')},V,V>")
+        base += f"pub fn quote<R,A,B,C,D,E>(p:&R):word => pick<{shape.replace('X', 'C')}>() +% "
+        (client / "lib.vive").write_text(cell.replace("Cell(n)", f"Cell({value},n,true)").replace(
+            "quote(&x)", f"quote<Cell<{bound},word,bool>,{bound},word,word,{bound},word>(&x)"))
+        for x, y in (("A,A,B,C", "D,D,E,C"), ("D,D,E,C", "A,A,B,C")):
+            before = base + f"Version.item<R,{x}>(p) +% Version.item<R,{y}>(p)\n"
+            (provider / "lib.vive").write_text(before)
+            assert invoke(client, "run", "--entry", "main")["result"] == 23
+            pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+            verify(before)
+            verify(before.replace("=> 7", "=> pick<U>()"))
+            assert invoke(client, "run", "--entry", "main")["result"] == 27
+            verify(before.replace("=> 7", "=> pick<V>()"), "quote.requires now needs")
+            invoke(client, error="no implementation for")
+
     # T is a constructor containing P. Either associated position can
     # fix P later. Neither position fixes the unrelated receiver tag.
     for shape, value, argument, target in [
