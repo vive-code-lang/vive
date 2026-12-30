@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "4e5398209a306e442480f5d0219d6095ae220076",
+  "reviewed_commit": "4c023c90142cf3766472ce9077a258c8de0a0be3",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Limit scalar joins to their own pending operands. Assess worker permissions on selected generic frames instead of erased dispatch keys, including when no unrelated override is installed. Charge concrete cleanup selection to the existing budget and keep independent legal choices after a missing binding. No ABI or package format change.",
+  "review_reason": "Check byte windows on concrete aliases. Track stored formals across calls without specializing unrelated recursion. Preserve forwarded equalities supplied by shared inputs. No ABI or package format change.",
   "paths": [
     ".github/workflows/",
     "Makefile",

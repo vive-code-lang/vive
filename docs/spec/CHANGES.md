@@ -57,7 +57,9 @@ can supply a width; passing the result through an integer parameter
 alone cannot. Case defaults are local to the selected constructor.
 Computing a scalar field does not settle a worker supplied to a sibling
 field. Specify the worker's arguments if changing only an inactive arm
-would otherwise change its effects.
+would otherwise change its effects. If one input equates two worker
+parameters, a retained result can determine both. Matching literal
+defaults alone do not link them.
 A primitive can read an
 imported word without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
@@ -85,7 +87,9 @@ body. Check the selected body's integer limits and, for fixed type
 arguments, its byte projections and worker permissions.
 An erased dispatch key does not introduce storage. The selected
 worker's own slots and those of its callees determine that restriction,
-even if the package has no unrelated override.
+including stored arguments known before the rest of a call is fixed.
+An unrelated binding cannot change this decision or exempt a concrete
+byte window from its padding and value restrictions.
 Calls to the same interface on that receiver must agree on its
 associated types. Recursive calls keep each public provider operation
 without duplicating the entire report at every step.
@@ -12771,3 +12775,5 @@ Interface review at `801c1fc686bf750ff78909369d1c041376e7ec7a`: Keep caller-loca
 Interface review at `75dd852e04105f4bb36c465fab6b92153e1b4b29`: Separate executable fault edges from implicit storage dependencies. Keep each resident and policy tuple consistent through nested calls. Enforce integer limits, byte representations and worker permissions for selected applications in migration and review. No change to source syntax, ABI or package format.
 
 Interface review at `4e5398209a306e442480f5d0219d6095ae220076`: Limit scalar joins to their own pending operands. Assess worker permissions on selected generic frames instead of erased dispatch keys, including when no unrelated override is installed. Charge concrete cleanup selection to the existing budget and keep independent legal choices after a missing binding. No ABI or package format change.
+
+Interface review at `4c023c90142cf3766472ce9077a258c8de0a0be3`: Check byte windows on concrete aliases. Track stored formals across calls without specializing unrelated recursion. Preserve forwarded equalities supplied by shared inputs. No ABI or package format change.
