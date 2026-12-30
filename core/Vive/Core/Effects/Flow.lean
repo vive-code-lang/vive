@@ -312,11 +312,20 @@ private def Context.transferKey (ctx : Context) (i : ProcInstance) : ProcInstanc
   if !i.types.isEmpty && !ctx.isolation.blocked.contains i.name && ctx.isolation.plainTransfer.get i.name
   then {i with types := []} else i
 
+private def linkedFlow (ordered : Bool) (d : Proc) (w : LinkedCall) : Result Flow := do
+  if let some f := w.resourceFlow then
+    if ordered && f.waits.isEmpty && f.needsOrder then
+      throw s!"opaque worker '{d.sourceName}' lacks its ordered interactions"
+    return f
+  if w.isolated then return unknown d w.readOnly
+  throw s!"opaque worker '{d.sourceName}' lacks a resource effect summary"
+
 /-- Solve returning paths on selected, event-free bodies. An unrelated
     override must neither exclude the selected cycle nor let different
     selections share an origin. Start with no exits; each new path adds
     an exit or removes information that no longer agrees. -/
-private partial def recursiveTransfer (ctx : Context) (root : ProcInstance) : Infer (Option Flow) := do
+private partial def recursiveTransfer (ordered : Bool) (ctx : Context) (root : ProcInstance) :
+    Infer (Option Flow) := do
   let methods := ctx.program.methodReader ctx.procs.size
   let resolve := fun site => ctx.transferKey <$> methods.selectMethod site
   let memo ← get
@@ -326,19 +335,26 @@ private partial def recursiveTransfer (ctx : Context) (root : ProcInstance) : In
     return (← sites.mapM resolve).filter fresh
   let keys ← liftM <| Analysis.Reachable.reachableFromRoots [root] children
   let mut callers : Std.HashMap ProcInstance (List ProcInstance) := {}
+  let mut pending := []
   for i in keys do
     let q := ctx.procs[i.name]!
+    -- An isolated object has no body to iterate. Its checked summary
+    -- is the same whether the enclosing call has already visited it or not.
+    if let some (.linked w) := q.decl.nativeLeaf then
+      let f ← liftM (linkedFlow ordered q.decl w)
+      modify fun state => state.insert i (.inferred f [])
+      continue
     if q.decl.nativeLeaf.isSome || q.code.any (·.nonblockingEffect?.isSome) then return none
+    pending := i :: pending
     for child in ← liftM (children i) do
       callers := Analysis.prependRow callers (child,i)
   let empty : Flow := {yes := none, no := none}
-  for i in keys do
+  for i in pending do
     modify fun state => state.insert i (.inferred empty [])
   let read : ProcInstance → Infer Flow := fun i => do
     let some (.inferred flow _) := (← getThe Memo)[i]? | unreachable!
     pure flow
-  let mut pending := keys.reverse
-  let mut queued := Std.HashSet.ofList keys
+  let mut queued := Std.HashSet.ofList pending
   repeat
     let i :: rest := pending | break
     pending := rest
@@ -368,7 +384,7 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
       else ctx.isolation.writtenEffect ctx.program ctx.procs .isolated inst
     if verdict == .safe then
       unless openBody do
-        if let some flow ← recursiveTransfer ctx key then return flow
+        if let some flow ← recursiveTransfer ordered ctx key then return flow
       return unknown d d.requiredReadOnly
     throw s!"recursive effects of '{d.sourceName}' are unresolved"
   | none => pure ()
@@ -385,12 +401,7 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
     else analyze ordered ctx target openBody
   try
     if let some (.linked w) := d.nativeLeaf then
-      if let some f := w.resourceFlow then
-        if ordered && f.waits.isEmpty && f.needsOrder then
-          throw s!"opaque worker '{d.sourceName}' lacks its ordered interactions"
-        return ← finish f []
-      if w.isolated then return ← finish (unknown d w.readOnly) []
-      throw s!"opaque worker '{d.sourceName}' lacks a resource effect summary"
+      return ← finish (← liftM (linkedFlow ordered d w)) []
     let bindings := d.params.zip inst.types
     if d.nativeLeaf.isSome then
       let callback ← d.callback.mapM fun (name,types) => do

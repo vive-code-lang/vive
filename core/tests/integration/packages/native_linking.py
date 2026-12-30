@@ -323,6 +323,49 @@ pub fn network [deadlock_free]() !{spawn}
         invoke(app, cache, "check", error=reason)
 
 
+def recursive_permits(work):
+    provider, app = work / "supplier", work / "consumer"
+    provider.mkdir()
+    app.mkdir()
+    (provider / "vive.toml").write_text('[package]\nlanguage="1"\nname="supplier"\nversion="1"\n')
+    (provider / "lib.vive").write_text("pub fn seed():word => 7\n")
+    (app / "vive.toml").write_text(
+        '[package]\nlanguage="1"\nname="consumer"\nversion="1"\n'
+        '[dependencies]\nsupplier={artifact="../supplier.vpkg"}\n[native]\ntrust=["consumer@1/lib.vive"]\n')
+    cache = work / "cache"
+    invoke(provider, cache, "pack", "-o", work / "supplier.vpkg")
+    source = """import supplier (seed)
+extern c threadsafe fn tick(id:word) -> value:word = tick_word effect sync@id
+fn step<A,B>(n d:word) -> a b:word
+  if d == 0 return n,n
+  {first}
+  {second}
+  return k,y
+fn relay<A,B>(n other:word):word
+  first second := step<A,B>(n,other)
+  return tick(second)
+fn quiet(n d:word) -> a b:word => n,n
+bind step<u8,u8> quiet
+pub proc caller in n:word other:word answer?:word ok answer err -
+  set answer 1
+  drop n
+  drop other
+  return ok
+dormant:
+  call.permit[sync@n] relay<word,word> n other answer ?
+  return ok
+end
+"""
+    seed, recurse = "k := seed()", "x y := step<B,A>(n,d -% 1)"
+    for first, second in ((seed, recurse), (recurse, seed)):
+        body = source.format(first=first, second=second)
+        (app / "lib.vive").write_text(body)
+        invoke(app, cache, "check")
+        for broken in (body.replace("sync@n", "sync@other"), body.replace("return k,y", "return k,x")):
+            (app / "lib.vive").write_text(broken)
+            invoke(app, cache, "check", error="outside the permitted resources")
+
+
 def shared_banks(work):
     for kind, args in (("mutbytes", "x[0,1] x[1,1]"), ("view<word>", "x x")):
         case = work / kind.split("<")[0]
@@ -488,5 +531,5 @@ end
 
 
 if __name__ == "__main__":
-    run(worker_recovery, published_scalar_expression, suite, name_lookup, policies, shared_banks,
+    run(worker_recovery, published_scalar_expression, suite, name_lookup, policies, recursive_permits, shared_banks,
         propagated_effect, reordered_records, receiver_methods)
