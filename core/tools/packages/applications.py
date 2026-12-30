@@ -281,10 +281,10 @@ def routes(rows, types, budget, bounds=()):
     None selects the original worker. A forwarded worker is itself dispatched
     at its new operands, so its own exact specializations still take precedence.
     """
-    if ('client', types[0]) in bounds:
-        # A fresh receiver cannot match any published tuple. An ordinary
-        # generic still executes its own body on that receiver.
-        if rows[0]['hasDefault']:
+    if not rows or ('client', types[0]) in bounds:
+        # No installed tuple can match. A policy still has its default
+        # body, even before the first registration produces a table row.
+        if not rows or rows[0]['hasDefault']:
             yield None, types, {}, frozenset()
         return
     # Stream contributions. An archive can repeat a supplier's rows, and

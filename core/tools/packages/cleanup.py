@@ -87,10 +87,16 @@ class _Search:
         self.budget = FamilyBudget()
         self.queue = []
         self.seen = {}
-        self.methods = defaultdict(list)
+        # Core.Methods.checkOwner gives the nominal owner both abstract
+        # methods and policy defaults. A policy without any registrations
+        # has a body but no row in the supplier's method table.
+        self.client_policies = {name for name, member in members.items()
+                                if not (sig := member['signature'])['isPrivate']
+                                and (sig['isMethod'] or sig['policyDefault'])}
+        self.methods = {name: [] for name in self.client_policies}
         for header in headers:
             for name, row in header['methods']:
-                self.methods[name].append(row)
+                self.methods.setdefault(name, []).append(row)
 
         # A sibling or descendant can fix a stored parameter even if its
         # selected worker has no storage of its own.
@@ -270,8 +276,7 @@ class _Search:
             alternatives = set()
             state.branches.append(alternatives)
             width = 1 + sum(len(role[2]) for role, _ in group)
-            sig = self.members[name]['signature']
-            if sig['isMethod'] and not sig['isPrivate'] and types[0].kind == 'var':
+            if name in self.client_policies and types[0].kind == 'var':
                 # Core.Methods.registrar: a client can supply this method
                 # only for its own nominal. Keep that obligation on the
                 # receiver through all siblings; there is no local worker.

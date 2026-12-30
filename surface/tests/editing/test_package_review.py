@@ -524,6 +524,43 @@ pub fn buy():word => forward<Buyer>() +% selected<Choice,Buyer>() +% alternate<C
                     row, = [node for node in graph.values() if node['sourceName'] == method]
                     self.assertIn('consent', [graph[target]['sourceName'] for target in row['targets']])
 
+    def test_client_policy_override_can_replace_a_constrained_default(self):
+        # Choice is the only receiver of choose. Its exact overrides
+        # skip storage when the default forces Q to Choice. Only a policy,
+        # not an ordinary generic, can acquire a new binding in the client.
+        self.check_open_storage('''pub record Choice derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Choice,_,_> reserve
+fn bypass():word => 7
+bind choose<Choice,Grain,Choice> bypass
+bind choose<Choice,Spare,Choice> bypass
+bind choose<Choice,Spare,word> bypass
+pub policy fn permit<Q>():word => choose<Q,Spare,word>()
+pub policy fn approve<Q>():word => choose<Q,Spare,word>()
+pub fn ordinary<Q>():word => choose<Q,Spare,word>()
+bind approve<Choice> bypass
+bind ordinary<Choice> bypass
+pub fn first<P,Q>():word => choose<P,Grain,Q>() +% permit<Q>()
+pub fn second<P,Q>():word => approve<Q>() +% choose<P,Grain,Q>()
+pub fn blocked<P,Q>():word => ordinary<Q>() +% choose<P,Spare,Q>()
+''', 'Choice, permit, approve, ordinary, first, second, blocked', ['reserve', 'choose', 'first', 'second'])
+
+        client = self.work / 'client'
+        client.mkdir()
+        (client / 'lib.vive').write_text('''import shop (Choice, permit, approve, first, second)
+record Buyer derive copy forget
+fn consent():word => 1
+bind permit<Buyer> consent
+bind approve<Buyer> consent
+pub fn buy():word => first<Choice,Buyer>() +% second<Choice,Buyer>()
+''')
+        for dependency in ('"../new"', '{artifact="../new/shop.vpkg"}'):
+            with self.subTest(dependency=dependency):
+                (client / 'vive.toml').write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
+                                                  f'[dependencies]\nshop={dependency}\n')
+                self.assertEqual(self.driver('run', 'cache', '--entry', 'buy', '--inputs', root=client),
+                                 {'status': 'ok', 'result': 40})
+
     def test_open_receiver_excludes_an_overridden_caller_tuple(self):
         # Only Choice can select reserve. It skips relay's body but
         # reaches the same method through the other generic body.
