@@ -175,15 +175,25 @@ class _Search:
                 return
             bounds, excluded = valid
         for group in _groups(calls, observers, excluded):
-            # A choice already in the frontier still has to hold when a
-            # sibling closes its last free argument.
-            if not any(role in inherited or role[1] == 'stored' or role[0] in self.needed
-                       for role, _ in group):
-                continue
             (name, _, types), site = group[0]
             alternatives = set()
             state.branches.append(alternatives)
+            width = 1 + sum(len(role[2]) for role, _ in group)
+            sig = self.members[name]['signature']
+            if sig['isMethod'] and not sig['isPrivate'] and types[0].kind == 'var':
+                # Core.Methods.registrar: a client can supply this method
+                # only for its own nominal. Keep that obligation on the
+                # receiver through all siblings; there is no local worker.
+                self.budget.reserve(width)
+                valid = conditions(self.records, bounds | {('client', types[0])}, excluded,
+                                   self.budget.substitute({}), self.budget)
+                if valid is not None:
+                    alternatives.add(self.enter(group[1:], *valid))
+
             for target, args, bindings, guards in routes(self.methods[name], types, self.budget, bounds):
+                # Reserve before propagating a choice across the frontier.
+                # Individually shallow choices can form a huge product.
+                self.budget.reserve(width)
                 apply = self.budget.substitute(bindings)
                 valid = conditions(self.records, bounds, excluded | guards, apply, self.budget)
                 if valid is None:

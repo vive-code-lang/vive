@@ -33,11 +33,24 @@ class FamilyBudget:
         self.nodes = {}
         self.remaining = 65536
 
+    def reserve(self, count):
+        if count > self.remaining:
+            _exhausted()
+        self.remaining -= count
+
     def node(self, kind, value, args=()):
         key = kind, value, args
         if (node := self.nodes.get(key)) is None:
+            # Many individually small alternatives can retain a large DAG.
+            # Account for the node and its operand references before interning.
+            self.reserve(1 + len(args))
             self.nodes[key] = node = _Type(*key)
         return node
+
+    def operands(self, types, scope=None):
+        if len(types) > self.remaining:
+            _exhausted()
+        return tuple(self.read(t, scope) for t in types)
 
     def read(self, ty, scope=None, depth=1):
         """Core.Ty.subst is simultaneous: actuals stay in the caller's scope."""
@@ -49,7 +62,7 @@ class FamilyBudget:
         if kind == 'var':
             return self.node(kind, value['name']) if scope is None else scope[value['name']]
         if kind == 'named':
-            if len(value['args']) > 65536:
+            if len(value['args']) >= 65536:
                 _exhausted()
             args = tuple(self.read(t, scope, depth + 1) for t in value['args'])
             return self.node(kind, value['name'], args)
@@ -76,9 +89,7 @@ class FamilyBudget:
         return visit
 
     def charge(self, args):
-        self.remaining -= sum(t.size for t in args)
-        if self.remaining < 0:
-            _exhausted()
+        self.reserve(sum(t.size for t in args))
 
 
 def variables(types):
@@ -165,8 +176,12 @@ def _bounds(records, requirements, budget):
         if ty.kind == 'var':
             kinds = free[ty]
             kinds.add(kind)
-            if 'floating' in kinds and len(kinds) > 1:
+            if ('floating' in kinds and len(kinds) > 1) or ('client' in kinds and 'integer' in kinds):
                 return None
+        elif kind == 'client':
+            # A client owns a fresh nominal, never a primitive or an existing
+            # constructor, even when that constructor has open arguments.
+            return None
         elif kind == 'floating':
             if ty.kind != 'fp':
                 return None
@@ -198,7 +213,7 @@ def _project(excluded, bounds, keep, budget):
     clauses that rule out opposite precisions.
     """
     floating = {v for kind, v in bounds if kind == 'floating'}
-    live = floating | keep
+    live = (floating | keep) - {v for kind, v in bounds if kind == 'client'}
     clauses = {c for c in excluded if all(v in live and (v not in floating or t.kind == 'fp') for v, t in c)}
     for var in floating - keep:
         if not clauses:
@@ -229,6 +244,9 @@ def _project(excluded, bounds, keep, budget):
 
 def conditions(records, bounds, excluded, apply, budget):
     """Keep an exact override as one forbidden assignment until it is decided."""
+    # Each alternative can retain another copy of a large exclusion table
+    # even if its operands introduce no new constructors.
+    budget.reserve(len(bounds) + sum(map(len, excluded)))
     free = _bounds(records, ((k, apply(t)) for k, t in bounds), budget)
     if free is None:
         return None
@@ -263,21 +281,28 @@ def routes(rows, types, budget, bounds=()):
     None selects the original worker. A forwarded worker is itself dispatched
     at its new operands, so its own exact specializations still take precedence.
     """
-    exact, receivers, families = {}, {}, {}
+    if ('client', types[0]) in bounds:
+        # A fresh receiver cannot match any published tuple. An ordinary
+        # generic still executes its own body on that receiver.
+        if rows[0]['hasDefault']:
+            yield None, types, {}, frozenset()
+        return
+    # Stream contributions. An archive can repeat a supplier's rows, and
+    # even a single method can have a large product of shallow exact keys.
+    excluded = set()
     for row in rows:
         for key, target in row['targets']:
-            exact[tuple(map(budget.read, key))] = target
-        for key, target in row.get('receivers', ()):
-            receivers[budget.read(key)] = target
-        families.update(row['families'])
-    if types in exact:
-        yield exact[types], (), {}, frozenset()
-        return
-    excluded = set()
-    for key, target in exact.items():
-        if (match := _solve(types, key, budget)) is not None:
-            yield target, (), match, frozenset()
-            excluded.add(frozenset(match.items()))
+            match = _solve(types, budget.operands(key), budget)
+            if match is None:
+                continue
+            if not match:
+                yield target, (), match, frozenset()
+                return
+            guard = frozenset(match.items())
+            if guard not in excluded:
+                budget.reserve(1 + len(guard))
+                excluded.add(guard)
+                yield target, (), match, frozenset()
     guards = frozenset(excluded)
     if rows[0]['hasDefault']:
         yield None, types, {}, guards
@@ -287,13 +312,22 @@ def routes(rows, types, budget, bounds=()):
     if receiver.kind not in ('var', 'named') or any(
             v is receiver and kind in ('integer', 'floating') for kind, v in bounds):
         return
-    for key, target in receivers.items():
-        if (match := _solve((receiver,), (key,), budget)) is not None:
-            yield target, types[1:], match, guards
+    for row in rows:
+        for key, target in row.get('receivers', ()):
+            match = _solve((receiver,), (budget.read(key),), budget)
+            if match is None:
+                continue
+            guard = frozenset(match.items())
+            if guard not in excluded:
+                budget.reserve(1 + len(guard))
+                excluded.add(guard)
+                yield target, types[1:], match, guards
             if not match:
                 return
-            excluded.add(frozenset(match.items()))
-    for name, family in families.items():
+    seen = set()
+    for name, family in (item for row in rows for item in row['families']):
+        if name in seen:
+            continue
         params = family['params']
         if receiver.kind == 'var':
             if len(params) >= 65536:
@@ -310,4 +344,5 @@ def routes(rows, types, budget, bounds=()):
         if (match := _solve(types, pattern, budget)) is not None:
             if match:
                 budget.charge(map(budget.substitute(match), args))
+            seen.add(name)
             yield family['target'], args, match, frozenset(excluded)

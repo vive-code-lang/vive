@@ -486,6 +486,44 @@ bind choose<Grain,_,_> bypass
 pub fn forward<P>():word => reserve<P,word>()
 ''', 'Grain, forward', ['reserve', 'forward'], public_grain=True, reserve_result='choose<A,Grain,word>()')
 
+    def test_open_storage_survives_methods_supplied_by_the_client(self):
+        # permit has no target yet. The only installed finish target
+        # bypasses Grain storage, but a client may register another.
+        # It cannot register finish for the supplier's Choice in blocked.
+        self.check_open_storage('''pub record Choice derive copy forget
+pub record Other derive copy forget
+pub method permit<Q>(out?:word) ok = out err =
+pub method finish<Q>(out?:word) ok = out err =
+fn bypass():word => 19
+bind finish<Other> bypass
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Choice,_,_> reserve
+bind choose<Choice,Grain,Other> bypass
+pub fn forward<Q>():word => reserve<Grain,Q>() +% reserve<Q,word>() +% permit<Q>()
+pub fn selected<P,Q>():word => choose<P,Grain,Q>() +% permit<Q>()
+pub fn alternate<P,Q>():word => finish<Q>() +% choose<P,Grain,Q>()
+pub fn blocked<P>():word => finish<P>() +% choose<P,Spare,word>()
+''', 'Choice, Other, permit, finish, forward, selected, alternate, blocked',
+                                ['reserve', 'choose', 'forward', 'selected', 'alternate'])
+
+        client = self.work / 'client'
+        client.mkdir()
+        (client / 'lib.vive').write_text('''import shop (Choice, permit, finish, forward, selected, alternate)
+record Buyer derive copy forget
+fn consent():word => 1
+bind permit<Buyer> consent
+bind finish<Buyer> consent
+pub fn buy():word => forward<Buyer>() +% selected<Choice,Buyer>() +% alternate<Choice,Buyer>()
+''')
+        for dependency in ('"../new"', '{artifact="../new/shop.vpkg"}'):
+            with self.subTest(dependency=dependency):
+                (client / 'vive.toml').write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
+                                                  f'[dependencies]\nshop={dependency}\n')
+                graph = self.driver('calls', 'cache', '--entry', 'buy', root=client)['nodes']
+                for method in ('permit', 'finish'):
+                    row, = [node for node in graph.values() if node['sourceName'] == method]
+                    self.assertIn('consent', [graph[target]['sourceName'] for target in row['targets']])
+
     def test_open_receiver_excludes_an_overridden_caller_tuple(self):
         # Only Choice can select reserve. It skips relay's body but
         # reaches the same method through the other generic body.
@@ -582,8 +620,41 @@ pub fn forward<P,{types}>(p:&P):word => Store.prepare<P,Policy<{types}>,Policy<{
 
         small = routes(3)
         self.check_open_storage(small, 'Policy, forward', ['reserve', 'allocate', 'Store_prepare', 'forward'])
+        self.check_storage_limit(small, routes(16))
+
+    def test_open_storage_bounds_correlated_receiver_choices(self):
+        # Each receiver chooses independently, but every sibling observes
+        # the same tuple. At width 11 its 2**11 solutions have 34 nodes each.
+        def routes(width):
+            names = [f'X{i}' for i in range(width)]
+            params = ','.join(names)
+            product = ','.join(f'Duo<{x},{x}>' for x in names)
+            calls = '\n'.join(f'  _ := choose<{x},Grain,Policy<{product}>>()' for x in names)
+            return f'''pub record Choice derive copy forget
+pub record Other derive copy forget
+record Duo<L,R> code:word derive copy forget
+pub record Policy<{params}> code:word derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Choice,_,_> reserve
+bind choose<Other,_,_> reserve
+interface Store<Item>
+  fn prepare(self:&Self):word
+fn allocate<{params}>(p:&Policy<{params}>):word
+{calls}
+  return 19
+impl<{params}> Store<word> for Policy<{params}>
+  prepare = allocate
+pub fn forward<P>(p:&P):word => Store.prepare<P,word>(p)
+'''
+
+        small = routes(3)
+        self.check_open_storage(small, 'Choice, Other, Policy, forward',
+                                ['reserve', 'choose', 'allocate', 'Store_prepare', 'forward'])
+        self.check_storage_limit(small, routes(11))
+
+    def check_storage_limit(self, small, large):
         source = self.new / 'prices/lib.vive'
-        source.write_text(source.read_text().replace(small, routes(16)))
+        source.write_text(source.read_text().replace(small, large))
         archive = self.new / 'large.vpkg'
         self.driver('pack', 'cache', '--body', '*', '-o', archive, root=self.new)
         for old, new in ((self.old, self.new), (self.old / 'shop.vpkg', archive)):
