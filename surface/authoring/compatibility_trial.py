@@ -83,6 +83,8 @@ pub fn main(k:word):word
 
 
 def cases(work):
+    # A candidate can preserve the result (None), change the result
+    # (an integer) or reject the source (required diagnostic fragments).
     # Five labels, in order: positional tail, tail with a supplied lane,
     # named override, omitted default, explicit lane. Locals are 2, 9, 7.
     for edition, depot, labels in [('original', ORIGINAL, 286_286_286_246_246),
@@ -116,6 +118,20 @@ def cases(work):
                 'S_TYPE: Discarded result 1', 'Specify type arguments')
             pinned = client.replace('rate(edit fee)', 'rate<u8>(edit fee)')
             yield f'single:pinned:{order}:{width}', pinned, ['0'], 8, None
+            typed = client.replace('_ := match', '_:word := match')
+            yield f'single:typed:{order}:{width}', typed, ['0'], fee, 64
+            yield f'single:typed-pinned:{order}:{width}', pinned.replace('_ :=', '_:word :='), ['0'], 8, None
+            yield f'single:shared:{order}:{width}', client.replace('_ :=', '_ kept:word :='), ['0'], fee, None
+
+            # The outer Band looks like evidence but cannot receive false.
+            # The unresolved call cannot take its width from the other arm.
+            nested = 'type Band = range<1,31,u8>\n' + client.replace('  fee :=', '  r := Band(17)\n  fee :=')
+            nested = nested.replace('=> rate(edit fee)',
+                                    '=> if k == 1 then r else (if k == 0 then rate(edit fee) else false)')
+            yield f'single:nested:{order}:{width}', nested, ['0'], fee, (
+                'S_TYPE: Discarded result 1', 'Specify type arguments')
+            pinned = nested.replace('rate(edit fee)', 'rate<u8>(edit fee)')
+            yield f'single:nested-pinned:{order}:{width}', pinned, ['0'], 8, None
 
 
 def invoke(compiler, *args):
@@ -129,7 +145,7 @@ def invoke(compiler, *args):
     return dict(exit=run.returncode, stdout=run.stdout, stderr=run.stderr)
 
 
-def observe(compiler, source, inputs, expected, rejection):
+def observe(compiler, source, inputs, expected):
     # Admission precedes execution. An unexpectedly accepted program still
     # produces both observations, even when it should have been rejected.
     run = invoke(compiler, 'opt', 'probe', source, 'main', '--', *inputs)
@@ -149,10 +165,10 @@ def observe(compiler, source, inputs, expected, rejection):
                         run[key] = data[key]
                 if not {'reference', 'native', 'match'} <= data.keys():
                     run['unexpected_report'] = data
-    if rejection:
+    if isinstance(expected, tuple):
         passed = (run['exit'] == 1 and 'stdout' in run and not run['stdout'].strip()
-                  and all(part in run['stderr'] for part in rejection))
-        return dict(expected_diagnostic=rejection, passed=passed, **run)
+                  and all(part in run['stderr'] for part in expected))
+        return dict(expected_diagnostic=expected, passed=passed, **run)
     want = dict(status='ok', result=expected)
     passed = (run['exit'] == 0 and run.get('match') is True
               and run.get('reference') == run.get('native') == want)
@@ -164,10 +180,10 @@ def trial(before, vive, work):
     passed = all(v['exit'] == 0 and v['stdout'].strip() for v in versions.values())
     results = {}
     source = work / 'caller.vive'
-    for name, client, inputs, expected, rejection in cases(work):
+    for name, client, inputs, expected, candidate in cases(work):
         source.write_text(client)
-        old = observe(before, source, inputs, expected, None)
-        new = observe(vive, source, inputs, expected, rejection)
+        old = observe(before, source, inputs, expected)
+        new = observe(vive, source, inputs, expected if candidate is None else candidate)
         results[name] = dict(inputs=inputs, before=old, candidate=new)
         passed = passed and old['passed'] and new['passed']
     return dict(versions=versions, results=results, passed=passed)
