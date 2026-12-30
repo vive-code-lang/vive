@@ -257,15 +257,20 @@ private def active (ctx : Context) (bs : TypeBindings.Env) (use : Requirements.U
     worker, including other method applications hidden behind helpers. -/
 private def bindingDuties (ctx : Context) (caller : Requirements.Call) (site : ProcInstance) :
     Result (List ProcInstance) := do
-  let some q := ctx.effects.targets[site.name]? | return []
-  let some inst := ctx.effects.implementation? q site.types | return []
+  let inst ← ctx.requirements.program.selectMethod site
   let worker := ctx.effects.targets[inst.name]!
   let edge := {caller with bindings := worker.decl.params.zip inst.types}
   let mut nested := []
   for use in ctx.program.requirements.getD inst.name [] do
-    if active ctx edge.bindings use then
+    unless active ctx edge.bindings use do continue
+    if let .binding app := use.goal then
+      let next := app.subst edge.bindings
+      -- A recursive selectedCall stands for the application's body.
+      -- Its outgoing calls can select new workers after a permutation.
+      if next == inst then nested := (← worker.calleesAt inst.types) ++ nested
+      else nested := next :: nested
+    else
       discard <| edge.forward ctx.requirements ⟨inst.name,use⟩
-      if let .binding app := use.goal then nested := app.subst edge.bindings :: nested
   return nested
 
 private def forward (ctx : Context) (fact : Requirements.Fact) (caller : Requirements.Call) :

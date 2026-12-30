@@ -149,7 +149,11 @@ private def callerLimits (ctx : Requirements.Context) (applications : Thunk Appl
   return reached.foldl (fun table (i,goal) =>
     let mask := if !(goal matches .restricted ..) then ctx.isolation else deferredIndex fun _ => do
       let changed := Analysis.Reachable.visit (← back.get) {} [i]
-      return {isolation with selected := changed.fold (fun t j => t.insert j true) isolation.selected}
+      -- The transfer index describes the unfinished graph. A trial can
+      -- introduce dispatch or a provider anywhere on this caller path.
+      let plain := deferredIndex fun _ => fun n => !affected.contains n && isolation.plainTransfer.get n
+      return {isolation with selected := changed.fold (fun t j => t.insert j true) isolation.selected,
+                             plainTransfer := plain}
     let limit := CallerLimit.mk goal (ctx.procs[i.name]!.decl.params.zip i.types) mask
     Analysis.prependRow table (i.name,limit)) {}
 

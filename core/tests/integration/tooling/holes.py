@@ -456,6 +456,28 @@ fn read_word(x:word) -> n:word => ??known
     path.write_text(path.read_text().replace("helper<U>", "helper<U:integer>"))
     assert "choose(x)" in options(query(path)[1])
 
+    recursive = """record Plain derive copy forget
+method pick<R,A,B>(out?:word) ok = out err =
+fn exact():word => 7
+fn literal<X:integer,Y>():word
+  value:X := 256
+  return value.bits
+bind pick<Plain,word,u8> exact
+bind pick<Plain,_,_> literal
+fn rotate<R,A,B>(p:R,a:A,b:B,n:word):word
+  if n == 0 return pick<R,A,B>()
+  return rotate(p,b,a,n -% 1)
+pub fn ask(p:Plain,a:word,b:u8,n:word):word => ??choice
+"""
+    call = "rotate(p, a, b, n)"
+    path.write_text(recursive)
+    assert call not in options(query(path)[0])
+    query(path, choice=call, reject="256")
+    for valid in (recursive.replace("256", "255"), recursive + "bind pick<Plain,u8,word> exact\n"):
+        path.write_text(valid)
+        assert call in options(query(path)[0])
+        assert not query(path, choice=call)
+
     mandatory = """resource Ticket id:word
 method work<T>(read x:T,n?:word) ok = n err =
 fn quiet(x:word) -> n:word => 7
