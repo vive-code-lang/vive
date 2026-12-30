@@ -50,12 +50,16 @@ def guarded (goal : Json) (defaults : List ProcInstance) : Json :=
   if defaults.isEmpty then goal
   else Json.mkObj [("goal",goal),("when",unique (defaults.map toJson))]
 
+def bindingGoal (call : ProcInstance) : Json :=
+  Json.mkObj [("binding",Json.mkObj [("method",toJson call.name),("types",toJson call.types)])]
+
 def withoutDestinations (i : Option Nat) := Json.mkObj [("withoutDestinations",toJson i)]
 
 inductive Need where
   | loan (parameter : Option Nat) (roles : Option (List ReadTrigger))
   | limit (need : IntegerNeed)
   | property (kind : Requirements.Property) (ty : Ty) (guards : List ProcInstance)
+  | binding (call : ProcInstance) (guards : List ProcInstance)
   deriving DecidableEq, Hashable
 
 namespace Need
@@ -64,6 +68,10 @@ def read? (j : Json) : Option Need := do
   let (goal,guards) ← match j.getObjVal? "when" with
     | .ok apps => do pure (← (j.getObjVal? "goal").toOption, ← (fromJson? apps).toOption)
     | .error _ => pure (j,[])
+  if let .ok app := goal.getObjVal? "binding" then
+    let name ← (app.getObjValAs? String "method").toOption
+    let types ← (app.getObjValAs? (List Ty) "types").toOption
+    return .binding ⟨name,types⟩ guards
   unless (goal.getObjVal? "property").isOk || (goal.getObjVal? "integerLimit").isOk do
     let index ← (j.getObjVal? "withoutDestinations").toOption
     let k ← (fromJson? index).toOption
@@ -107,6 +115,9 @@ def covered (old : List Need) : Need → Bool
         | .scalar i => covers i
         | _ => false
   | .limit n => IntegerNeed.covered (old.filterMap limit?) n
+  | .binding call gs => old.any fun
+    | .binding prior hs => prior == call && hs.all gs.contains
+    | _ => false
   | .property k t gs => old.any fun
     | .property p u hs => t == u && provides p k && hs.all gs.contains
     | _ => false
@@ -115,6 +126,7 @@ def describe : Need → Json
   | .loan k gs => gs.elim (withoutDestinations k) fun roles => toJson (ConditionalRead.mk roles k)
   | .limit n => guarded (toJson (Requirements.Predicate.integerLimit n.ty n.limit)) n.guards
   | .property k t gs => guarded (toJson (Requirements.Predicate.property k t)) gs
+  | .binding call gs => guarded (bindingGoal call) gs
 
 def check (old current : List Need) (message : String) : Result _root_.Unit :=
   let known := Std.HashSet.ofList old

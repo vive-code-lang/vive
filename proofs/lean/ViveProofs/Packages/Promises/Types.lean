@@ -92,6 +92,7 @@ def Entails (old : List Need) : Need → Prop
   | .loan k gs => ∀ checks plain, AllowedLoans old checks plain → Need.applies gs checks → k.elim False plain
   | .limit n => Integer.Entails (old.filterMap Need.limit?) n
   | .property k t gs => ∃ p hs, .property p t hs ∈ old ∧ Need.provides p k ∧ hs ⊆ gs
+  | .binding call gs => ∃ hs, .binding call hs ∈ old ∧ hs ⊆ gs
 
 private theorem applies_trans (pre : Need.applies scope roles) (hit : Need.applies roles checks) :
     Need.applies scope checks := by
@@ -145,7 +146,7 @@ private theorem covered_iff : Need.covered old need ↔ Entails old need := by
         | input _ | storage _ => contradiction
         | scalar i => exact enough i (valid.scalar i (applies_trans (condition.mp mem) hit)) cover
       cases n with
-      | limit _ | property _ _ _ => contradiction
+      | limit _ | property _ _ _ | binding _ _ => contradiction
       | loan j hs =>
         obtain ⟨pre,args⟩ := Bool.and_eq_true_iff.mp cover
         have free := valid.required _ _ mem (applies_trans pre hit)
@@ -170,12 +171,23 @@ private theorem covered_iff : Need.covered old need ↔ Entails old need := by
         | none => contradiction
         | some i => exact denied (.inl ⟨.scalar i,condition.mpr auto,by simp⟩)
       · exact denied (.inr ⟨_,m,by cases k <;> simp [pre]⟩)
+  | binding call gs =>
+    simp only [Need.covered,List.any_eq_true,Entails]
+    constructor
+    · rintro ⟨a,ha,ok⟩
+      cases a with
+      | limit _ | loan _ _ | property _ _ _ => contradiction
+      | binding prior hs =>
+        simp only [Bool.and_eq_true,beq_iff_eq,List.all_eq_true,List.contains_iff_mem] at ok
+        exact ⟨hs,ok.1 ▸ ha,ok.2⟩
+    · rintro ⟨hs,m,scope⟩
+      exact ⟨.binding call hs,m,by simpa [List.all_eq_true] using scope⟩
   | property k t gs =>
     simp only [Need.covered,List.any_eq_true,Entails]
     constructor
     · rintro ⟨a,ha,ok⟩
       cases a with
-      | limit _ | loan _ _ => contradiction
+      | limit _ | loan _ _ | binding _ _ => contradiction
       | property p u hs =>
         simp only [Bool.and_eq_true,beq_iff_eq,List.all_eq_true,List.contains_iff_mem] at ok
         exact ⟨p,hs,ok.1.1 ▸ ha,ok.1.2,ok.2⟩
@@ -187,6 +199,7 @@ theorem member (h : n ∈ old) : Entails old n := by
   | loan k gs => exact fun _ _ valid hit => valid.required k gs h hit
   | limit n => exact Integer.member (List.mem_filterMap.mpr ⟨_,h,rfl⟩)
   | property k t gs => exact ⟨k,gs,h,by simp [Need.provides],fun _ h => h⟩
+  | binding call gs => exact ⟨gs,h,fun _ h => h⟩
 
 theorem checked : Need.check old cur msg = .ok () ↔ ∀ n ∈ cur, Entails old n := by
   unfold Need.check
@@ -213,6 +226,10 @@ theorem Entails.trans (a : ∀ n ∈ mid, Entails old n) (b : Entails mid need) 
     obtain ⟨x,hx,eq⟩ := List.mem_filterMap.mp hit
     cases x <;> simp_all [Need.limit?,Entails]
     exact a _ hx
+  | binding call gs =>
+    obtain ⟨scope,hq,conds⟩ := b
+    obtain ⟨prior,hp,pre⟩ := a _ hq
+    exact ⟨prior,hp,fun _ h => conds (pre h)⟩
   | property k t gs =>
     obtain ⟨q,scope,hq,kind,conds⟩ := b
     obtain ⟨p,prior,hp,impl,pre⟩ := a _ hq

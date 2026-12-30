@@ -2138,11 +2138,26 @@ pub fn main():word => rotate<Plain,word,u8>(1)
     equal = "helper<R,A,A>(n - 1)"
     both = indirect.replace(first, f"{first} +% {equal}") + "bind pick<Plain,word,word> exact\n"
     nested = source.replace("  if n == 0", "  return helper<R,A,B>(n)\nfn helper<R,A,B>(n:word):word\n  if n == 0")
+    narrowed = source.split("  if n == 0")[0] + """  return walk<R,A,A,B>(n +% 1)
+fn walk<R,X,Y,Z>(k:word):word
+  if k == 0 return pick<R,Y,Z>()
+  return walk<R,Z,Y,X>(k - 1)
+bind pick<Plain,word,word> exact
+"""
+    forwarded = nested.replace("return pick<R,A,B>()", "return relay<R,A,B>(1)") + """fn relay<R,A,B>(k:word):word => inner<R,A,B>(k)
+fn inner<R,A,B>(k:word):word
+  if k == 0 return pick<R,A,B>()
+  return inner<R,A,B>(k - 1)
+"""
     cases = [
-        (source, "return rotate", 7), (indirect, "=> rotate", 7),
-        (both, "=> rotate", 14), (nested, "return pick", 7),
+        (source, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
+        (indirect, "=> rotate<R,A,B>", "=> rotate<R,B,A>", 7),
+        (both, "=> rotate<R,A,B>", "=> rotate<R,B,A>", 14),
+        (nested, "return pick<R,A,B>", "return pick<R,B,A>", 7),
+        (narrowed, "walk<R,Z,Y,X>", "walk<R,Z,X,Y>", 7),
+        (forwarded, "return inner<R,A,B>", "return inner<R,B,A>", 7),
     ]
-    for index, (initial, edge, answer) in enumerate(cases):
+    for index, (initial, edge, replacement_edge, answer) in enumerate(cases):
         install(initial)
         assert invoke(client, "run", "--entry", "main")["result"] == answer
         pins = {}
@@ -2159,7 +2174,12 @@ pub fn main():word => rotate<Plain,word,u8>(1)
             pin(p, name)
             invoke(p)
         equivalent = initial.replace(f"{first} +% {equal}", f"{equal} +% {first}").replace("=> 7", "=> 9")
-        swapped = initial.replace(f"{edge}<R,A,B>", f"{edge}<R,B,A>")
+        if initial == indirect:
+            # Inlining the base case asks for the same binding, but only
+            # when the helper is selected. The original pin already covers it.
+            equivalent = equivalent.replace(" => rotate<R,A,B>(k)",
+                                             "\n  if k == 0 return pick<R,A,B>()\n  return rotate<R,A,B>(k)")
+        swapped = initial.replace(edge, replacement_edge)
         for replacement, changed in ((equivalent, False), (swapped, True)):
             install(replacement)
             if changed:
@@ -2176,6 +2196,21 @@ pub fn main():word => rotate<Plain,word,u8>(1)
                     (p / "vive.toml").write_text(manifests[p])
         for p, _ in projects[1:]:
             (p / "vive.toml").write_text(manifests[p])
+
+    # Shared diamonds have exponentially many paths but only two calls
+    # per worker. The contract describes transitions rather than paths.
+    layers = 10
+    groups = source.replace("return rotate<R,A,B>(n - 1)", "return left0<R,A,B>(n - 1) +% right0<R,A,B>(n - 1)")
+    for level in range(layers):
+        tail = ("rotate<R,A,B>(n)" if level + 1 == layers else
+                f"left{level+1}<R,A,B>(n) +% right{level+1}<R,A,B>(n)")
+        for side in ("left", "right"):
+            groups += f"fn {side}{level}<R,A,B>(n:word):word => {tail}\n"
+    install(groups)
+    assert invoke(client, "run", "--entry", "main")["result"] == 7 * 2**layers
+    for p, name in projects:
+        contract = invoke(p, "contract", "--entry", name)[name]
+        assert len(contract["requires"]) <= 4 * layers + 3, contract["requires"][:5]
 
 
 def private_fault(work):

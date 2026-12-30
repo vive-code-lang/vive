@@ -35,8 +35,7 @@ def frame (d : Core.Proc) (logical : Option Json) : Json :=
 
 def requirement (u : Core.Requirements.Use) : Json :=
   let pred := match u.goal with
-    | .binding call =>
-        Json.mkObj [("binding",Json.mkObj [("method",toJson call.name),("types",toJson call.types)])]
+    | .binding call => bindingGoal call
     | goal => toJson goal
   guarded pred u.selectedBodies
 
@@ -129,49 +128,81 @@ structure Published where
   worker : Member
   shape : Option Json
 
-/-- A recursive binding duty names the checked application, not every
-    tuple in its closure. A pin must also retain the substitutions that
-    produce that closure. Stop at a backedge on the current path, not at
-    a different invocation of the same helper from another path. -/
-private def recursiveBindings (workers : Std.HashMap String Member) (use : Core.Requirements.Use) :
-    List Core.Requirements.Use := Id.run do
-  let .binding root := use.goal | return []
-  unless use.selectedBodies.contains root do return []
-  let mut pending := [(root,use.selectedBodies)]
-  let mut seen : Std.HashSet (Core.ProcInstance × List Core.ProcInstance) := {}
-  let mut rows := []
-  repeat
-    let key@(call,guards) :: rest := pending | break
-    pending := rest
-    if seen.contains key then continue
-    seen := seen.insert key
-    let some worker := workers[call.name]? | continue
-    let env := worker.signature.params.zip call.types
-    -- The entry's direct requirements are already in the offer. A
-    -- private helper can also ask for an ordinary method at its base case.
-    if call != root then
-      for duty in worker.requirements do
-        let .binding app := duty.goal | continue
-        if duty.selectedBodies.contains app then continue
-        let actual := duty.subst env
-        rows := {actual with selectedBodies := guards ++ actual.selectedBodies} :: rows
-    let some types := worker.callTypes? | continue
-    for name in worker.calls, args in types do
+/-- Direct obligations and transitions in the worker's own coordinates.
+    An acyclic wrapper forwards the inner selected call in its requirements.
+    Inside a recursive group the compact self-duty replaces those edges,
+    so recover the actual substitutions from the checked calls. -/
+private structure BindingBody where
+  demands : List Core.Requirements.Use := []
+  calls : List Core.ProcInstance := []
+
+private def bindingBody (workers : Std.HashMap String Member) (m : Member)
+    (witness : Core.Requirements.Use) : BindingBody := Id.run do
+  let self := Core.ProcInstance.mk m.signature.name (m.signature.params.map Core.Ty.var)
+  let mut body : BindingBody := {}
+  for duty in m.requirements do
+    let .binding app := duty.goal | continue
+    if duty.selectedBodies.contains app then
+      if app == self then continue
+      body := {body with calls := app :: body.calls}
+    body := {body with demands := duty :: body.demands}
+  if let some types := m.callTypes? then
+    for name in m.calls, args in types do
       let some target := workers[name]? | continue
       unless target.requirements.any (fun u => match u.goal with
           | .binding app => app.name == name && u.selectedBodies.contains app
           | _ => false) do continue
-      let next := Core.ProcInstance.ofCall name args env
-      if next == call then continue
-      rows := {use with goal := .binding next, selectedBodies := guards} :: rows
-      unless guards.any (·.name == name) do pending := (next,next :: guards) :: pending
+      let next := Core.ProcInstance.mk name args
+      if next == self then continue
+      let link := {witness with goal := .binding next, selectedBodies := []}
+      body := ⟨link :: body.demands,next :: body.calls⟩
+  return body
+
+/-- Emit one set of binding rules per worker, not per route to it.
+    A unique incoming tuple can be written in the caller's coordinates.
+    At a join with different tuples, retain the local parameters instead:
+    two formals equal on entry can differ after the first backedge.
+    Each worker changes from a single tuple to a local rule at most once. -/
+private def recursiveBindings (workers : Std.HashMap String Member) (uses : List Core.Requirements.Use) :
+    List Core.Requirements.Use := Id.run do
+  let mut pending := uses.filterMap fun u => do
+    let .binding app := u.goal | none
+    guard (u.selectedBodies.contains app)
+    return (app.name,some app.types,u)
+  if pending.isEmpty then return []
+  let mut bodies : Std.HashMap String (BindingBody × Option (List Core.Ty)) := {}
+  repeat
+    let (name,incoming,witness) :: rest := pending | break
+    pending := rest
+    let some worker := workers[name]? | continue
+    let (body,actual) ← match bodies[name]? with
+      | some (body,known) =>
+        if known.isNone || known == incoming then continue
+        pure (body,none)
+      | none => pure (bindingBody workers worker witness,incoming)
+    bodies := bodies.insert name (body,actual)
+    let env := actual.map (worker.signature.params.zip ·)
+    for call in body.calls do
+      pending := (call.name,env.map (fun bs => (call.subst bs).types),witness) :: pending
+  let mut rows := []
+  for (name,body,actual) in bodies do
+    let some worker := workers[name]? | continue
+    let params := worker.signature.params
+    let types := match actual with
+      | some ts => ts
+      | none => params.zipIdx.map fun (_,i) => Core.Ty.var s!"{name}#{i}"
+    let scope := Core.ProcInstance.mk name types
+    let env := params.zip types
+    for duty in body.demands do
+      let projected := duty.subst env
+      rows := {projected with selectedBodies := scope :: projected.selectedBodies} :: rows
   return rows
 
 /-- Pin the authored target even if a new declaration renumbers its worker. -/
 def sourceRequirements (workers : Std.HashMap String Member)
     (children : Std.HashMap String (Core.Proc × Core.ExclusiveSlices.Prefix))
     (uses : List Core.Requirements.Use) :=
-  let extra := uses.flatMap (recursiveBindings workers)
+  let extra := recursiveBindings workers uses
   let uses := if extra.isEmpty then uses else extra ++ uses
   if children.isEmpty then uses else
     let frame := fun n => (children[n]?).map Prod.snd
