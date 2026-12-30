@@ -56,6 +56,15 @@ Check the requirements of the selected body. For example, a call to
 does not say `P:key`. A resource without key support cannot select
 storage through that body. If only a policy default uses `ref.hash`,
 an override that replaces it need not perform the hash.
+If the caller also hashes the value, replacing the policy cannot
+remove the caller's own requirement.
+
+A live `Ticket` without a disposer cannot be held across a faulting
+call. Replacing the policy with a nonfaulting implementation can make
+that path valid. The preview therefore checks storage on that path
+even if the supplier's original policy faults. A value explicitly
+dropped by the caller still needs a disposer.
+
 If the same receiver uses `Store<Item>` twice, the associated `Item`
 must agree across both calls, even for different methods. Using
 `Store<Grain>` in one call can therefore fix storage in another.

@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "d1e89f226b5e63d93a3583d1f61df2fe49efdb2b",
+  "reviewed_commit": "801c1fc686bf750ff78909369d1c041376e7ec7a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Follow authored slice methods through facade dispatch. Apply inferred structural properties in their selected bodies and project forced policy defaults through recursive calls. Preserve provider operations with a per-entry traversal. No source, ABI or package format change.",
+  "review_reason": "Keep caller-local requirements independent of forwarded witnesses. Check held residents against the selected fault path using the same frame reader on both migration images. Share repeated policy inputs and honor receiver bounds. No source, ABI or package format change.",
   "paths": [
     ".github/workflows/",
     "Makefile",

@@ -74,6 +74,8 @@ method or public policy default that a client can implement for its
 own record does not hide storage in another call. This includes
 slice methods and policies. An inferred requirement such as `key`
 restricts the body that uses it, not an override that skips it.
+A caller's own requirement still applies. Disposal of a value held
+across a call depends on whether the selected implementation can fault.
 Calls to the same interface on that receiver must agree on its
 associated types. Recursive calls keep each public provider operation
 without duplicating the entire report at every step.
@@ -12753,3 +12755,5 @@ Interface review at `91602bbf2976dbccd4c4b1dceec3402b37716b90`: Preserve the pro
 Interface review at `30c73df4dfdd586f56b4df358627079bb28063da`: Follow public policy overrides for client-owned records even without supplier registrations. Require associated types to agree across calls on the same interface and receiver. No change to Core language, ABI or package format.
 
 Interface review at `d1e89f226b5e63d93a3583d1f61df2fe49efdb2b`: Follow authored slice methods through facade dispatch. Apply inferred structural properties in their selected bodies and project forced policy defaults through recursive calls. Preserve provider operations with a per-entry traversal. No source, ABI or package format change.
+
+Interface review at `801c1fc686bf750ff78909369d1c041376e7ec7a`: Keep caller-local requirements independent of forwarded witnesses. Check held residents against the selected fault path using the same frame reader on both migration images. Share repeated policy inputs and honor receiver bounds. No source, ABI or package format change.
