@@ -12809,3 +12809,17 @@ Interface review at `deba17e90fd6a21c54f7b4575d354e2fa794ba71`: Count deferred r
 Interface review at `d605a888c9a8d3e972a877a7d716a4c049da2835`: Check exact choices and default guards after receiver substitution. Compare all associated types together and recheck unguarded selections at cached reexports.
 
 Interface review at `2c25ffb10e0924cee23bc175b93fdb7e27d121dd`: Use the original caller expressions to compare binding requirements and the receiver refinement to select exact implementations.
+
+Interface review at `552cfb2d03381f635784a340402e1aa804d3dd00`: Review storage choices across repeated inputs and retain solved family arguments when an unrelated parameter remains open.
+
+Interface review at `2e66d8becd2017624efbc6555a5df5013077df3b`: Check nested family equations in both orders and distinguish known caller expressions from open worker positions.
+
+Interface review at `f7896d92334d094f5a75aee5a9d9c29ae4775462`: Preserve caller operands when matching an implementation. Compare bindings under established equations only and keep unrelated worker positions local.
+
+Interface review at `635277b21da0cb1c2f38d9cb3019f67a9fca1872`: Preserve the equivalent written operands of a selected binding position even when the original call moves or gains another guard.
+
+Interface review at `f4baef3f48d8c0825f58c8bf5361153daf35b9bb`: Compare shared constraints regardless of route order and keep operand spellings established by nested types and implementation patterns.
+
+Interface review at `c5381e39da77261653e17ca530bdba909f15e511`: Compare binding evidence per field, meet each argument under its own incoming selections and check the typed approval correspondence.
+
+Interface review at `89274b1531b6a7cffaa29c1dd4bd578d8563762c`: Check binding goals under selected equations, retain chained evidence through nested constructors and verify transitivity of approval.

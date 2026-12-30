@@ -5356,6 +5356,18 @@ In `requires`, the string `"spawn"` means that callers must have worker launch a
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. For a conditional requirement, `when` is an array of method applications. The `goal` applies when each listed application selects its default body. A call through two defaults carries both conditions. One application can guard several goals. For example, `n == 128` in a generic integer default requires both an integer and a carrier wide enough for 128.
 
+A recursive binding can name the same worker in several ways. For example,
+`visit<visit#0,visit#1>` names its two local parameters. An accompanying
+`visit<A,visit#1>` identifies the first with the caller's `A`. If selection
+also requires `A=B`, `visit<B,visit#1>` describes that same position.
+A saved `pick<B>` then covers a call on `visit#0`, not one on `visit#1`.
+The same rule works inside a constructor. If `Box<A>`, `Box<B[2]>` and
+`Box<C[2]>` name one argument, selection establishes both `A=B[2]` and
+`B=C`. The checker can use either equality at every occurrence, including
+when a second call with the same argument disappears.
+Keep the whole `requires` list when approving the change. These entries
+describe one selected call, not additional calls made at run time.
+
 Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private. A pinned call to a child worker keeps the same callee identity and grant positions when you add an unrelated procedure.
 
 Disposing a sealed value inside an ambient callback can make the callback

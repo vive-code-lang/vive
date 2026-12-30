@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `2c25ffb10e0924cee23bc175b93fdb7e27d121dd`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `89274b1531b6a7cffaa29c1dd4bd578d8563762c`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3415,22 +3415,34 @@ and so on refer to its local type parameters by position, not to
 names in client source. Removing a path leaves the rules for the
 remaining calls in the same coordinates. A helper can impose a
 binding even if its recursive call has entirely fixed arguments.
-For a worker reached with just one tuple, `when` can give both
-the local parameters and their arguments at entry. The same binding
-in entry coordinates covers that rule. Moving the call through
-an ordinary helper does not itself introduce a binding requirement.
-Other default guards can restrict when the rule applies without
-changing that tuple. Recursive calls through a fixed receiver or
-family use the selected worker and its forwarded type arguments.
+For each parameter with a common argument at entry, `when` can
+also show that argument. Each application of the local binder
+replaces one position. Together they describe the same call.
+Compare these arguments at each constructor and field, not by
+requiring a particular combination of equivalent spellings.
+Keep parameters unrelated to the binding or its conditions local.
+A saved binding on the same operands covers the rule even if the
+caller moves the call into a helper or adds a default condition.
+
 A receiver can become fixed in the caller rather than the helper.
-A second route through that receiver counts when determining
-whether a worker is reached with just one tuple.
-All occurrences of the receiver and its associated types must
-agree under one substitution. A default displaced by an exact
-selection does not impose its own binding requirements.
-For example, a registration for `Plain` can fix `R` to `Plain`
-on one route. That route still passes the caller's `R` when
-comparing it with another call that uses the same parameter.
+Check each argument on every route, under that route's equations.
+For example, passing `A` where `A=B` and passing `B` elsewhere
+still supplies `B` throughout. It need not establish `A=B` elsewhere.
+A registration for `Plain` can fix `R` to `Plain` on one route.
+The caller still passes `R` when comparing that route with another
+call on the same parameter. All occurrences of the receiver and
+associated arguments must agree under one substitution. An exact
+selection displaces the default and its requirements.
+
+For `Cell<T,K>`, if an associated argument fixes `T` to `word`,
+the exact selection for `T` still applies when `K` is unknown.
+If selection requires `T` to agree with the caller's `A` and `B`,
+a saved call on either argument covers the same call on `T`.
+This does not establish a binding for `K`. Each saved condition
+and equation must still hold for the replacement. Compare the
+operands using the replacement's equations, including those
+inside constructors. Approval checks MUST NOT assign an open
+argument to obtain a match.
 
 A declaration or reexport MUST promise `faultFree`, `workerSafe` or
 `isolated` only when every worker the application can select supports
@@ -6271,10 +6283,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/2c25ffb10e0924cee23bc175b93fdb7e27d121dd/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/89274b1531b6a7cffaa29c1dd4bd578d8563762c/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 2c25ffb10e0924cee23bc175b93fdb7e27d121dd:core/Vive/Core/Check.lean
+git show 89274b1531b6a7cffaa29c1dd4bd578d8563762c:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
