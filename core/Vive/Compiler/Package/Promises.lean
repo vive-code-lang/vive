@@ -131,23 +131,31 @@ structure Published where
 
 /-- A recursive binding duty names the checked application, not every
     tuple in its closure. A pin must also retain the substitutions that
-    produce that closure. Record each edge, expanding a worker only once
-    per entry, including through a private member of a mutual recursion. -/
+    produce that closure. Stop at a backedge on the current path, not at
+    a different invocation of the same helper from another path. -/
 private def recursiveBindings (workers : Std.HashMap String Member) (use : Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
   let .binding root := use.goal | return []
   unless use.selectedBodies.contains root do return []
   let mut pending := [(root,use.selectedBodies)]
-  let mut seen : Std.HashSet String := {}
+  let mut seen : Std.HashSet (Core.ProcInstance × List Core.ProcInstance) := {}
   let mut rows := []
   repeat
-    let (call,guards) :: rest := pending | break
+    let key@(call,guards) :: rest := pending | break
     pending := rest
-    if seen.contains call.name then continue
-    seen := seen.insert call.name
+    if seen.contains key then continue
+    seen := seen.insert key
     let some worker := workers[call.name]? | continue
-    let some types := worker.callTypes? | continue
     let env := worker.signature.params.zip call.types
+    -- The entry's direct requirements are already in the offer. A
+    -- private helper can also ask for an ordinary method at its base case.
+    if call != root then
+      for duty in worker.requirements do
+        let .binding app := duty.goal | continue
+        if duty.selectedBodies.contains app then continue
+        let actual := duty.subst env
+        rows := {actual with selectedBodies := guards ++ actual.selectedBodies} :: rows
+    let some types := worker.callTypes? | continue
     for name in worker.calls, args in types do
       let some target := workers[name]? | continue
       unless target.requirements.any (fun u => match u.goal with
@@ -156,7 +164,7 @@ private def recursiveBindings (workers : Std.HashMap String Member) (use : Core.
       let next := Core.ProcInstance.ofCall name args env
       if next == call then continue
       rows := {use with goal := .binding next, selectedBodies := guards} :: rows
-      unless seen.contains name do pending := (next,next :: guards) :: pending
+      unless guards.any (·.name == name) do pending := (next,next :: guards) :: pending
   return rows
 
 /-- Pin the authored target even if a new declaration renumbers its worker. -/

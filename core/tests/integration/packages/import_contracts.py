@@ -2132,27 +2132,50 @@ pub fn main():word => rotate<Plain,word,u8>(1)
         body.write_text(text)
         invoke(provider, "pack", "-o", work / "rotation.vpkg")
 
-    for initial in (source, source.replace("return rotate<R,A,B>(n - 1)",
-            "return helper<R,A,B>(n - 1)\nfn helper<R,A,B>(k:word):word => rotate<R,A,B>(k)")):
+    indirect = source.replace("return rotate<R,A,B>(n - 1)",
+                              "return helper<R,A,B>(n - 1)\nfn helper<R,A,B>(k:word):word => rotate<R,A,B>(k)")
+    first = "helper<R,A,B>(n - 1)"
+    equal = "helper<R,A,A>(n - 1)"
+    both = indirect.replace(first, f"{first} +% {equal}") + "bind pick<Plain,word,word> exact\n"
+    nested = source.replace("  if n == 0", "  return helper<R,A,B>(n)\nfn helper<R,A,B>(n:word):word\n  if n == 0")
+    cases = [
+        (source, "return rotate", 7), (indirect, "=> rotate", 7),
+        (both, "=> rotate", 14), (nested, "return pick", 7),
+    ]
+    for index, (initial, edge, answer) in enumerate(cases):
         install(initial)
-        assert invoke(client, "run", "--entry", "main")["result"] == 7
+        assert invoke(client, "run", "--entry", "main")["result"] == answer
         pins = {}
         for p, name in projects:
             pins[p] = invoke(p, "contract", "--entry", name)[name]["requires"]
         assert pins[facade] == pins[packed]
-        for replacement, changed in ((initial.replace("=> 7", "=> 9"), False),
-                                     (initial.replace("=> rotate<R,A,B>", "=> rotate<R,B,A>")
-                                      .replace("return rotate<R,A,B>", "return rotate<R,B,A>"), True)):
+
+        def pin(p, name):
+            (p / "api.json").write_text(json.dumps({name: {"requires": pins[p]}}))
+            (p / "vive.toml").write_text(manifests[p].replace("[package]", '[package]\ncontract="api.json"'))
+
+        # Leave the reexports and their approvals untouched on supplier edits.
+        for p, name in projects[1:]:
+            pin(p, name)
+            invoke(p)
+        equivalent = initial.replace(f"{first} +% {equal}", f"{equal} +% {first}").replace("=> 7", "=> 9")
+        swapped = initial.replace(f"{edge}<R,A,B>", f"{edge}<R,B,A>")
+        for replacement, changed in ((equivalent, False), (swapped, True)):
             install(replacement)
             if changed:
                 invoke(client, error="no implementation for")
             else:
-                assert invoke(client, "run", "--entry", "main")["result"] == 9
+                assert invoke(client, "run", "--entry", "main")["result"] == (18 if initial == both else 9)
             for p, name in projects:
-                (p / "api.json").write_text(json.dumps({name: {"requires": pins[p]}}))
-                (p / "vive.toml").write_text(manifests[p].replace("[package]", '[package]\ncontract="api.json"'))
-                invoke(p, error=f"{name}.requires now needs" if changed else None)
-                (p / "vive.toml").write_text(manifests[p])
+                if p == provider:
+                    pin(p, name)
+                error = f"{name}.requires now needs" if changed else None
+                invoke(p, error=error)
+                invoke(p, cache=f"cold-{index}-{p.name}-{changed}", error=error)
+                if p == provider:
+                    (p / "vive.toml").write_text(manifests[p])
+        for p, _ in projects[1:]:
+            (p / "vive.toml").write_text(manifests[p])
 
 
 def private_fault(work):

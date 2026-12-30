@@ -65,14 +65,17 @@ def signature_key(sig):
 
 
 def selection_inputs(image):
-    """Index actual host grants, including those reached through opaque workers."""
+    """Index grants and binding choices that require the supplier's checked calls."""
     storage = bool(image["records"] or image.get("selectorTypes")) or any(
         not d["procedure"] for h in image["headers"] for d in h["declarations"])
     workers, calls = [], {}
     for m in image["members"]:
         frame = m["signature"]
         name = frame["name"]
-        if m["abi"]["grants"] or "storageTypes" in m:
+        # A recursive selected call can keep the same compact obligation
+        # while a new backedge requires a different method application.
+        deferred = any(u["selectedBodies"] and "binding" in u["goal"] for u in m["requirements"])
+        if m["abi"]["grants"] or "storageTypes" in m or deferred:
             workers.append(name)
         # Keep the declared callback frame even after redirecting its calls.
         children = m["calls"]
@@ -99,11 +102,11 @@ def selection_inputs(image):
 
 def selection_index(images, pkg):
     """Avoid decoding an unchanged dependency's physical frames to replay a pin."""
-    return images.store.derive("authority-inputs", pkg.key, "header", lambda: selection_inputs(images.header(pkg)))
+    return images.store.derive("review-inputs", pkg.key, "header", lambda: selection_inputs(images.header(pkg)))
 
 
 def selection_paths(indices):
-    """Keep calls leading to host grants or applied storage permissions."""
+    """Keep calls leading to grants, applied storage or deferred bindings."""
     roots = {w for i in indices for w in i["workers"]}
     if not roots:
         return {}, [], []
@@ -132,7 +135,7 @@ def review_workers(index, roots):
 
 
 def reviewed_imports(logical, own, imports):
-    """A pinned entry follows delegated hosts and publicly issued storage."""
+    """A pin follows delegated hosts, publicly issued storage and recursive calls."""
     modules = logical.values()
     roots = {n for m in modules for n in m["core"].values()}
     roots.update(n for m in modules for methods in m["inherent"].values() for n in methods.values())
