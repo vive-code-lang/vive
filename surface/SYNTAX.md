@@ -1197,6 +1197,9 @@ position. Its calls still run and can refuse, but another arm's
 discarded value cannot choose the worker. Write `debit<word>(.(n), edit fee)`
 to charge at word width or `debit<u8>` to keep a byte charge.
 For `_ := match kind`, pin an open worker even inside a nested `if`.
+An input that already fixes the worker needs no extra annotation:
+`pass(x)` with `x:u8` and `fn pass<T>(x:T):T` keeps `u8` even when
+the common slot is a word.
 For `_:word := match kind`, each arm receives `word` directly.
 `_ count:word := match kind` keeps one value in `count`, so the
 ordinary single-result width rules apply.

@@ -39,8 +39,11 @@ proposals carry revision evidence and require rechecking before publication.
 This draft does not lock language 1 or change the native ABI.
 
 Corrections within draft 523 enforce these rules without changing Core
-instructions or the package format. Scalar storage may widen after a
-retained field fixes the worker. A primitive can read an imported word
+instructions or the package format. Scalar storage may widen after an
+input, an associated type, a local choice or a retained field fixes the
+worker. A shift count is independent of the result's width. A forwarded
+method result uses its receiver for both execution and source-frame
+checking. A primitive can read an imported word
 without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
 keeps separate declaration sites, including a type and a code family
@@ -12700,3 +12703,5 @@ Interface review at `d295bec9c899c47f214f0ab653cae8d15fb0af1a`: Review VC-018 pa
 Interface review at `d7788e2f0bc22d237057ce87449a5e487642ffcf`: Review draft 523 enforcement: resolve discarded match workers independently of storage, distinguish primitive reads and worker origins, preserve signed member boundaries, and check package discovery and typed private dispatch.
 
 Interface review at `039e51054899f45e944cf8d93717db1c77ee7ecf`: Review 039e510548: typed all-discard arms receive the written width, nested open workers reject peer evidence, and the correspondence checker agrees. Repair discovery preserves distinct headers. Checked review follows reexports, slice principals and selected layouts; no Core storage or package encoding change.
+
+Interface review at `34f2f7b76956a8a0b5ef3a4b02011cb24568c350`: Preserve scalar workers fixed by inputs, implementation selection or local choices before widening a discard. Keep shift counts independent. Include implicit and indexed method receivers in forwarded row evidence. Resolve authored slice selectors and retain checked bodies across opaque aliases. No change to Core instructions, the package format or the draft pair.

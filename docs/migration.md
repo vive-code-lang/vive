@@ -430,6 +430,10 @@ If `rate(edit paid)` depends on a peer's `u8(7)` for its width, write
 to the first arm does not supply a type argument.
 Check inside nested `if` expressions too: a range that excludes zero
 cannot determine a width for an alternative that includes `false`.
+But if `rate(edit paid, r)` already fixes the worker from `r:Band`,
+widening the choice to `word` does not change that worker. Likewise,
+`if p then pick() else true` can fix `pick<bool>()` within one arm
+without using the other arm's discarded value.
 
 With `_:word := match ...`, the same unpinned call now selects the
 64-bit worker even beside a byte. Pin `rate<u8>(edit paid)` if the

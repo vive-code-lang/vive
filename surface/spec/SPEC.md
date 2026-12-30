@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `039e51054899f45e944cf8d93717db1c77ee7ecf`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `34f2f7b76956a8a0b5ef3a4b02011cb24568c350`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -2404,8 +2404,11 @@ still needs the other match arm to choose its type.
 In `_:T := match ...`, each arm receives `T` directly: no other arm
 can supply a narrower computing width. The same applies if every name
 sharing the annotation is `_`. An explicit worker type still wins.
-If a retained field fixes a worker's type, its discarded scalar result
-can still widen to the common storage type without changing the worker.
+A worker fixed by its inputs, its receiver's associated types, a local
+choice or a retained field keeps that type even when its discarded scalar
+result widens. For example, `if p then buy() else true` can select
+`buy<bool>()` before widening. This requires `bool` to satisfy the
+worker's bounds. A shift count never takes its width from the result.
 If one arm supplies a scalar value and another selects between scalar
 loans, use both referent types when resolving a common width. An assignment selects the outer writable places before
 an arm can shadow their names. A discard cannot be read and grants no

@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "039e51054899f45e944cf8d93717db1c77ee7ecf",
+  "reviewed_commit": "34f2f7b76956a8a0b5ef3a4b02011cb24568c350",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Review 039e510548: typed all-discard arms receive the written width, nested open workers reject peer evidence, and the correspondence checker agrees. Repair discovery preserves distinct headers. Checked review follows reexports, slice principals and selected layouts; no Core storage or package encoding change.",
+  "review_reason": "Preserve scalar workers fixed by inputs, implementation selection or local choices before widening a discard. Keep shift counts independent. Include implicit and indexed method receivers in forwarded row evidence. Resolve authored slice selectors and retain checked bodies across opaque aliases. No change to Core instructions, the package format or the draft pair.",
   "paths": [
     ".github/workflows/",
     "Makefile",
