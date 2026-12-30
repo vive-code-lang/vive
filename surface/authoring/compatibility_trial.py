@@ -266,6 +266,40 @@ pub fn main(k:word):word
   return fee
 ''', ['0'], fee, revised
 
+    for kind, method, peer, fee, revised in [
+            ('narrow', 'rate', 'u16(7)', 19, refused), ('wide', 'rate', 'word(7)', 67, refused),
+            ('fixed', 'rate<u16>', 'word(7)', 19, None)]:
+        yield f'opened:{kind}', f'''record Row n:word derive copy forget
+variant Packet = Empty | Full row:Row derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee = T.bit_width +% self.n
+  return T(0)
+pub fn main(k:word):word
+  fee := 0
+  packet := Packet.Full(Row(3))
+  with edit packet as Full(held)?
+    _ := match k == 0
+      true => packet.row.{method}(edit fee)
+      false => {peer}
+  return fee
+''', ['0'], fee, revised
+
+    for kind, call in [('method', 'r.read(edit fee)'), ('function', 'Box_read(r,edit fee)')]:
+        yield f'borrowed:{kind}', f'''record Box<T> item:T derive copy forget
+fn Box_read<T:integer>(self:&Box<T>,edit fee:word):T
+  fee = T.bit_width +% word(self.item)
+  return self.item
+fn bill(k:word, r:&Box<u8>):word
+  fee := 0
+  _ := match k == 0
+    true => {call}
+    false => word(7)
+  return fee
+pub fn main(k:word):word
+  box := Box(u8(3))
+  return bill(k,&box)
+''', ['0'], 11, None
+
     for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
                               ('difference', '(15 -4), 19', 12)]:
         yield 'members:' + name, MEMBERS.format(cells=cells), [], mask, None
