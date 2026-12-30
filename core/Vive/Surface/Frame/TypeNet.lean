@@ -301,12 +301,18 @@ def scalarBoundary (value : Producer) : Producer := do
   let outer := (← get).exposed
   let k ← value
   drain
-  -- Replayed workers prepend fresh keys. Once the prefix is fixed,
-  -- do not scan its accumulated typed operands at every operator.
-  if (← get).exposed.head? == outer.head? then return k
-  if let .ok (some ty) := choose (← node (← root k)) then
-    if ty.head.isScalar then modify fun g => {g with exposed := outer}
-  return k
+  let i ← root k
+  let n ← node i
+  let compact := n.ty.isNone && n.needs.isEmpty && (n.typed matches _ :: _ :: _)
+  -- Replayed workers prepend fresh keys. A closed scalar prefix
+  -- contributes just its selected type to the next operator, even
+  -- when the next operand introduces another open worker.
+  if !compact && (← get).exposed.head? == outer.head? then return i
+  if let .ok (some ty) := choose n then
+    if ty.head.isScalar then
+      if compact then write i {n with typed := [ty.head]}
+      modify fun g => {g with exposed := outer}
+  return i
 
 private def Node.predicate (n : Node) :=
   -- A non-Boolean typed operand cannot initialize a Boolean. Avoid
@@ -486,17 +492,27 @@ def summarize (value : Producer) : Option Producer := do
 private def workerTypes (shapes : RecordShapes) (g : Graph) : Option (List Ty) := do
   let pass : Build Unit := do
     -- A whole array of conversions can share one set of typed peers.
-    let mut shared : Std.HashMap Key Ty := {}
+    let mut shared : Std.HashMap Key (Option Ty) := {}
     for (out,payload,takesFloat) in g.conversions do
       let i ← root out
       let n ← node i
       let cached := shared[i]?
-      let some ty := cached <|> (close n).toOption.map (·.head) | continue
-      if cached.isNone && (n.typed matches _ :: _ :: _) then shared := shared.insert i ty
-      if shapes.integerCarrier ty || (takesFloat && (shapes.floatSpelling? ty).isSome) then
-        numericDestination payload ty true
-        -- The payload can itself be the next anonymous conversion.
-        drain
+      let target := match cached with
+        | some t => t
+        | none => (close n).toOption.map (·.head)
+      if cached.isNone && (n.typed matches _ :: _ :: _) then shared := shared.insert i target
+      let some ty := target | continue
+      let src ← root payload
+      if shapes.integerCarrier ty then
+        -- An integer cast consumes an already evaluated floating value.
+        -- Its precision comes from the payload, never the integer target.
+        let arg ← node src
+        if arg.fractional || arg.floatBound then continue
+      else unless takesFloat && (shapes.floatSpelling? ty).isSome do continue
+      -- The payload may be a previously unresolved conversion itself.
+      if !shared.isEmpty then shared := shared.erase src
+      numericDestination payload ty true
+      drain
   let (_,result) ← pass.run g
   (assemble result.nodes result.exposed).toOption
 

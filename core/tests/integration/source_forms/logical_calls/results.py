@@ -871,6 +871,9 @@ pub fn caller(k:word):word
         source = """record Bill value:word extra:word=0 derive copy forget
 record Penny value:u8 extra:word=0 derive copy forget
 record Part a:word derive copy forget
+fn price<F:float>(edit paid:word, n:F):F
+  paid += F.bit_width
+  return n
 fn pass<T:integer>(edit paid:word, n:T):T
   paid += T.bit_width
   return n
@@ -888,6 +891,11 @@ pub fn caller(k:word):word => bill(k,u8(7))
                 (".(pass(edit paid,p))", "p", 8),
                 (".(pass(edit paid,1))", "f32(7)", 64),
                 (".(.(pass(edit paid,1)))", "f32(7)", 64),
+                (".(price(edit paid,1.0))", "p", 64),
+                (".(price(edit paid,1.0) + 1.0)", "p", 64),
+                (".(.(price(edit paid,1.0) + 1.0))", "u8(7)", 64),
+                (".(price(edit paid,1.0))", "f32(7)", None),
+                (".(price(edit paid,f32(1.0)))", "f64(7)", 32),
                 (".(pass(edit paid,1), ..)", "Bill(7)", 64),
                 (".(pass(edit paid,1), ..part)", "Bill(7)", 64),
                 (".(.., value: pass(edit paid,1))", "Bill(7)", 64),
