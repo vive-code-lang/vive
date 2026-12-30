@@ -121,6 +121,30 @@ private def equalities (known : Std.HashMap Ty Ty) (types : List Ty)
 private def assignments (pairs : List (Ty × Ty)) : Option Terms :=
   solve (pairs.map Prod.fst) (pairs.map Prod.snd)
 
+/-- Keep a triangular system, not an expanded type per variable.
+    Dependencies come after their uses, so a right fold can normalize
+    each written right-hand side once and share the resulting graph. -/
+def basis? (pairs : List (Ty × Ty)) : Option TypeBindings.Env := do
+  if pairs.isEmpty then return []
+  let terms ← assignments pairs
+  let mut pending := terms.toList.map fun (n,_) => Ty.var n
+  let mut seen : Std.HashSet Ty := {}
+  let mut basis := []
+  repeat
+    let t :: rest := pending | break
+    if seen.contains t then
+      pending := rest
+      continue
+    let missing := (children terms t).filter (!seen.contains ·)
+    unless missing.isEmpty do
+      pending := missing ++ pending
+      continue
+    if let .var n := t then
+      if let some value := terms[n]? then basis := (n,value) :: basis
+    seen := seen.insert t
+    pending := rest
+  return basis
+
 structure Arguments where
   entry : List (Option Ty)
   refined : List (Option Ty)

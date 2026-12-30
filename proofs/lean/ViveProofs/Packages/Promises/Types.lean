@@ -93,7 +93,7 @@ def Entails (old : List Need) : Need → Prop
   | .limit n => Integer.Entails (old.filterMap Need.limit?) n
   | .property k t gs => ∃ p hs, .property p t hs ∈ old ∧ Need.provides p k ∧ hs ⊆ gs
   | .binding call gs => ∃ prior hs, .binding prior hs ∈ old ∧
-      Need.bindingForms prior hs ⊆ Need.bindingForms call gs
+      Need.bindingCovered prior hs call gs
 
 private theorem applies_trans (pre : Need.applies scope roles) (hit : Need.applies roles checks) :
     Need.applies scope checks := by
@@ -178,10 +178,9 @@ private theorem covered_iff : Need.covered old need ↔ Entails old need := by
     · rintro ⟨a,ha,ok⟩
       cases a with
       | limit _ | loan _ _ | property _ _ _ => contradiction
-      | binding prior hs =>
-        exact ⟨prior,hs,ha,by simpa [List.all_eq_true] using ok⟩
-    · rintro ⟨prior,hs,m,forms⟩
-      exact ⟨.binding prior hs,m,by simpa [List.all_eq_true] using forms⟩
+      | binding prior hs => exact ⟨prior,hs,ha,ok⟩
+    · rintro ⟨prior,hs,m,cover⟩
+      exact ⟨.binding prior hs,m,cover⟩
   | property k t gs =>
     simp only [Need.covered,List.any_eq_true,Entails]
     constructor
@@ -199,7 +198,7 @@ theorem member (h : n ∈ old) : Entails old n := by
   | loan k gs => exact fun _ _ valid hit => valid.required k gs h hit
   | limit n => exact Integer.member (List.mem_filterMap.mpr ⟨_,h,rfl⟩)
   | property k t gs => exact ⟨k,gs,h,by simp [Need.provides],fun _ h => h⟩
-  | binding call gs => exact ⟨call,gs,h,fun _ h => h⟩
+  | binding call gs => exact ⟨call,gs,h,by simp [Need.bindingCovered]⟩
 
 theorem checked : Need.check old cur msg = .ok () ↔ ∀ n ∈ cur, Entails old n := by
   unfold Need.check
@@ -214,6 +213,59 @@ private theorem provides_trans (a : Need.provides p q) (b : Need.provides q n) :
   all_goals simp_all
   rcases b with rfl|rfl <;> simp
 
+private theorem resolved_agrees (fixed actual : TypeBindings.Env)
+    (h : ∀ p ∈ fixed, Need.retained actual p) :
+    ∀ n v, (Need.resolved fixed).lookup n = some v →
+      v.subst actual = (Ty.var n).subst actual := by
+  induction fixed with
+  | nil => simp [Need.resolved]
+  | cons pair rest ih =>
+    obtain ⟨k,t⟩ := pair
+    have tail := ih fun p hp => h p (List.mem_cons_of_mem _ hp)
+    intro n v hit
+    by_cases eq : n = k
+    · subst n
+      simp [Need.resolved] at hit
+      subst v
+      rw [Ty.subst_fixed_args t _ actual tail]
+      simpa [Need.retained] using h (k,t) (by simp)
+    · have miss : (n == k) = false := by simp [eq]
+      apply tail n v
+      simpa [Need.resolved,List.lookup,miss] using hit
+
+private theorem call_fixed (q : ProcInstance) (fixed actual : TypeBindings.Env)
+    (h : ∀ p ∈ fixed, Need.retained actual p) :
+    (q.subst (Need.resolved fixed)).subst actual = q.subst actual := by
+  simp [ProcInstance.subst,ProcInstance.ofCall,TypeBindings.substTuple,List.map_map,
+    Function.comp_def,Ty.subst_fixed_args _ _ actual (resolved_agrees fixed actual h)]
+
+private theorem views_trans {a b c : Need.BindingView} (pre : a.covers b p q)
+    (post : b.covers c q r) : a.covers c p r := by
+  simp only [Need.BindingView.covers,Bool.and_eq_true,List.all_eq_true,List.contains_iff_mem,
+    beq_iff_eq] at *
+  refine ⟨⟨fun g hg => post.1.1 g (pre.1.1 g hg),?_⟩,?_⟩
+  · rintro ⟨n,t⟩ mem
+    have eq := pre.1.2 (n,t) mem
+    simp only [Need.retained,beq_iff_eq] at eq ⊢
+    have step := congrArg (fun u => Ty.subst u (Need.resolved c.equations)) eq
+    simpa only [Ty.subst_fixed_args _ _ _ (resolved_agrees _ _ post.1.2)] using step
+  · have step := congrArg (fun u => ProcInstance.subst u (Need.resolved c.equations)) pre.2
+    simp only [call_fixed _ _ _ post.1.2] at step
+    exact step.trans post.2
+
+private theorem bindings_trans (pre : Need.bindingCovered p hs q gs)
+    (post : Need.bindingCovered q gs r ks) : Need.bindingCovered p hs r ks := by
+  have view {v : Option Need.BindingView} {f : Need.BindingView → Bool} :
+      v.any f ↔ ∃ a, v = some a ∧ f a := by cases v <;> simp
+  simp only [Need.bindingCovered,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,view] at *
+  rcases pre with ⟨rfl,rfl⟩ | ⟨a,ha,b,hb,ab⟩
+  · exact post
+  rcases post with ⟨rfl,rfl⟩ | ⟨b',hb',c,hc,bc⟩
+  · exact .inr ⟨a,ha,b,hb,ab⟩
+  have eq := Option.some.inj (hb.symm.trans hb')
+  subst b'
+  exact .inr ⟨a,ha,c,hc,views_trans ab bc⟩
+
 theorem Entails.trans (a : ∀ n ∈ mid, Entails old n) (b : Entails mid need) : Entails old need := by
   cases need with
   | loan k gs =>
@@ -227,9 +279,9 @@ theorem Entails.trans (a : ∀ n ∈ mid, Entails old n) (b : Entails mid need) 
     cases x <;> simp_all [Need.limit?,Entails]
     exact a _ hx
   | binding call gs =>
-    obtain ⟨q,scope,hq,forms⟩ := b
-    obtain ⟨p,prior,hp,oldForms⟩ := a _ hq
-    exact ⟨p,prior,hp,fun _ h => forms (oldForms h)⟩
+    obtain ⟨q,scope,hq,cover⟩ := b
+    obtain ⟨p,prior,hp,pre⟩ := a _ hq
+    exact ⟨p,prior,hp,bindings_trans pre cover⟩
   | property k t gs =>
     obtain ⟨q,scope,hq,kind,conds⟩ := b
     obtain ⟨p,prior,hp,impl,pre⟩ := a _ hq

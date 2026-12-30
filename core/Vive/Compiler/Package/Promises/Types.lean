@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProviderFacts
 import Vive.Compiler.Package.Image
+import Vive.Compiler.Package.Promises.Families
 import Vive.Core.IR.TypeTraversal
 
 /-! Compare type requirements by the callers they admit. For each
@@ -131,39 +132,35 @@ private def coordinates (guards : List ProcInstance) : List (Ty × Ty) × List P
       | none => (fields,g :: conditions)
   return ([],guards)
 
-inductive BindingFact where
-  | method (name : String) (arity : Nat)
-  | condition (application : ProcInstance)
-  | component (parameter : Option Ty) (position : List Nat) (shape : Ty)
-  deriving DecidableEq
+structure BindingView where
+  conditions : List ProcInstance
+  equations : TypeBindings.Env
 
-/-- Keep every argument and constructor at its own path. A known local
-    parameter also denotes the caller term at that path. Independent
-    coordinates must not require a product of equivalent call tuples. -/
-def bindingForms (call : ProcInstance) (guards : List ProcInstance) : List BindingFact := Id.run do
+def bindingView? (guards : List ProcInstance) : Option BindingView := do
   let (fields,conditions) := coordinates guards
-  let mut facts := BindingFact.method call.name call.types.length :: conditions.map BindingFact.condition
-  -- Default applications are actual conditions. Equivalent spellings
-  -- of one parameter are evidence about its shape, not separate calls.
-  -- Keep that evidence even for parameters used only by a condition.
-  let mut pending : List (Option Ty × List Nat × Ty) := fields.map fun (param,t) => (some param,[],t)
-  for t in call.types, i in [:call.types.length] do pending := (none,[i],t) :: pending
-  repeat
-    let (param,path,t) :: rest := pending | break
-    pending := rest
-    let shape ← match t with
-      | .named n args =>
-        for a in args, i in [:args.length] do pending := (param,i :: path,a) :: pending
-        pure (Ty.named n (List.replicate args.length .word))
-      | .var _ =>
-        for (localTy,actual) in fields do
-          if localTy == t then pending := (param,path,actual) :: pending
-        pure t
-      | _ =>
-        if let some a := t.inner? then pending := (param,0 :: path,a) :: pending
-        pure (t.withInner .word)
-    facts := .component param path shape :: facts
-  return facts
+  return ⟨conditions,← Families.basis? fields⟩
+
+def resolved : TypeBindings.Env → TypeBindings.Env
+  | [] => []
+  | (n,t) :: rest =>
+    let tail := resolved rest
+    (n,t.subst tail) :: tail
+
+def retained (actual : TypeBindings.Env) (binding : String × Ty) : Bool :=
+  binding.2.subst actual == (Ty.var binding.1).subst actual
+
+/-- Only the selected rule supplies equations. Check the prior rule's
+    written evidence against that substitution, never unify the two goals
+    to make them agree. This also keeps condition-only operands pinned. -/
+def BindingView.covers (old next : BindingView) (prior call : ProcInstance) : Bool :=
+  let actual := resolved next.equations
+  old.conditions.all next.conditions.contains && old.equations.all (retained actual) &&
+    prior.subst actual == call.subst actual
+
+def bindingCovered (prior : ProcInstance) (hs : List ProcInstance) (call : ProcInstance)
+    (gs : List ProcInstance) : Bool :=
+  (prior == call && hs == gs) || (bindingView? hs).any fun old =>
+    (bindingView? gs).any fun next => old.covers next prior call
 
 def covered (old : List Need) : Need → Bool
   | .loan k gs =>
@@ -177,7 +174,7 @@ def covered (old : List Need) : Need → Bool
         | _ => false
   | .limit n => IntegerNeed.covered (old.filterMap limit?) n
   | .binding call gs => old.any fun
-    | .binding prior hs => (bindingForms prior hs).all (bindingForms call gs).contains
+    | .binding prior hs => bindingCovered prior hs call gs
     | _ => false
   | .property k t gs => old.any fun
     | .property p u hs => t == u && provides p k && hs.all gs.contains
