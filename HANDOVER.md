@@ -65,7 +65,7 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `a470e42b550a054e0a9ef0c92eba6453e6736a8f`, draft 523 / contract 535; reviewed source `40e70e4d2a`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52683897495), [source coverage](https://github.com/vive-code-lang/vive/actions/runs/52683919720) and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
+| Preview | `04957511597dcad93946b7445da022fa5ef6d6b9`, draft 523 / contract 535; reviewed source `4456910fe2`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52688563440), source coverage and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
 | Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) on the earlier `89395ec095` Linux x86-64 wheel installed offline. | **VERIFIED locally on that revision only**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Release repairs use the dedicated `vive-repair28` worktree. The original `vive` at `c2e0c89101` and `vive-count-four` at `725f6afbb8` are historical controls. | Preserve other worktrees and unowned changes. Verify the intended branch and upstream before landing. |
@@ -91,10 +91,10 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
 - [Draft changes](docs/spec/CHANGES.md) and [migration choices](docs/migration.md):
   explicit signed members, mode names, discarded worker selection and
   indentation. Keep automatic fixes limited to compiler-identified sites.
-- [Local qualification through `40e70e4d2a`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8210622919)
-  passed 97 paired draft cases (67 accepted and 30 expected diagnostics),
-  64 source tests, 14 package signature and 54 SDK tests. Normal and optimized
-  migration reports matched, including [generic storage cleanup](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8210131687).
+- [Local qualification through `4456910fe2`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8211342988)
+  passed 99 paired draft cases (69 accepted and 30 expected diagnostics),
+  65 source tests, 14 package signature and 57 SDK tests. Normal and optimized
+  migration reports matched, including an open receiver and an exact override.
   The 22 proof targets and both rendered readers passed. These are checkout
   results, not replacement wheel or hosted evidence.
   Check the effect of the selected worker, not just the discarded value.
@@ -102,6 +102,9 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
   precision selection from conversion of an already evaluated number.
   `show FILE#NAME` must select the authored handler. A packed registration
   on a local type does not make the supplier's implementation local.
+- [Blood 0.0.26 and 0.0.27](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8210738666)
+  passed the same four public programs against draft 522. Keep these
+  observations separate from measured model work and the replacement SDK.
 - Checked and declared-only `vive show`, offline `vive guide`, typed frame
   diagnostics and `vive migrate` previews are implemented.
   The [archive check](scripts/check_preview_wheels.py) passed for all three
@@ -195,6 +198,10 @@ The [forwarding and cleanup review](https://github.com/vive-code-lang/vive/issue
 withdrew `c589e58d14`. Match a bare range to its actual fragment supplier,
 not a shadowing local. Follow exposed fields through their stored parent
 and compare the selected disposer even through a generic reexport.
+The [open-policy review](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8211005874)
+withdrew `a470e42b55`. Preserve repeated type arguments when matching
+an open receiver. A forwarded scalar loan or measurement supplies the same
+value as the written field, even inside an anonymous product.
 None of those withdrawn wheel runs qualify a preview. Require four new
 independent decisions against the exact replacement, including an assessment
 of both hosts' build and native observations.
@@ -209,7 +216,7 @@ reviewer or a recorded deferral when the decision owner is unavailable.
 ## 7. First action and roadmap
 
 **First action: evaluate the [#520](https://github.com/vive-code-lang/vive/issues/520)
-release checks and independent decisions on `a470e42b55`, not moving main.**
+release checks and independent decisions on `0495751159`, not moving main.**
 Before publishing, recheck the draft target and all four asset hashes.
 After approval and publication, verify the tag and repeat the
 [release checks](docs/spec/CPU.md#release-checks) on fresh downloads.
