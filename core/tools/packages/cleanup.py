@@ -2,28 +2,15 @@
 """Follow checked storage selections that depend on a caller's type arguments."""
 from collections import defaultdict
 
+from .applications import FamilyBudget, apply, normalized, routes
 from .images import selected_workers
 from .manifest import encode
 
 
-def _apply(ty, bindings):
-    """Core.Ty.subst is simultaneous: actuals remain in the caller's scope."""
-    if not bindings or not isinstance(ty, dict):
-        return ty
-    kind, value = next(iter(ty.items()))
-    if kind == 'var':
-        return bindings.get(value['name'], ty)
-    if kind == 'named' and value['args']:
-        return {kind: dict(value, args=[_apply(t, bindings) for t in value['args']])}
-    if 'elem' in value:
-        return {kind: dict(value, elem=_apply(value['elem'], bindings))}
-    return ty
-
-
 def _stored(records, member, bindings):
     """Core.Ty.storedTypes follows instantiated fields, not phantom arguments."""
-    pending = [_apply(a['ty'], bindings) for a in member['signature']['args']]
-    pending.extend(_apply(t, bindings) for t in member['storageTypes'])
+    pending = [apply(a['ty'], bindings) for a in member['signature']['args']]
+    pending.extend(apply(t, bindings) for t in member['storageTypes'])
     seen = set()
     for ty in pending:
         if not isinstance(ty, dict):
@@ -38,32 +25,9 @@ def _stored(records, member, bindings):
             yield name
             if record := records.get(name):
                 fields = dict(zip(record['params'], args))
-                pending.extend(_apply(f['ty'], fields) for f in record['fields'])
+                pending.extend(apply(f['ty'], fields) for f in record['fields'])
         elif 'elem' in value:
             pending.append(value['elem'])
-
-
-def _redirect(rows, types):
-    """Match Core's exact, fixed receiver and family bindings across suppliers."""
-    for row in rows:
-        for key, target in row['targets']:
-            if key == types:
-                return target, []
-    if rows[0]['hasDefault']:
-        return None
-    receiver = types[0]
-    for row in rows:
-        for key, target in row.get('receivers', ()):
-            if key == receiver:
-                return target, types[1:]
-    if isinstance(receiver, dict) and (nominal := receiver.get('named')):
-        args = nominal['args']
-        for row in rows:
-            for name, family in row['families']:
-                if name == nominal['name'] and len(args) == len(family['params']):
-                    bindings = dict(zip(family['params'], args))
-                    if [_apply(t, bindings) for t in family['associated']] == types[1:]:
-                        return family['target'], args
 
 
 class CleanupCalls:
@@ -98,11 +62,14 @@ class CleanupCalls:
                     methods[name].append(row)
 
         pending = []
+        budget = FamilyBudget()
 
         def enter(name, types, caller=None):
             if name not in needed:
                 return
-            key = name, encode(types) if types else ''
+            # Renamings cannot select different storage. Keep repeated
+            # parameters correlated, including those below a constructor.
+            key = name, encode(normalized(types)) if types else ''
             # A recursive application can have several parents but only needs
             # its stored representation and outgoing calls inspected once.
             parents = self.parents.get(key)
@@ -121,8 +88,9 @@ class CleanupCalls:
                     # A published method itself exposes the registered alternatives.
                     for target in index.methods[name]:
                         enter(target, [], key)
-                elif redirect := _redirect(rows, types):
-                    enter(*redirect, caller=key)
+                elif choices := routes(rows, types, budget):
+                    for target, args in choices:
+                        enter(target, args, key)
                     continue
             member = members[name]
             bindings = dict(zip(member['signature']['params'], types))
@@ -137,7 +105,7 @@ class CleanupCalls:
             sites = member.get('callTypes', ())
             for i, child in enumerate(member['calls']):
                 if child in needed:
-                    args = [_apply(t, bindings) for t in sites[i]] if i < len(sites) else []
+                    args = [apply(t, bindings) for t in sites[i]] if i < len(sites) else []
                     enter(child, args, key)
         if not self.direct:
             self.parents.clear()

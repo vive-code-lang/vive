@@ -443,6 +443,101 @@ pub fn forward<T>():word => relay<Choice,Grain,T>()
         for caller in callers:
             self.assertEqual(caller['calls'], [])
 
+    def check_open_storage(self, routes, exports, callers):
+        for root, fee in ((self.old, 1), (self.new, 2)):
+            _prices(root, f'''opaque record Grain dispose via close item:word
+opaque record Spare dispose via discard item:word
+extern c fn note(x:word) = grain_release
+fn close(x:word)
+  note(x +% {fee})
+fn discard(x:word)
+  note(x +% {fee})
+fn reserve<A,B>():word
+  let cells:slots<A>
+  slots.init cells 1 ?
+  drop cells
+  return 19
+''' + routes, f'pub import prices ({exports})\n')
+            with (root / 'prices/vive.toml').open('a') as manifest:
+                manifest.write('[native]\ntrust=["prices@1/lib.vive"]\n')
+            self.driver('pack', 'cache', '--body', '*', '-o', root / 'shop.vpkg', root=root)
+
+        prefix = 'prices@1/lib.vive::'
+        supplier = review(self.old / 'prices', self.new / 'prices')
+        self.assertCountEqual(supplier['changed_workers'], [prefix + 'close', prefix + 'discard'])
+        for old, new in ((self.old, self.new), (self.old / 'shop.vpkg', self.new / 'shop.vpkg')):
+            with self.subTest(project=old):
+                report = review(old, new, explain_steps=True)
+                self.assertFalse(report['changed_contracts'])
+                self.assertEqual(report['changed_workers'], [prefix + 'close'])
+                self.assertCountEqual(report['affected_callers'], [prefix + name for name in callers])
+                change, = report['changed_steps']
+                self.assertEqual(change['callers'], report['changed_workers'])
+                self.assertTrue(change['code'])
+
+    def test_open_receiver_respects_exact_overrides_and_repeated_parameters(self):
+        # Choosing Choice fixes both occurrences of P in same, so the exact
+        # override wins. In either, T can still differ from the receiver.
+        self.check_open_storage('''pub record Choice derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+fn bypass():word => 19
+bind choose<Choice,_,_> reserve
+bind choose<Choice,Grain,Choice> bypass
+bind choose<Choice,Spare,word> bypass
+fn relay<X,Y,Z>():word => choose<Y,Z,X>()
+pub fn forward<P>():word => relay<word,P,Grain>()
+pub fn same<P>():word => relay<P,P,Grain>()
+pub fn either<P,T>():word => relay<T,P,Grain>()
+pub fn plain<P>():word => relay<Grain,P,word>()
+pub fn overridden<P>():word => relay<word,P,Spare>()
+pub fn hidden<P>():word => relay<u8,P,Spare>()
+''', 'Choice, forward, same, either, plain, overridden',
+                                ['reserve', 'choose', 'relay', 'forward', 'either'])
+
+    def test_open_family_infers_storage_from_associated_types(self):
+        # The receiver stores neither parameter. Its second parameter is
+        # determined by the first associated type and reaches reserve.
+        self.check_open_storage('''pub record Policy<X,Y> code:word derive copy forget
+interface Store<First,Second>
+  fn prepare(self:&Self):word
+fn allocate<X,Y>(p:&Policy<X,Y>):word => reserve<Y,X>()
+impl<A,B> Store<B,A> for Policy<A,B>
+  prepare = allocate
+pub fn forward<P>(p:&P):word => Store.prepare<P,Grain,Spare>(p)
+pub fn plain<P>(p:&P):word => Store.prepare<P,word,Grain>(p)
+pub fn hidden<P>(p:&P):word => Store.prepare<P,Spare,word>(p)
+''', 'Policy, forward, plain', ['reserve', 'allocate', 'Store_prepare', 'forward'])
+
+    def test_recursive_open_family_requires_a_finite_cleanup_search(self):
+        # Each concrete policy peels a child. Across *all* possible policies
+        # the associated type can grow without bound despite that progress.
+        for root, fee in ((self.old, 1), (self.new, 2)):
+            _prices(root, f'''opaque record Grain dispose via close item:word
+extern c fn note(x:word) = grain_release
+fn close(x:word)
+  note(x +% {fee})
+record Box<X> code:word derive copy forget
+pub record Policy<X,Y> child:Y
+interface Store<First>
+  fn prepare(self:&Self):word
+fn allocate<X,Y>(p:&Policy<X,Y>):word
+  let cells:slots<X>
+  slots.init cells 1 ?
+  drop cells
+  return Store.prepare<Y,X>(&p.child)
+impl<A,B> Store<A> for Policy<A,B>
+  prepare = allocate
+pub fn forward<P>(p:&P):word => Store.prepare<P,Grain>(p)
+''', 'pub import prices (Policy, forward)\n')
+            with (root / 'prices/vive.toml').open('a') as manifest:
+                manifest.write('[native]\ntrust=["prices@1/lib.vive"]\n')
+        report = review(self.old, self.new)
+        self.assertEqual(report['changed_workers'], ['prices@1/lib.vive::close'])
+        source = self.new / 'prices/lib.vive'
+        source.write_text(source.read_text().replace('prepare<Y,X>', 'prepare<Y,Box<X>>'))
+        with self.assertRaisesRegex(ValueError, 'open family cleanup search'):
+            review(self.old, self.new)
+
     def test_resident_adapter_keeps_the_exact_storage_override(self):
         for root, fee in ((self.old, 1), (self.new, 2)):
             _prices(root, f'''opaque record Grain dispose via close item:word
