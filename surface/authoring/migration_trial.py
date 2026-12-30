@@ -13,6 +13,68 @@ def require(condition, evidence):
         raise AssertionError(evidence)
 
 
+def disposer_preview(facade, invoke):
+    grain = facade / 'grain'
+    grain.mkdir(parents=True)
+    # Both private hooks change specialization. Only Grain is fixed in
+    # forward<T>; the empty slots need not run either disposer at runtime.
+    hook = """fn {name}(x:word)
+  fee := 0
+  _:word := match x == 0
+    true => rate(edit fee)
+    false => u8(7)
+  note(fee)"""
+    supplier = f"""opaque record Grain dispose via close item:word
+opaque record Flour dispose via sift item:word
+extern c fn note(x:word) = grain_release
+fn rate<T:integer>(edit fee:word):T
+  fee = T.bit_width
+  return T(5)
+{hook.format(name='close')}
+{hook.format(name='sift')}
+fn reserve<S,T>():word
+  let fixed:slots<S>
+  slots.init fixed 1 ?
+  drop fixed
+  let other:slots<T>
+  slots.init other 1 ?
+  drop other
+  return 19
+pub fn forward<T>():word => reserve<Grain,T>()
+"""
+    files = {
+        facade / 'vive.toml': (b'[package]\nname="facade"\nversion="1"\nlanguage="1"\n'
+                               b'[dependencies]\ngrain="grain"\n'),
+        facade / 'lib.vive': b'pub import grain (forward)\n',
+        grain / 'vive.toml': (b'[package]\nname="grain"\nversion="1"\nlanguage="1"\n'
+                              b'[native]\ntrust=["grain@1/lib.vive"]\n'),
+        grain / 'lib.vive': supplier.encode(),
+    }
+    for path, data in files.items():
+        path.write_bytes(data)
+
+    def check(package, expected):
+        report = invoke('--preview', path=package, status=1)
+        delta = report['comparison']
+        require(report['status'] == 'changed' and report['spans'] == [], report)
+        for field in ('changed_contracts', 'changed_effects', 'changed_providers'):
+            require(not delta[field], report)
+        require(delta['changed_workers'] == expected, report)
+        for field in ('changed_steps', 'changed_direct_calls'):
+            require(sorted(row['callers'] for row in delta[field]) == [[name] for name in expected], report)
+        for row in delta['changed_direct_calls']:
+            for side, ty in [('before', 'octet'), ('after', 'word')]:
+                types = [call['types'] for call in row[side] if call['callee'] == 'grain@1/lib.vive::rate']
+                require(types == [[ty]], row)
+        for path, data in files.items():
+            require(path.read_bytes() == data, path)
+        return delta['changed_workers']
+
+    close = 'grain@1/lib.vive::close'
+    check(grain, [close, 'grain@1/lib.vive::sift'])
+    return check(facade, [close])
+
+
 def run(vive, previous, root):
     # System scratch can be under an alias such as /var on macOS.
     root = root.resolve(strict=True)
@@ -114,10 +176,12 @@ bind price<u16> steep
     source.write_text(ambiguous)
     problem = invoke(status=2)
     require('ambiguous set member' in problem['message'] and source.read_text() == ambiguous, problem)
+    disposer_workers = disposer_preview(root / 'facade', invoke)
     return dict(status='passed', source=report['source'], target=report['target'],
                 previous=report['previous'], compiler=report['compiler'],
                 changed_workers=changed['comparison']['changed_workers'],
-                remapped_workers=comparison['changed_workers'], layout_workers=delta['changed_workers'])
+                remapped_workers=comparison['changed_workers'], layout_workers=delta['changed_workers'],
+                disposer_workers=disposer_workers)
 
 
 if __name__ == '__main__':
