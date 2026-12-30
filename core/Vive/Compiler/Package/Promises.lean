@@ -159,6 +159,23 @@ private def bindingBody (workers : Std.HashMap String Member) (m : Member)
 
 private abbrev PendingBindings := List (String × Option (List Core.Ty) × Core.Requirements.Use)
 
+private def defaultsApply (methods : Core.MethodLookup) (env : Core.TypeBindings.Env)
+    (guards : List Core.ProcInstance) :=
+  guards.all fun guard =>
+    let call := guard.subst env
+    (methods.target? call.name call.types).isNone
+
+/-- The same exact selections discharge both the traversal and the
+    published goal. A default overridden at entry cannot add duties. -/
+private def activeBinding (methods : Core.MethodLookup) (env : Core.TypeBindings.Env)
+    (use : Core.Requirements.Use) : Bool :=
+  match use.goal with
+  | .binding app =>
+    let call := app.subst env
+    defaultsApply methods env use.selectedBodies &&
+      !(methods.choice call Core.ProcedureBindings.receiverTarget? matches .exact _)
+  | _ => true
+
 /-- A method left open in a helper may have a fixed receiver at its
     caller. Follow that selection even when no direct recursive call
     reaches its implementation. A variable receiver can still reach
@@ -167,7 +184,9 @@ private abbrev PendingBindings := List (String × Option (List Core.Ty) × Core.
 private def followBinding (methods : Core.MethodLookup) (env : Option Core.TypeBindings.Env)
     (pending : PendingBindings) (use : Core.Requirements.Use) : PendingBindings := Id.run do
   let .binding app := use.goal | return pending
-  let call := env.elim app (app.subst ·)
+  let actual := env.getD []
+  unless defaultsApply methods actual use.selectedBodies do return pending
+  let call := app.subst actual
   let enter := fun (rest : PendingBindings) name args =>
     (name,env.map (fun _ => args),use) :: rest
   match methods.choice call Core.ProcedureBindings.receiverTarget? with
@@ -175,12 +194,16 @@ private def followBinding (methods : Core.MethodLookup) (env : Option Core.TypeB
   | .original => return enter pending call.name call.types
   | .forward worker => return enter pending worker.name worker.types
   | .missing =>
-    let receiver :: tail := call.types | return pending
+    let receiver :: _ := call.types | return pending
     let some row := methods.lookup call.name | return pending
     let mut more := pending
-    for (key,name) in row.receivers do
-      if (receiver.receiverBindings? key).isSome && (methods.target? name tail).isNone then
-        more := enter more name tail
+    for (key,_) in row.receivers do
+      let some fixed := receiver.receiverBindings? key | continue
+      -- Match every occurrence, including the forwarding worker's
+      -- arguments and any guard inherited from an enclosing default.
+      let .forward selected := methods.choice (call.subst fixed) Core.ProcedureBindings.receiverTarget? | continue
+      unless defaultsApply methods fixed (use.selectedBodies.map (·.subst actual)) do continue
+      more := enter more selected.name selected.types
     for (name,family) in row.families do
       match receiver with
       | .var _ => more := (family.target,none,use) :: more
@@ -218,7 +241,9 @@ private def recursiveBindings (workers : Std.HashMap String Member)
     let scope := bindingScope name params.length
     let guards := scope :: actual.toList.map (Core.ProcInstance.mk name)
     let env := params.zip scope.types
+    let applied := params.zip (actual.getD [])
     for duty in body do
+      unless activeBinding groups.choices applied duty do continue
       let projected := duty.subst env
       rows := {projected with selectedBodies := guards ++ projected.selectedBodies} :: rows
   return rows
@@ -245,6 +270,7 @@ def sourceRequirements (workers : Std.HashMap String Member)
     (children : Std.HashMap String (Core.Proc × Core.ExclusiveSlices.Prefix))
     (groups : BindingGroups) (uses : List Core.Requirements.Use) :=
   let extra := recursiveBindings workers groups uses
+  let uses := uses.filter (activeBinding groups.choices [])
   let uses := if extra.isEmpty then uses else extra ++ uses
   if children.isEmpty then uses else
     let frame := fun n => (children[n]?).map Prod.snd

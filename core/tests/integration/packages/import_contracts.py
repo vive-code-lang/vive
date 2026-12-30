@@ -2178,6 +2178,18 @@ bind leaf<Plain,word,u8> exact""")
     # the selected helper changed. Its original selector is unchanged.
     unguarded = only_relay.replace("bind leaf<Plain,word,u8> exact\n", "").replace(
         leaf, requires_pick).replace("leaf<R,X,B>()", "leaf<R,A,B>()")
+    # Matching Plain fixes both occurrences of R. An override at either
+    # step of dispatch rules out a second visit to the helper default.
+    repeated = shared.replace("relay<Plain,R,A,B,A>", "relay<R,R,word,u8,u8>")
+    outer_exact = repeated + "bind levy<Plain,Plain,word,u8,u8> exact\n"
+    worker_exact = repeated + "bind helper<Plain,word,u8,u8> exact\n"
+    guarded = shared.replace("relay<Plain,R,A,B,A>", "relay<Plain,R,A,B>").replace(
+        "fn relay<P,R,A,B,X>():word => levy<P,R,A,B,X>()", """fn relay<P,R,A,B>():word => inner<P>() +% pick<R,A,B>()
+fn inner<P>():word => levy<P,P,word,u8,u8>()
+bind inner<Plain> exact""")
+    discharged = only_relay.replace("relay<Plain,R,A,B,B>", "relay<Plain,Plain,A,u8,word>").replace(
+        "bind leaf<Plain,word,u8> exact\n", "")
+    covered = [(shared, 14), (outer_exact, 7), (worker_exact, 7), (guarded, 14), (discharged, 14)]
     cases = [
         (source, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
         (receiver, "return pick<R,A,B>", "return pick<R,B,A>", 7),
@@ -2185,7 +2197,7 @@ bind leaf<Plain,word,u8> exact""")
         (only_relay, leaf, requires_pick, 14),
         (unguarded, "=> leaf<R,A,B>()", "=> leaf<R,X,B>()", 14),
         (open_relay, leaf, requires_pick, 14),
-        (shared, leaf, "leaf<R,A,B>():word => pick<R,B,A>()", 14),
+        *((text, leaf, "leaf<R,A,B>():word => pick<R,B,A>()", value) for text, value in covered),
         (direct, "if n == 0 return pick<R,A,B>", "if n == 0 return pick<R,B,A>", 21),
         (acyclic, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
         (ground, "return pick<R,A,B>", "return pick<R,B,A>", 7),
@@ -2223,9 +2235,8 @@ bind leaf<Plain,word,u8> exact""")
             # Moving the base case into the helper (not just copying
             # it) leaves a single call in the same entry coordinates.
             replacements.append((nested, 7))
-        if initial == shared:
-            # Equal incoming tuples still allow the entry requirement.
-            replacements.append((shared.replace(leaf, requires_pick), 14))
+        if (initial, answer) in covered:
+            replacements.append((initial.replace(leaf, requires_pick), answer))
         if initial == receiver:
             # Reordering only the forwarded arguments changes the second
             # visit to the base case, not the first helper application.
