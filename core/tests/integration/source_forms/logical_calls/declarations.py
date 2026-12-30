@@ -1298,24 +1298,48 @@ end
 
         # Missing selections do not hide a reachable unsafe worker,
         # and enumerating more missing tuples cannot prove a refusal.
-        abstract = program.replace(f"fn wide<{params}>():word => 1",
-                                   f"method wide<{params}>(out?:word) ok = out err =")
-        abstract = abstract.replace("bind wide<{key}> external\n", "{bindings}")
-        abstract = abstract.replace(f"fn step<{params}>(n:word)", f"fn step<{params}>()")
-        abstract = abstract.replace(f"if n == 0 return wide<{params}>()", f"if wide<{params}>() == 0 return 1")
-        abstract = abstract.replace(">(n - 1)", ">()").replace(">(1)", ">()")
-        abstract = abstract.replace("call relay<", "call step<")
-        for target, allowed in (("", None), (impossible, None), (args, False),
-                                (",".join(reversed(distinct)), False)):
-            binding = f"bind wide<{target}> external\n" if target else ""
-            code = abstract.format(args=args, bindings=binding)
+        abstract = """method wide<{params}>(out?:word) ok = out err =
+proc trip in out?:word ok out err -
+  fault
+end
+fn external():word => trip()
+fn quiet():word => 1
+{bindings}fn step<{params}>():word
+  if wide<{chosen}>() == 0 return 1
+  return {via}<B,C,D,E,F,G,H,I,J,K,L,A>() +% {via}<B,A,C,D,E,F,G,H,I,J,K,L>()
+fn bridge<{params}>():word => step<{params}>()
+pub proc caller in out?:word ok out err -
+  set out 1
+  return ok
+dormant:
+  call step<{args}> out ?
+  return ok
+end
+"""
+
+        def observe(targets, expected, *, actual=args, chosen=params, via="step", worker="external"):
+            bindings = "".join(f"bind wide<{target}> {worker}\n" for target in targets)
+            code = abstract.format(params=params, chosen=chosen, via=via, args=actual, bindings=bindings)
             self.source.write_text(code)
-            line = code.splitlines().index(f"  call step<{args}> out ?") + 1
+            line = code.splitlines().index(f"  call step<{actual}> out ?") + 1
             point = json.loads(subprocess.check_output(
                 [VIVE, "inspect", self.source, "caller", f"line:{line}"], timeout=5))
             call, = [s["call"] for s in point["sites"] if s["call"]]
             for field in ("workerSafe", "isolated"):
-                self.assertIs(call["effects"][field], allowed)
+                self.assertIs(call["effects"][field], expected)
+            self.assertIs(call["effects"]["mayFault"], None if expected is None else not expected)
+
+        observe([], None)
+        observe([args], None, worker="quiet")
+        observe([key], True, actual=key, worker="quiet")
+        for via in ("step", "bridge"):
+            reverse = ",".join(reversed(distinct))
+            for chosen, denied, unreachable in (
+                    (params, reverse, impossible),
+                    (params.replace("A,B", "A,A"), impossible, impossible.replace("u8", "word"))):
+                observe([unreachable], None, via=via, chosen=chosen)
+                observe([unreachable, denied], False, via=via, chosen=chosen)
+                observe([denied, unreachable], False, via=via, chosen=chosen)
 
     def test_permit_reuses_plain_transfers_but_keeps_dispatch_and_resource_identity(self):
         program = """extern c threadsafe fn tick(id:word) -> value:word = tick_word effect sync@id

@@ -44,27 +44,58 @@ private def equations? (types exact : List Ty) : Option TypeBindings.Env := do
     every ordering. Otherwise leave the precise path to the ordinary walk. -/
 private def Frontier.permutation? (f : Frontier) (owner : String) (need : TypeBindings.Env) :
     Option Bool := do
-  let names := need.map Prod.fst
+  -- A method may omit a position or repeat another one. Include the
+  -- positions that can rotate into the key, but constrain only the key.
+  let mut deps := []
+  for (callee,sources) in f.callers do
+    for (caller,env) in sources do
+      for (n,t) in env do
+        if let .var v := t then deps := ((caller,v),(callee,n)) :: deps
+  let needed := Dependents.members deps (need.map fun (n,_) => (owner,n))
+  let names := needed.toList.filterMap fun (n,v) => if n == owner then some v else none
   let values := need.map Prod.snd
   let mut possible := false
   let mut permutations := []
   let mut swaps := []
-  let sources := f.callers[owner]?.getD []
-  let sources := if owner == f.root then (owner,f.inputs) :: sources else sources
-  for (caller,env) in sources do
-    let args ← names.mapM fun n => env.lookup n
-    if args.all TypeGrowth.isGround then
-      if args == values then return true
-      possible := possible || args.isPerm values
-    else
-      guard (caller == owner)
+  let mut links := []
+  let mut generators := []
+  let mut pending := [owner]
+  let mut positions : Std.HashMap String (List String) := .ofList [(owner,names)]
+  repeat
+    let name :: rest := pending | break
+    pending := rest
+    let slots := positions[name]!
+    let sources := f.callers[name]?.getD []
+    let sources := if name == f.root then (name,f.inputs) :: sources else sources
+    for (caller,env) in sources do
+      let args ← slots.mapM fun n => env.lookup n
+      if args.all TypeGrowth.isGround then
+        let assignment := names.zip args
+        if need.all (fun (n,t) => assignment.lookup n == some t) then return true
+        let unused := values.foldl (fun xs t => xs.erase t) args
+        possible := possible || unused.length + values.length == args.length
+        continue
       let vars ← args.mapM fun t => match t with | .var n => some n | _ => none
-      guard (vars.isPerm names)
-      let perm := names.zip vars
+      links := (name,caller) :: links
+      -- Fix a coordinate system for each forwarding helper. A second
+      -- route through that helper induces a permutation of the first.
+      let some before := positions[caller]? | do
+        guard (allDistinct vars)
+        positions := positions.insert caller vars
+        pending := caller :: pending
+        continue
+      if vars == before then continue
+      guard (vars.isPerm before)
+      let rename := before.zip names
+      let perm := names.zip (vars.map fun v => (rename.lookup v).get!)
       permutations := perm :: permutations
+      generators := caller :: generators
       if let [swap,_] := perm.filter (fun (a,b) => a != b) then swaps := swap :: swaps
   unless possible do return false
   let start :: _ := names | return true
+  -- Two acyclic entries are alternatives, not repeatable operations.
+  let cyclic := Dependents.members links [owner]
+  guard (generators.all cyclic.contains)
   let edges ← (Analysis.Reachable.reachableFromRoots swaps fun (a,b) =>
     .ok (permutations.map fun p => ((p.lookup a).get!, (p.lookup b).get!))).toOption
   let linked := Dependents.members (edges ++ edges.map Prod.swap) [start]
@@ -186,6 +217,9 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
         if !row.hasDefault && query.requireBinding then tasks := .coverage work request row :: tasks
         for (ts,_) in row.targets do
           if query.needed {site with types := ts} then tasks := .override work owner site ts :: tasks
+        if owner == work.root then
+          let direct := site.subst work.inputs
+          if query.needed direct then tasks := .select direct :: tasks
         return (tasks,state)
       let callers := work.callers[owner]?.getD []
       let pending := callers.foldl (fun xs (name,env) => (name,site.subst env) :: xs) more
