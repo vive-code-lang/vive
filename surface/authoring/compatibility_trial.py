@@ -161,6 +161,25 @@ pub fn main(k:word):word
   return paid
 ''', ['0'], expected, revised
 
+    # A constructor evaluates its elements into their final slots.
+    # A local scalar choice can finish before the product widens.
+    shared = LOCAL.replace('pub fn main', '''record Cell<T> data:T derive copy forget
+fn issue<T:integer>(edit fee:word):T
+  fee = T.bit_width
+  return T(5)
+pub fn main''').replace('  _ := match', '  other := {peer}\n  _ := match')
+    nested = 'if k == 1 then r else (if k == 0 then {}(edit fee) else true)'
+    refused = ('S_TYPE: Discarded result 1', 'Specify type arguments')
+    for ty, fee in [('u8', 8), ('word', 64)]:
+        for kind, item, peer, charge, revised in [
+                ('array', '[issue(edit fee),u8(1)]', f'[{ty}(7),{ty}(8)]', fee, refused if ty == 'word' else None),
+                ('constrained', nested.format('issue'), f'{ty}(7)', fee, refused),
+                ('local-bool', nested.format('buy'), f'{ty}(7)', 7, None)]:
+            if kind != 'array':
+                item, peer = f'Cell({item})', f'Cell({peer})'
+            arms = f'    true => {item}\n    false => other'
+            yield f'shared:{kind}:{ty}', shared.format(peer=peer, arms=arms), ['0'], charge, revised
+
     for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
                               ('difference', '(15 -4), 19', 12)]:
         yield 'members:' + name, MEMBERS.format(cells=cells), [], mask, None
