@@ -264,6 +264,7 @@ private def cleanupFacts (units : List Unit) : Result Json := do
   let risky := sources.blocked
   let mut calls := #[]
   let mut properties := #[]
+  let mut limits := #[]
   let mut held := #[]
   for q in program.procs do
     let name := q.decl.name
@@ -275,11 +276,16 @@ private def cleanupFacts (units : List Unit) : Result Json := do
     let uses := Requirements.initialUses ctx q ++ (← Parallel.requirements program q) ++
       sites.flatMap (fun s => s.uses q program ctx.method?) ++ (← Requirements.objectUses ctx q sites)
     let mut bounds := #[]
+    let mut integers := #[]
     for u in uses do
-      let .property k ty := u.goal | continue
-      let some params := k.parameters program.records ty | throw (k.refusal ty)
-      for param in params do bounds := bounds.push (k,param)
+      match u.goal with
+      | .property k ty =>
+        let some params := k.parameters program.records ty | throw (k.refusal ty)
+        for param in params do bounds := bounds.push (k,param)
+      | .integerLimit (.var param) limit => integers := integers.push (limit,param)
+      | _ => pure ()
     if !bounds.isEmpty then properties := properties.push (name,bounds.toList.eraseDups)
+    if !integers.isEmpty then limits := limits.push (name,integers.toList.eraseDups)
     -- Site order is the order of the published reachable call operands.
     let mut index := 0
     for s in sites do
@@ -289,8 +295,8 @@ private def cleanupFacts (units : List Unit) : Result Json := do
         if !residents.isEmpty then
           held := held.push (Json.arr #[toJson name,toJson index,toJson residents.eraseDups])
       index := index + 1
-  return Json.mkObj [("properties",toJson properties),("faults",toJson sources.direct),
-    ("risky",toJson calls),("held",toJson held)]
+  return Json.mkObj [("properties",toJson properties),("limits",toJson limits),
+    ("faults",toJson sources.direct),("risky",toJson calls),("held",toJson held)]
 
 private def run (mode input output : String) (previous : Option SelectedPlan := none) : IO PUnit := do
   let data ← match mode with

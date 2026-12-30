@@ -3,7 +3,7 @@
 from collections import defaultdict
 from typing import NamedTuple
 
-from .applications import FamilyBudget, associated_bindings, canonical, conditions, routes, variables
+from .applications import FamilyBudget, IntegerLimit, associated_bindings, canonical, conditions, routes, variables
 from .images import bounded_worker, selected_workers
 
 
@@ -125,6 +125,10 @@ class _Search:
         # A summary keeps just one witness for a property. It may come
         # from a replaceable callee even when the caller needs it too.
         self.properties = dict(facts['properties'])
+        for name, limits in facts['limits']:
+            bounds = self.properties.setdefault(name, [])
+            for limit, param in limits:
+                bounds.append((IntegerLimit.read(limit), param))
         self.faults = set(facts['faults'])
         self.risky = dict(facts['risky']) if facts['held'] else {}
         self.held = {(name, i): ts for name, i, ts in facts['held']}
@@ -212,7 +216,8 @@ class _Search:
             if self.held and name in self.faults:
                 add(key, name, 'fault', ())
             properties = self.properties.get(name, ())
-            numeric = {scope[param].value for kind, param in properties if kind in ('integer', 'floating')}
+            numeric = {scope[param].value for kind, param in properties
+                       if kind in ('integer', 'floating') or isinstance(kind, IntegerLimit)}
             for kind, param in properties:
                 add(key, kind, 'bound', (scope[param],))
             if name in self.storage:

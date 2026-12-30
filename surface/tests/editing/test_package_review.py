@@ -776,6 +776,34 @@ end
                             self.assertEqual(outcome.returncode, 1, outcome.stderr)
                             self.assertIn('has no implicit disposer', outcome.stderr)
 
+    def test_integer_limits_apply_to_the_selected_body(self):
+        # 128 is not an i8 operand. A refined u8 still accepts 128
+        # in comparisons, but not as a stored value or a wrapping result.
+        self.check_open_storage('''method small<P>(out?:word) ok = out err =
+method refined<P>(out?:word) ok = out err =
+method interval<P>(out?:word) ok = out err =
+pub domain Count = 1..=99
+fn safe():word => 9
+bind small<i8> safe
+bind refined<range<1,99>> safe
+bind interval<Count> safe
+fn compare<P:integer>(x:P):word => if x == 128 then 1 else 0
+fn put<P:integer>():P => 128
+pub fn narrow<P:integer>(x:P):word => compare(x) +% small<P>() +% reserve<Spare,P>()
+pub fn allowed<P:integer>(x:P):word => compare(x) +% refined<P>() +% reserve<Grain,P>()
+pub fn stored<P:integer>():word
+  _ := put<P>()
+  return refined<P>() +% reserve<Spare,P>()
+pub fn wrapped<P:integer>(x:P):word
+  _ := x +% 1
+  return refined<P>() +% reserve<Spare,P>()
+pub fn noWidth<P:integer>():word => P.bit_width +% interval<P>() +% reserve<Spare,P>()
+fn price<P:integer>(x:P):word => compare(x)
+fn price8(x:i8):word => 9
+bind price<i8> price8
+pub fn replaced<P:integer>(x:P):word => price(x) +% small<P>() +% reserve<Grain,P>()
+''', 'Count, narrow, allowed, stored, wrapped, noWidth, replaced', ['reserve', 'allowed', 'replaced'])
+
     def test_nested_policy_calls_must_agree_on_the_selected_tuple(self):
         # later either overrides Price or needs a nonfaulting notify.
         # A sibling cannot use the default for that very same tuple,

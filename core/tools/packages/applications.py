@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Equations and dispatch domains for checked package type applications."""
 from collections import defaultdict
+from typing import NamedTuple
 
 from .manifest import encode
 
@@ -8,6 +9,58 @@ from .manifest import encode
 def _exhausted():
     raise ValueError('open family cleanup search exceeded its type budget; '
                      'supply a concrete receiver or review the implementation separately')
+
+
+class _Integer(NamedTuple):
+    """Nominal identity, carrier range and optional stored refinement."""
+    name: str | None
+    lower: int
+    upper: int
+    stored: tuple | None = None
+    width: bool = True
+
+    @classmethod
+    def read(cls, domain):
+        tag, spec = next(iter(domain.items()))
+        if tag == 'interval':
+            # IntType.storage uses a signed word exactly for negative minima.
+            lo, hi = spec['lo'], spec['hi']
+            return cls(spec['name'], -(1 << 63) if lo < 0 else 0,
+                       (1 << (63 if lo < 0 else 64)) - 1, (lo, hi), False)
+        data = spec['domain'] if tag == 'structural' else spec
+        rep = data['rep']
+        top = 1 << (int(rep['width'][1:]) - rep['signed'])
+        stored = (data['lo'], data['hi']) if tag == 'structural' else None
+        return cls(spec.get('name'), -top if rep['signed'] else 0, top - 1, stored)
+
+
+_WORD = _Integer(None, 0, (1 << 64) - 1)
+_OCTET = _Integer(None, 0, 255)
+
+
+class IntegerLimit(NamedTuple):
+    operation: str
+    value: int | None = None
+
+    @classmethod
+    def read(cls, limit):
+        if isinstance(limit, str):
+            return cls(limit)
+        operation, literal = next(iter(limit.items()))
+        return cls(operation, literal['value'])
+
+    def accepts(self, ty):
+        """Requirements.IntegerLimit.check distinguishes operands from stores."""
+        if ty.kind not in ('word', 'octet', 'integer'):
+            return False
+        domain = _WORD if ty.kind == 'word' else _OCTET if ty.kind == 'octet' else ty.value
+        full = domain.lower, domain.upper
+        if self.operation == 'width':
+            return domain.width
+        if self.operation == 'unrestricted':
+            return domain.width and (domain.stored is None or domain.stored == full)
+        lo, hi = (domain.stored or full) if self.operation == 'stored' else full
+        return lo <= self.value <= hi
 
 
 class _Type:
@@ -61,6 +114,8 @@ class FamilyBudget:
         kind, value = next(iter(ty.items()))
         if kind == 'var':
             return self.node(kind, value['name']) if scope is None else scope[value['name']]
+        if kind == 'integer':
+            return self.node(kind, _Integer.read(value['domain']))
         if kind == 'named':
             if len(value['args']) >= 65536:
                 _exhausted()
@@ -215,6 +270,8 @@ def _fields(kind, record):
 
 def _components(kind, ty, records, budget):
     """Reduce one concrete obligation, preserving simultaneous substitution."""
+    if isinstance(kind, IntegerLimit):
+        return () if kind.accepts(ty) else None
     if kind == 'client':
         # Clients own fresh nominals, never primitives or existing constructors.
         return None
@@ -260,6 +317,8 @@ def _bounds(records, requirements, budget):
         if ty.kind == 'var':
             kinds = free[ty]
             kinds.add(kind)
+            if isinstance(kind, IntegerLimit):
+                kinds.add('integer')
             if ('floating' in kinds and not kinds.isdisjoint(('integer', 'key', 'order', 'client'))
                     or 'integer' in kinds and 'client' in kinds):
                 return None
@@ -268,6 +327,16 @@ def _bounds(records, requirements, budget):
             if children is None:
                 return None
             pending.extend((kind, child) for child in children)
+    # An open integer can always use a full signed or unsigned word,
+    # unless its literals require incompatible representations.
+    for kinds in free.values():
+        if 'integer' in kinds:
+            low = high = 0
+            for limit in kinds:
+                if isinstance(limit, IntegerLimit) and limit.value is not None:
+                    low, high = min(low, limit.value), max(high, limit.value)
+            if low < -(1 << 63) or high >= (1 << (63 if low < 0 else 64)):
+                return None
     return frozenset((kind, var) for var, kinds in free.items() for kind in kinds)
 
 
