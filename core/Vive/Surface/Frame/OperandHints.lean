@@ -13,8 +13,10 @@ namespace Vive.Surface.Frame
 
 /-- A named indexed place keeps its captured element type. Resolve
     ordinary bindings first, as for a call, without reading an index. -/
-def Callables.InputViews.operandEvidence (v : Callables.InputViews) (aliases : NamedPlaces) :=
-  v.shapes.placeEvidence fun name => v.lookup name <|> v.shapes.indexedAliasType? aliases name
+def Callables.InputViews.operandEvidence (v : Callables.InputViews) (aliases : NamedPlaces)
+    (opened : Bool) (e : Expr) :=
+  let lookup := fun name => v.lookup name <|> v.shapes.indexedAliasType? aliases name
+  v.shapes.placeEvidence lookup e opened
 
 /-- Lexical evidence available before evaluating an operand. -/
 structure OperandContext (m : Type → Type) where
@@ -651,7 +653,7 @@ private def OperandContext.networkCall (read : Access m) (e : Expr) (t : Token) 
         -- actual call checks its inputs before exposing its result.
         let mode := if !worker && (read matches .discard _) && (mode matches .value) then read else mode
         if let some x := value then child x mode
-        else pure ((h.declared item).bind (h.netFixed .value ∘ fixedType))
+        else pure ((h.declared item).bind (h.netFixed mode ∘ fixedType))
       let some row := inputs | return none
       return some <| do TypeNet.term (← bindInputs c row) elem
     unless worker do return ← body

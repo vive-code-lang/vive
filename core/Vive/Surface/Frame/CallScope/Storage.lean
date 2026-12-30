@@ -54,25 +54,30 @@ def RecordShapes.indexedAliasType? (shapes : RecordShapes) (aliases : NamedPlace
   guard (!path.items.isEmpty)
   (shapes.project path.ty fields).toOption
 
-/-- Observe the declared type, never the subscript or the contents. -/
+/-- Observe the declared type, never the subscript or the contents.
+    Opened fields have physical bindings. Resolve the entire named prefix
+    in that scope before walking any indexing and borrow operations. -/
 def RecordShapes.placeEvidence (shapes : RecordShapes) (lookup : String → Option String)
-    (place : Expr) := walk place #[]
+    (place : Expr) (opened := false) := walk place []
 where
-  walk : Expr → Array Expr → Option String
-    | .name t, path => do
-      guard (!t.isColumn)
-      path.foldrM step (← lookup t.text)
-    | e@(.field base _), path | e@(.index base ..), path => walk base (path.push e)
-    | e@(.unary op base), path =>
-      if op.text == "edit" || op.text == "move" then walk base path
-      else if op.text == "&" then walk base (path.push e) else none
-    | _, _ => none
-  step : Expr → String → Option String
-    | .field _ f, ty => (shapes.projectField ty f.text).toOption
-    | .index .., ty => (shapes.indexed? ty).map Prod.snd
-    | _, ty => -- Only a borrow remains on the path.
+  step : String → Expr → Option String
+    | ty, .field _ f => (shapes.projectField ty f.text).toOption
+    | ty, .index .. => (shapes.indexed? ty).map Prod.snd
+    | ty, _ => -- Only a borrow remains on the path.
       let ty := unanchored ty
       some (if (shapes.application ty).toOption.any (·.1 == "ref") then ty else "ref<" ++ ty ++ ">")
+  resolve (name : String) : List Expr → Option String
+    | .field _ f :: rest => resolve (name ++ "." ++ f.text) rest
+    | path => do path.foldlM step (← lookup name)
+  walk : Expr → List Expr → Option String
+    | .name t, path => do
+      guard (!t.isColumn)
+      if opened then resolve t.text path else path.foldlM step (← lookup t.text)
+    | e@(.field base _), path | e@(.index base ..), path => walk base (e :: path)
+    | e@(.unary op base), path =>
+      if op.text == "edit" || op.text == "move" then walk base path
+      else if op.text == "&" then walk base (e :: path) else none
+    | _, _ => none
 
 def RecordShapes.shapeOf? (shapes : RecordShapes) (lookup : String → Option String)
     (place : Expr) : Option RecordShape := do

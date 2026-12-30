@@ -562,7 +562,8 @@ def inputViews (ctx : Context) (s : Environment) :=
 
 @[inline] def PlaceScope.operandContext (scope : PlaceScope) (ctx : Context) (aliases : Surface.NamedPlaces) :
     Surface.Frame.OperandContext Read :=
-  ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,(scope.inputViews ctx).operandEvidence aliases,
+  let declared := (scope.inputViews ctx).operandEvidence aliases (!scope.names.projections.isEmpty)
+  ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,declared,
     (fun t => liftM (ctx.targetAt t)),(fun _ _ query => query),none⟩
 
 @[inline] def operandContext (ctx : Context) (s : Environment) :=

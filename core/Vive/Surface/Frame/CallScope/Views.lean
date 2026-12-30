@@ -763,7 +763,7 @@ def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueN
   let find := fun root =>
     shapes.placeType? types (bindings.getD root root) <|>
       shapes.indexedAliasType? aliases root
-  shapes.selectionNames symbols (shapes.placeEvidence find)
+  shapes.selectionNames symbols (fun e => shapes.placeEvidence find e)
 
 structure Sibling.Window where
   start : String

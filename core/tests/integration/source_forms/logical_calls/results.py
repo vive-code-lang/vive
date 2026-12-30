@@ -900,6 +900,53 @@ pub fn caller(k:word):word
                     assert [observe(fn, k) for k in (0, 1)] == [(19,), (0,)]
                     self.check_framed("sourceProgram")
 
+    def test_discarded_opened_method_receivers(self):
+        source = """record Row n:word derive copy forget
+variant Packet = Empty | Full row:Row derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee = T.bit_width +% self.n
+  return T(0)
+pub fn caller(k:word):word
+  fee := 0
+  packet := Packet.Full(Row(3))
+  with edit packet as Full(held)?
+    _ := match k == 0
+{arms}
+  return fee
+"""
+        for receiver in ("packet.row", "held"):
+            for order in (1, -1):
+                for peer in ("word(7)", "u16(7)"):
+                    arms = [f"      true => {receiver}.rate(edit fee)", f"      false => {peer}"]
+                    body = source.format(arms="\n".join(arms[::order]))
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                    fn = self.export(body.replace(".rate(", ".rate<u16>("), [WORD], outputs=1)
+                    assert [observe(fn, k) for k in (0, 1)] == [(19,), (0,)]
+                    self.check_framed("sourceProgram")
+
+    def test_discarded_receiver_uses_the_formal_borrow(self):
+        source = """record Box<T> item:T derive copy forget
+fn Box_read<T:integer>(self:&Box<T>,edit fee:word):T
+  fee = T.bit_width +% word(self.item)
+  return self.item
+fn bill(k:word, r:&Box<u8>):word
+  fee := 0
+  _ := match k == 0
+{arms}
+  return fee
+pub fn caller(k:word):word
+  box := Box(u8(3))
+  return bill(k,&box)
+"""
+        for call in ("r.read(edit fee)", "Box_read(r,edit fee)", "r.read<u8>(edit fee)"):
+            for order in (1, -1):
+                for peer in ("word(7)", "u8(7)"):
+                    arms = [f"    true => {call}", f"    false => {peer}"]
+                    fn = self.export(source.format(arms="\n".join(arms[::order])), [WORD], outputs=1)
+                    assert [observe(fn, k) for k in (0, 1)] == [(11,), (0,)]
+                    self.check_framed("sourceProgram")
+
     def test_discarded_conditional_arrays_loans_and_bounded_sums(self):
         source = """record Row n:word derive copy forget
 fn hold<T>(edit fee:word, x:&T):&T@x
