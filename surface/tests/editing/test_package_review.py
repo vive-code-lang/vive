@@ -443,9 +443,11 @@ pub fn forward<T>():word => relay<Choice,Grain,T>()
         for caller in callers:
             self.assertEqual(caller['calls'], [])
 
-    def check_open_storage(self, routes, exports, callers):
+    def check_open_storage(self, routes, exports, callers, *, worker='close', public_grain=False,
+                           reserve_result='19'):
+        visibility = 'pub ' if public_grain else ''
         for root, fee in ((self.old, 1), (self.new, 2)):
-            _prices(root, f'''opaque record Grain dispose via close item:word
+            _prices(root, f'''{visibility}opaque record Grain dispose via close item:word
 opaque record Spare dispose via discard item:word
 extern c fn note(x:word) = grain_release
 fn close(x:word)
@@ -456,7 +458,7 @@ fn reserve<A,B>():word
   let cells:slots<A>
   slots.init cells 1 ?
   drop cells
-  return 19
+  return {reserve_result}
 ''' + routes, f'pub import prices ({exports})\n')
             with (root / 'prices/vive.toml').open('a') as manifest:
                 manifest.write('[native]\ntrust=["prices@1/lib.vive"]\n')
@@ -469,11 +471,64 @@ fn reserve<A,B>():word
             with self.subTest(project=old):
                 report = review(old, new, explain_steps=True)
                 self.assertFalse(report['changed_contracts'])
-                self.assertEqual(report['changed_workers'], [prefix + 'close'])
+                self.assertEqual(report['changed_workers'], [prefix + worker])
                 self.assertCountEqual(report['affected_callers'], [prefix + name for name in callers])
                 change, = report['changed_steps']
                 self.assertEqual(change['callers'], report['changed_workers'])
                 self.assertTrue(change['code'])
+
+    def test_open_receiver_refines_storage_in_its_caller(self):
+        # Only Grain can reach bypass. The storage belongs to reserve,
+        # not to choose or its target.
+        self.check_open_storage('''method choose<P,S,T>(out?:word) ok = out err =
+fn bypass<A,B>():word => 19
+bind choose<Grain,_,_> bypass
+pub fn forward<P>():word => reserve<P,word>()
+''', 'Grain, forward', ['reserve', 'forward'], public_grain=True, reserve_result='choose<A,Grain,word>()')
+
+    def test_open_receiver_excludes_an_overridden_caller_tuple(self):
+        # Only Choice can select reserve. It skips relay's body but
+        # reaches the same method through the other generic body.
+        self.check_open_storage('''pub record Choice derive copy forget
+pub record Other derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+fn bypass():word => 19
+bind choose<Choice,_,_> reserve
+bind choose<Other,Grain,word> bypass
+fn relay<P>():word => choose<P,Grain,word>()
+bind relay<Choice> bypass
+fn alternate<P>():word => choose<P,Spare,word>()
+bind alternate<Other> bypass
+pub fn forward<P>():word => relay<P>()
+pub fn selected<P>():word => alternate<P>()
+''', 'Choice, Other, forward, selected', ['reserve', 'choose', 'alternate', 'selected'], worker='discard')
+
+    def test_open_receiver_keeps_the_callers_integer_bound(self):
+        # The two Spare applications have the same argument shapes.
+        # Only the unbounded caller can supply the nominal Choice.
+        self.check_open_storage('''pub record Choice derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+fn bypass():word => 19
+bind choose<Choice,_,_> reserve
+bind choose<word,Grain,word> bypass
+bind choose<word,Spare,word> bypass
+pub fn forward<P:integer>():word => choose<P,Grain,word>()
+pub fn bounded<P:integer>():word => choose<P,Spare,word>()
+pub fn selected<P>():word => choose<P,Spare,word>()
+''', 'Choice, forward, bounded, selected', ['reserve', 'choose', 'selected'], worker='discard')
+
+    def test_open_receiver_cannot_escape_both_float_overrides(self):
+        # No floating receiver can reach the default's Grain storage.
+        # The Spare default still has a legal double-precision caller.
+        self.check_open_storage('''fn bypass():word => 19
+fn relay<T>():word => reserve<Grain,T>()
+bind relay<f32> bypass
+bind relay<f64> bypass
+fn alternate<T>():word => reserve<Spare,T>()
+bind alternate<f32> bypass
+pub fn forward<P:float>():word => relay<P>()
+pub fn selected<P:float>():word => alternate<P>()
+''', 'forward, selected', ['reserve', 'alternate', 'selected'], worker='discard')
 
     def test_open_receiver_respects_exact_overrides_and_repeated_parameters(self):
         # Choosing Choice fixes both occurrences of P in same, so the exact
@@ -507,6 +562,33 @@ pub fn forward<P>(p:&P):word => Store.prepare<P,Grain,Spare>(p)
 pub fn plain<P>(p:&P):word => Store.prepare<P,word,Grain>(p)
 pub fn hidden<P>(p:&P):word => Store.prepare<P,Spare,word>(p)
 ''', 'Policy, forward, plain', ['reserve', 'allocate', 'Store_prepare', 'forward'])
+
+    def test_open_family_bounds_acyclic_associated_type_expansion(self):
+        # Both associated types must equal Policy<X...>. This forces
+        # Ti = Duo<Ti+1,Ti+1> down to Grain, without a recursive call.
+        def routes(depth):
+            params = ','.join(f'X{i}' for i in range(depth + 1))
+            types = ','.join(f'T{i}' for i in range(depth + 1))
+            pairs = ','.join(f'Duo<T{i},T{i}>' for i in range(1, depth + 1))
+            return f'''record Duo<L,R> item:L
+pub record Policy<{params}> code:word derive copy forget
+interface Store<First,Second>
+  fn prepare(self:&Self):word
+fn allocate<{params}>(p:&Policy<{params}>):word => reserve<X0,word>()
+impl<{params}> Store<Policy<{params}>,Policy<{params}>> for Policy<{params}>
+  prepare = allocate
+pub fn forward<P,{types}>(p:&P):word => Store.prepare<P,Policy<{types}>,Policy<{pairs},Grain>>(p)
+'''
+
+        small = routes(3)
+        self.check_open_storage(small, 'Policy, forward', ['reserve', 'allocate', 'Store_prepare', 'forward'])
+        source = self.new / 'prices/lib.vive'
+        source.write_text(source.read_text().replace(small, routes(16)))
+        archive = self.new / 'large.vpkg'
+        self.driver('pack', 'cache', '--body', '*', '-o', archive, root=self.new)
+        for old, new in ((self.old, self.new), (self.old / 'shop.vpkg', archive)):
+            with self.subTest(project=new), self.assertRaisesRegex(ValueError, 'open family cleanup search'):
+                review(old, new)
 
     def test_recursive_open_family_requires_a_finite_cleanup_search(self):
         # Each concrete policy peels a child. Across *all* possible policies

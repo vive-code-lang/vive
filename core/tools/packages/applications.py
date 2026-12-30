@@ -1,187 +1,313 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Type applications and potential method selections in checked package headers."""
-from itertools import count
+"""Equations and dispatch domains for checked package type applications."""
+from collections import defaultdict
 
 from .manifest import encode
 
 
-def _map_args(types, replace):
-    result = types
-    for i, ty in enumerate(types):
-        new = _map(ty, replace)
-        if new is not ty:
-            if result is types:
-                result = list(types)
-            result[i] = new
-    return result
+def _exhausted():
+    raise ValueError('open family cleanup search exceeded its type budget; '
+                     'supply a concrete receiver or review the implementation separately')
 
 
-def _map(ty, replace):
-    if not isinstance(ty, dict):
-        return ty
-    kind, value = next(iter(ty.items()))
-    if kind == 'var':
-        return replace(value['name'], ty)
-    if kind == 'named':
-        args = _map_args(value['args'], replace)
-        if args is not value['args']:
-            return {kind: dict(value, args=args)}
-    elif 'elem' in value:
-        elem = _map(value['elem'], replace)
-        if elem is not value['elem']:
-            return {kind: dict(value, elem=elem)}
-    return ty
+class _Type:
+    """Interned per search. Hash and compare children by identity, not by expansion."""
+    __slots__ = 'kind', 'value', 'args', 'open', 'size', 'depth'
 
-
-def apply(ty, bindings):
-    """Core.Ty.subst is simultaneous: actuals remain in the caller's scope."""
-    return _map(ty, bindings.get) if bindings else ty
-
-
-def normalized(types):
-    """AdmissionInstances.canonical: number free names in order of first use."""
-    names = {}
-
-    def rename(name, ty):
-        if name not in names:
-            index = str(len(names))
-            names[name] = ty if name == index else {'var': {'name': index}}
-        return names[name]
-
-    return _map_args(types, rename)
-
-
-def _variables(ty):
-    if isinstance(ty, dict):
-        kind, value = next(iter(ty.items()))
-        if kind == 'var':
-            yield value['name']
-        elif kind == 'named':
-            for arg in value['args']:
-                yield from _variables(arg)
-        elif 'elem' in value:
-            yield from _variables(value['elem'])
-
-
-class _Match(dict):
-    """A single assignment for the receiver and all associated arguments."""
-
-    def _resolve(self, name, ty):
-        return _map(self[name], self._resolve) if name in self else ty
-
-    def fixed(self, types):
-        return _map_args(types, self._resolve) if self else types
-
-    def many(self, left, right):
-        return len(left) == len(right) and all(self.unify(a, b) for a, b in zip(left, right))
-
-    def unify(self, a, b):
-        if a == b:
-            return True
-        if isinstance(a, dict) and 'var' in a:
-            name = a['var']['name']
-            if name in self:
-                return self.unify(self[name], b)
-            if self:
-                b = _map(b, self._resolve)
-                if a == b:
-                    return True
-            # A repeated receiver can demand an infinite type, e.g. X = Box<X>.
-            if name in _variables(b):
-                return False
-            self[name] = b
-            return True
-        if isinstance(b, dict) and 'var' in b:
-            return self.unify(b, a)
-        if not isinstance(a, dict) or not isinstance(b, dict):
-            return False
-        kind, left = next(iter(a.items()))
-        if kind not in b:
-            return False
-        right = b[kind]
-        if kind == 'named':
-            return left['name'] == right['name'] and self.many(left['args'], right['args'])
-        return ('elem' in left and all(left[k] == right[k] for k in left if k != 'elem')
-                and self.unify(left['elem'], right['elem']))
+    def __init__(self, kind, value, args):
+        self.kind, self.value, self.args = kind, value, args
+        self.open = kind == 'var' or any(t.open for t in args)
+        self.size = 1 + sum(t.size for t in args)
+        self.depth = 1 + max((t.depth for t in args), default=0)
+        if self.size > 65536 or self.depth > 128:
+            _exhausted()
 
 
 class FamilyBudget:
-    """Bound inference *backwards* from associated types into an open policy.
+    """Keep a DAG even for intermediate substitutions, charging the tree size.
 
-    Core bounds specialization of each concrete call. An open policy can
-    instead describe infinitely many finite calls: a recursive implementation
-    can peel the receiver while wrapping its next associated type. Never
-    report an incomplete search as a clean comparison.
+    Concrete specialization has a Core growth check. Inverting a family at an
+    open receiver can additionally describe infinitely many finite applications.
     """
-    remaining = 65536
+    def __init__(self):
+        self.nodes = {}
+        self.remaining = 65536
 
-    def charge(self, types, depth=1):
-        self.remaining -= len(types)
-        if self.remaining < 0 or depth > 128:
-            raise ValueError('open family cleanup search exceeded its type budget; '
-                             'supply a concrete receiver or review the implementation separately')
-        for ty in types:
-            if isinstance(ty, dict):
-                kind, value = next(iter(ty.items()))
-                if kind == 'named' and value['args']:
-                    self.charge(value['args'], depth + 1)
-                elif 'elem' in value:
-                    self.charge((value['elem'],), depth + 1)
+    def node(self, kind, value, args=()):
+        key = kind, value, args
+        if (node := self.nodes.get(key)) is None:
+            self.nodes[key] = node = _Type(*key)
+        return node
+
+    def read(self, ty, scope=None, depth=1):
+        """Core.Ty.subst is simultaneous: actuals stay in the caller's scope."""
+        if depth > 128:
+            _exhausted()
+        if isinstance(ty, str):
+            return self.node(ty, None)
+        kind, value = next(iter(ty.items()))
+        if kind == 'var':
+            return self.node(kind, value['name']) if scope is None else scope[value['name']]
+        if kind == 'named':
+            if len(value['args']) > 65536:
+                _exhausted()
+            args = tuple(self.read(t, scope, depth + 1) for t in value['args'])
+            return self.node(kind, value['name'], args)
+        if 'elem' in value:
+            child = self.read(value['elem'], scope, depth + 1)
+            return self.node(kind, value.get('count', value.get('writable')), (child,))
+        return self.node(kind, encode(value))
+
+    def substitute(self, bindings):
+        """Memoize one simultaneous substitution across all pending calls."""
+        if not bindings:
+            return lambda ty: ty
+        fixed = {}
+
+        def visit(ty):
+            if not ty.open:
+                return ty
+            if ty.kind == 'var':
+                return bindings.get(ty, ty)
+            if ty not in fixed:
+                fixed[ty] = self.node(ty.kind, ty.value, tuple(map(visit, ty.args)))
+            return fixed[ty]
+
+        return visit
+
+    def charge(self, args):
+        self.remaining -= sum(t.size for t in args)
+        if self.remaining < 0:
+            _exhausted()
 
 
-def _family(types, name, family, budget):
-    receiver = types[0]
-    params = family['params']
-    match = _Match()
-    if 'named' in receiver:
-        nominal = receiver['named']
-        args = nominal['args']
-        if nominal['name'] != name or len(args) != len(params):
-            return
-    elif 'var' in receiver:
-        # Family parameters are independent of one another and of caller names.
-        used = {v for ty in types for v in _variables(ty)}
-        fresh = (str(i) for i in count() if str(i) not in used)
-        args = [{'var': {'name': next(fresh)}} for _ in params]
-        match[receiver['var']['name']] = {'named': {'name': name, 'args': args}}
-    else:
-        return
-    associated = _map_args(family['associated'], dict(zip(params, args)).get)
-    if match.many(associated, types[1:]):
-        fixed = match.fixed(types)
-        if match:
-            budget.charge(fixed[0]['named']['args'])
-        return fixed
+def variables(types):
+    """Free parameters in first-use order, visiting a shared subtree once."""
+    seen = set()
+    pending = list(reversed(types))
+    while pending:
+        ty = pending.pop()
+        if ty.open and ty not in seen:
+            seen.add(ty)
+            if ty.kind == 'var':
+                yield ty
+            else:
+                pending.extend(reversed(ty.args))
 
 
-def routes(rows, types, budget):
-    """Return possible redirects for a nonempty application, across suppliers."""
-    default = rows[0]['hasDefault']
-    paths = []
-    overrides = set()
+def _solve(left, right, budget):
+    """Unify whole tuples. Neither variable links nor equations expand a type."""
+    if len(left) != len(right):
+        return None
+    links = {}
+
+    def root(ty):
+        while ty in links:
+            parent = links[ty]
+            if parent in links:
+                links[ty] = links[parent]
+            ty = parent
+        return ty
+
+    pending = list(zip(left, right))
+    seen = set()
+    while pending:
+        a, b = pending.pop()
+        a, b = root(a), root(b)
+        if a is b:
+            continue
+        if a.kind == 'var':
+            links[a] = b
+        elif b.kind == 'var':
+            links[b] = a
+        elif a.kind != b.kind or a.value != b.value or len(a.args) != len(b.args):
+            return None
+        elif (a, b) not in seen:
+            seen.add((a, b))
+            pending.extend(zip(a.args, b.args))
+    if not any(t.open for t in links.values()):
+        return links
+
+    # Postorder doubles as the occurs check. Alias chains don't consume the
+    # Python stack; Duo<T,T> adds one node, even when T itself is a Duo.
+    fixed = {}
+    active = set()
+    for start in links:
+        stack = [(start, False)]
+        while stack:
+            ty, closing = stack.pop()
+            if ty in fixed:
+                continue
+            if not ty.open or (ty.kind == 'var' and ty not in links):
+                fixed[ty] = ty
+            elif closing:
+                active.remove(ty)
+                fixed[ty] = (fixed[links[ty]] if ty in links else
+                             budget.node(ty.kind, ty.value, tuple(map(fixed.__getitem__, ty.args))))
+            elif ty in active:
+                return None
+            else:
+                active.add(ty)
+                stack.append((ty, True))
+                children = (links[ty],) if ty in links else ty.args
+                stack.extend((child, False) for child in children)
+    return {var: fixed[var] for var in links}
+
+
+def _bounds(records, requirements, budget):
+    """Reduce declared bounds to the parameters observed by Core.Property.step."""
+    pending = list(requirements)
+    seen, free = set(), defaultdict(set)
+    for kind, ty in pending:
+        if (kind, ty) in seen:
+            continue
+        seen.add((kind, ty))
+        if ty.kind == 'var':
+            kinds = free[ty]
+            kinds.add(kind)
+            if 'floating' in kinds and len(kinds) > 1:
+                return None
+        elif kind == 'floating':
+            if ty.kind != 'fp':
+                return None
+        elif ty.kind in ('word', 'octet', 'integer'):
+            continue
+        elif kind == 'integer':
+            return None
+        elif ty.kind != 'owner':
+            if ty.kind != 'named' or not (record := records.get(ty.value)) or record['cases']:
+                return None
+            fields = record['fields']
+            projection = [f for f in fields if f['isOrderField']]
+            if projection:
+                if kind != 'order':
+                    return None
+                fields = projection
+            elif record['isResource'] or record['isHostOwned']:
+                return None
+            scope = dict(zip(record['params'], ty.args))
+            pending.extend((kind, budget.read(f['ty'], scope)) for f in fields)
+    return frozenset((kind, var) for var, kinds in free.items() for kind in kinds)
+
+
+def _project(excluded, bounds, keep, budget):
+    """Existentially forget dead parameters, not individual parts of a tuple.
+
+    An unrestricted parameter can avoid any finite list of exact types. A
+    floating parameter has only two choices: eliminate it by pairing the
+    clauses that rule out opposite precisions.
+    """
+    floating = {v for kind, v in bounds if kind == 'floating'}
+    live = floating | keep
+    clauses = {c for c in excluded if all(v in live and (v not in floating or t.kind == 'fp') for v, t in c)}
+    for var in floating - keep:
+        if not clauses:
+            break
+        sides = defaultdict(list)
+        rest = set()
+        for clause in clauses:
+            value = next((t for v, t in clause if v is var), None)
+            if value is None:
+                rest.add(clause)
+            else:
+                sides[value].append(clause - {(var, value)})
+        if len(sides) == 2:
+            first, second = sides.values()
+            for a in first:
+                for b in second:
+                    # Elimination can multiply a short list of exact
+                    # registrations into a large set of forbidden tuples.
+                    budget.charge(t for clause in (a, b) for _, t in clause)
+                    merged = a | b
+                    if not merged:
+                        return None
+                    if len(dict(merged)) == len(merged):
+                        rest.add(merged)
+        clauses = rest
+    return frozenset(clauses)
+
+
+def conditions(records, bounds, excluded, apply, budget):
+    """Keep an exact override as one forbidden assignment until it is decided."""
+    free = _bounds(records, ((k, apply(t)) for k, t in bounds), budget)
+    if free is None:
+        return None
+    residual = set()
+    for clause in excluded:
+        left, right = zip(*clause)
+        match = _solve(tuple(map(apply, left)), right, budget)
+        if match is not None:
+            if not match:
+                return None
+            residual.add(frozenset(match.items()))
+    if residual and any(kind == 'floating' for kind, _ in free) and _project(residual, free, set(), budget) is None:
+        return None
+    return free, frozenset(residual)
+
+
+def canonical(tasks, bounds, excluded, budget):
+    """Number live variables together across calls, observers and constraints."""
+    types = tuple(t for _, _, args in tasks for t in args)
+    names = {v: budget.node('var', i) for i, v in enumerate(variables(types))}
+    rename = budget.substitute(names)
+    calls = tuple((name, mode, tuple(map(rename, args))) for name, mode, args in tasks)
+    kept = frozenset((k, names[v]) for k, v in bounds if v in names)
+    clauses = _project(excluded, bounds, names.keys(), budget) if excluded else ()
+    guards = frozenset(frozenset((names[v], t) for v, t in c) for c in clauses)
+    return calls, kept, guards
+
+
+def routes(rows, types, budget, bounds=()):
+    """Yield target, operands, positive equations and higher-priority exclusions.
+
+    None selects the original worker. A forwarded worker is itself dispatched
+    at its new operands, so its own exact specializations still take precedence.
+    """
+    exact, receivers, families = {}, {}, {}
     for row in rows:
         for key, target in row['targets']:
-            if key == types:
-                return [(target, [])]
-            if not default and _Match().many(types, key):
-                overrides.add(encode(key))
-                paths.append((target, []))
-    # An ordinary worker keeps its body until an exact override is fixed.
-    if default:
-        return []
-    receiver = types[0]
-    if not isinstance(receiver, dict):
-        return paths
-    for row in rows:
+            exact[tuple(map(budget.read, key))] = target
         for key, target in row.get('receivers', ()):
-            match = _Match()
-            if match.unify(receiver, key):
-                # Fixing the receiver can close the entire tuple, e.g. <P,P>.
-                fixed = match.fixed(types)
-                if not overrides or encode(fixed) not in overrides:
-                    paths.append((target, fixed[1:]))
-        for name, family in row['families']:
-            fixed = _family(types, name, family, budget)
-            if fixed and (not overrides or encode(fixed) not in overrides):
-                paths.append((family['target'], fixed[0]['named']['args']))
-    return paths
+            receivers[budget.read(key)] = target
+        families.update(row['families'])
+    if types in exact:
+        yield exact[types], (), {}, frozenset()
+        return
+    excluded = set()
+    for key, target in exact.items():
+        if (match := _solve(types, key, budget)) is not None:
+            yield target, (), match, frozenset()
+            excluded.add(frozenset(match.items()))
+    guards = frozenset(excluded)
+    if rows[0]['hasDefault']:
+        yield None, types, {}, guards
+        return
+
+    receiver = types[0]
+    if receiver.kind not in ('var', 'named') or any(
+            v is receiver and kind in ('integer', 'floating') for kind, v in bounds):
+        return
+    for key, target in receivers.items():
+        if (match := _solve((receiver,), (key,), budget)) is not None:
+            yield target, types[1:], match, guards
+            if not match:
+                return
+            excluded.add(frozenset(match.items()))
+    for name, family in families.items():
+        params = family['params']
+        if receiver.kind == 'var':
+            if len(params) >= 65536:
+                _exhausted()
+            # Canonical caller names are integers. Family formals are fresh,
+            # including with respect to variables visible only to siblings.
+            args = tuple(budget.node('var', ('impl', i)) for i in range(len(params)))
+        elif receiver.kind == 'named' and receiver.value == name and len(receiver.args) == len(params):
+            args = receiver.args
+        else:
+            continue
+        scope = dict(zip(params, args))
+        pattern = (budget.node('named', name, args), *(budget.read(t, scope) for t in family['associated']))
+        if (match := _solve(types, pattern, budget)) is not None:
+            if match:
+                budget.charge(map(budget.substitute(match), args))
+            yield family['target'], args, match, frozenset(excluded)
