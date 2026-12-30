@@ -48,6 +48,8 @@ bind choose<Choice,Flour,word> bypass
 bind choose<word,Flour,u8> bypass
 pub fn forward<T>():word => reserve<Grain,T>()
 pub fn selected<P>():word => choose<P,Grain,word>()
+pub method permit<Q>(out?:word) ok = out err =
+pub fn deferred<P,Q>():word => choose<P,Grain,Q>() +% permit<Q>()
 pub fn overridden<P>():word => choose<P,Flour,word>()
 fn relay<P>():word => choose<P,Flour,u8>()
 bind relay<Choice> bypass
@@ -97,6 +99,11 @@ pub fn refined<P>():word
     # Choice implementation stores Grain, but the Flour override does not.
     exports = facade / 'lib.vive'
     files[exports] = b'pub import grain (Choice, selected, overridden)\n'
+    exports.write_bytes(files[exports])
+    check(facade, [close])
+    # Clients can implement permit for their own nominal. Waiting for
+    # that implementation must not hide the supplier's private close.
+    files[exports] = b'pub import grain (Choice, deferred, permit)\n'
     exports.write_bytes(files[exports])
     check(facade, [close])
     # Only finish fixes the caller's P to Grain. Neither an overridden
