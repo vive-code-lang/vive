@@ -64,7 +64,7 @@ def contractReads (r : SourceRequest) (prepared : Surface.Package.Prepared) (ima
   let interfaces := prepared.scope.modules.toList.map Prod.snd
   let forms := prepared.templates ++ r.templateImports.getD []
   let bindings := linkedTemplates prepared.templateBindings image.templateMembers ++ r.templateBindings.getD []
-  let (published,shapes) := Promises.published r.identity interfaces units forms bindings (some expected)
+  let (published,shapes) ← Promises.published r.identity interfaces units forms bindings (some expected)
   Promises.check published expected shapes
   return promiseReads r.identity interfaces units published expected
 

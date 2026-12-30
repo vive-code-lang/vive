@@ -4,6 +4,7 @@ import Vive.Compiler.Package.Promises.Types
 import Vive.Compiler.Package.Codec.Provider
 import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Promises.Frame
+import Vive.Core.AdmissionInstances
 import Vive.Core.Declarations.Names
 import Vive.Core.Requirements.Graph
 import Vive.Surface.Package.Signature
@@ -137,7 +138,7 @@ private structure BindingBody where
   calls : List Core.ProcInstance := []
 
 private def bindingBody (workers : Std.HashMap String Member) (m : Member)
-    (recursive : String → String → Bool) (witness : Core.Requirements.Use) : BindingBody := Id.run do
+    (recursive : String → List Core.ProcInstance) (witness : Core.Requirements.Use) : BindingBody := Id.run do
   let self := Core.ProcInstance.mk m.signature.name (m.signature.params.map Core.Ty.var)
   let mut body : BindingBody := {}
   for duty in m.requirements do
@@ -146,26 +147,22 @@ private def bindingBody (workers : Std.HashMap String Member) (m : Member)
       if app == self then continue
       body := {body with calls := app :: body.calls}
     body := {body with demands := duty :: body.demands}
-  if let some types := m.callTypes? then
-    for name in m.calls, args in types do
-      -- Acyclic callers already carry the callee's actual obligations.
-      -- Only an edge inside the group was replaced by a compact self-duty.
-      unless recursive self.name name do continue
-      let some target := workers[name]? | continue
-      -- A ground return to the entry needs no self-duty in the helper.
-      -- Its own open method calls still constrain the incoming tuple.
-      unless target.requirements.any (·.goal matches .binding _) do continue
-      let next := Core.ProcInstance.mk name args
-      if next == self then continue
-      let link := {witness with goal := .binding next, selectedBodies := []}
-      body := ⟨link :: body.demands,next :: body.calls⟩
+  -- Acyclic callers already carry the callee's actual obligations.
+  for next in recursive self.name do
+    if next == self then continue
+    let some target := workers[next.name]? | continue
+    -- A ground return to the entry needs no self-duty in the helper.
+    -- Its own open method calls still constrain the incoming tuple.
+    unless target.requirements.any (·.goal matches .binding _) do continue
+    let link := {witness with goal := .binding next, selectedBodies := []}
+    body := ⟨link :: body.demands,next :: body.calls⟩
   return body
 
 /-- Keep stable local coordinates when a route disappears. A worker
     reached with just one tuple can also be interpreted in the entry's
     coordinates. Each worker can lose that uniqueness at most once. -/
 private def recursiveBindings (workers : Std.HashMap String Member)
-    (recursive : Thunk (String → String → Bool)) (uses : List Core.Requirements.Use) :
+    (recursive : Thunk (String → List Core.ProcInstance)) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
   let mut pending := uses.filterMap fun u => do
     let .binding app := u.goal | none
@@ -198,13 +195,28 @@ private def recursiveBindings (workers : Std.HashMap String Member)
       rows := {projected with selectedBodies := guards ++ projected.selectedBodies} :: rows
   return rows
 
-def bindingGroups (members : List Member) :=
-  Core.deferredIndex fun _ => Core.Requirements.recursiveEdges members (·.signature.name) (·.calls)
+/-- Use the same receiver and family selections as admission, but keep
+    worker names and operands instead of temporary instance aliases.
+    Component membership and the published edge must use the same target. -/
+def bindingGroups (members : List Member) (methods : Core.MethodTable) :
+    Thunk (String → List Core.ProcInstance) :=
+  Core.deferredIndex fun _ =>
+    let choices := (methods.index members.length).read
+    let edges := members.map fun m =>
+      let outgoing := match m.callTypes? with
+        | none => m.calls.map fun n => Core.ProcInstance.mk n []
+        | some types => (m.calls.zip types).map fun (n,ts) =>
+          Core.AdmissionInstances.callTarget methods ⟨fun _ => none⟩ ⟨n,ts⟩
+            (!m.signature.params.isEmpty) choices.choice
+      (m.signature.name,outgoing)
+    let recursive := Core.Requirements.recursiveEdges edges Prod.fst fun e => e.2.map (·.name)
+    let index := Std.HashMap.ofList edges
+    fun n => (index.getD n []).filter fun call => recursive n call.name
 
 /-- Pin the authored target even if a new declaration renumbers its worker. -/
 def sourceRequirements (workers : Std.HashMap String Member)
     (children : Std.HashMap String (Core.Proc × Core.ExclusiveSlices.Prefix))
-    (groups : Thunk (String → String → Bool)) (uses : List Core.Requirements.Use) :=
+    (groups : Thunk (String → List Core.ProcInstance)) (uses : List Core.Requirements.Use) :=
   let extra := recursiveBindings workers groups uses
   let uses := if extra.isEmpty then uses else extra ++ uses
   if children.isEmpty then uses else
@@ -215,12 +227,12 @@ def sourceRequirements (workers : Std.HashMap String Member)
 /-- Index the defining workers once for both ordinary and receiver labels. -/
 def publish (identity : String) (modules : List Surface.Package.Interface)
     (members : List Member) (frames : List Source.Declaration) (slices : List Core.SliceInterface)
-    (slots : SlotTypes) : List Published × (String → String → Option Published) :=
+    (slots : SlotTypes) (methods : Core.MethodTable) : List Published × (String → String → Option Published) :=
   let exposed := sliceMembers slices members ++ members
   let workers := Analysis.toMap exposed fun m => (m.signature.name,m)
   let headers := shapes frames slots
   let children := childFrames slices members
-  let groups := bindingGroups exposed
+  let groups := bindingGroups exposed methods
   let find : String → String → Option Published := fun label symbol => do
     let m ← workers[symbol]?
     guard (!m.signature.isPrivate)

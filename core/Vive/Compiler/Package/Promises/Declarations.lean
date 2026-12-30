@@ -190,7 +190,7 @@ def grants (hosts : Thunk ProviderContract.Report) (m : Member) : List String :=
 def published (identity : String) (modules : List Surface.Package.Interface) (units : List Unit)
     (templates : Surface.Package.Templates) (bindings : Surface.Package.TemplateBindings)
     (pinned? : Option Json := none) :
-    List Published × DeclarationRows :=
+    Result (List Published × DeclarationRows) := do
   -- Admission compares repeated interfaces and keeps the first supplier.
   -- Read its data once, including the companion columns of a row table.
   let frames := Id.run do
@@ -210,8 +210,9 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       (Core.deferredIndex fun _ => modules.map (·.exports)) label
   let slots := if calls.aliasScope.isNone then {} else slotIndex written.get frames label
   let members := units.flatMap (·.members)
-  let (workers,find) := publish identity modules members frames (units.flatMap (·.slices)) slots
-  (workers,fun wanted => do
+  let policies ← mergeMethods units
+  let (workers,find) := publish identity modules members frames (units.flatMap (·.slices)) slots policies
+  return (workers,fun wanted => do
     let forms := Surface.Package.exportedNames identity modules (·.exports.templates)
     let selected := forms.filterMap fun e => do
       let group? := e.localName.dropPrefix? (Surface.Frame.Logical.publicKey "")
@@ -240,7 +241,6 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
         for f in (← Frontend.Layouts.schema (file.file.getD "") {} d).rev do
           storage := {storage with layouts := storage.layouts.insert f.key f}
     let close := includeTypes storage refs
-    let policies ← mergeMethods units
     let sources := Std.HashMap.ofList ((principalWorkers units).map Prod.swap)
     let authored := fun n => sources.getD n n
     let unnamed := unnamedTypes frames

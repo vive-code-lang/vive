@@ -2154,8 +2154,13 @@ fn inner<R,A,B>(k:word):word
     direct = nested.replace("return helper<R,A,B>(n)", "return pick<R,A,B>() +% helper<R,A,B>(n)")
     acyclic = source.replace("  if n == 0", "  if n == 1 return leaf<R,A,B>()\n  if n == 0")
     acyclic += "fn leaf<R,A,B>():word => 7\n"
+    receiver = nested.replace("return rotate<R,A,B>(n - 1)", "return levy<Plain,R,A,B>()") + """method levy<P,R,A,B>(out?:word) ok = out err =
+bind levy<Plain,_,_,_> via
+fn via<R,A,B>():word => rotate<R,A,B>(0)
+"""
     cases = [
         (source, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
+        (receiver, "return pick<R,A,B>", "return pick<R,B,A>", 7),
         (direct, "if n == 0 return pick<R,A,B>", "if n == 0 return pick<R,B,A>", 21),
         (acyclic, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
         (ground, "return pick<R,A,B>", "return pick<R,B,A>", 7),
@@ -2193,6 +2198,10 @@ fn inner<R,A,B>(k:word):word
             # Moving the base case into the helper (not just copying
             # it) leaves a single call in the same entry coordinates.
             replacements.append((nested, 7))
+        if initial == receiver:
+            # Reordering only the forwarded arguments changes the second
+            # visit to the base case, not the first helper application.
+            replacements.append((receiver.replace("levy<Plain,R,A,B>", "levy<Plain,R,B,A>"), None))
         if initial == direct:
             replacements.append((nested, 7))
         if initial == source:

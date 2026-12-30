@@ -22,7 +22,7 @@ structure ContractRequest extends DeclarationRequest where
 
 def ContractRequest.report (r : ContractRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
-  let (published,shapes) := Promises.published r.identity modules r.units r.templates r.templateBindings
+  let (published,shapes) ← Promises.published r.identity modules r.units r.templates r.templateBindings
   Promises.describe published (r.entry.map fun n => [n]) shapes
 
 structure SignatureRequest extends DeclarationRequest where
