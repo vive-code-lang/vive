@@ -11,6 +11,11 @@ import Vive.Surface.Frame.TypeNet
 /-! Operand types before evaluation, shared by calls and constructors. -/
 namespace Vive.Surface.Frame
 
+/-- A named indexed place keeps its captured element type. Resolve
+    ordinary bindings first, as for a call, without reading an index. -/
+def Callables.InputViews.operandEvidence (v : Callables.InputViews) (aliases : NamedPlaces) :=
+  v.shapes.placeEvidence fun name => v.lookup name <|> v.shapes.indexedAliasType? aliases name
+
 /-- Lexical evidence available before evaluating an operand. -/
 structure OperandContext (m : Type → Type) where
   calls : Callables

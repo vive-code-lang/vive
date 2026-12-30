@@ -560,12 +560,13 @@ def PlaceScope.inputViews (p : PlaceScope) (ctx : Context) : Surface.Frame.Calla
 def inputViews (ctx : Context) (s : Environment) :=
   PlaceScope.inputViews ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
 
-@[inline] def PlaceScope.operandContext (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandContext Read :=
-  ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,scope.shapes.placeEvidence (scope.inputViews ctx).lookup,
+@[inline] def PlaceScope.operandContext (scope : PlaceScope) (ctx : Context) (aliases : Surface.NamedPlaces) :
+    Surface.Frame.OperandContext Read :=
+  ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,(scope.inputViews ctx).operandEvidence aliases,
     (fun t => liftM (ctx.targetAt t)),(fun _ _ query => query),none⟩
 
 @[inline] def operandContext (ctx : Context) (s : Environment) :=
-  PlaceScope.operandContext ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
+  PlaceScope.operandContext ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx s.scope.fieldNames
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read

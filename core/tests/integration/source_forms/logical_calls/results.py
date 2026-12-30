@@ -867,6 +867,34 @@ pub fn caller(k:word):word
                 assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
                 self.check_framed("sourceProgram")
 
+    def test_discarded_methods_keep_the_captured_index(self):
+        source = """record Row n:word derive copy forget
+record Box row:Row derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee = T.bit_width +% self.n
+  return T(0)
+pub fn caller(k:word):word
+  fee := 0
+  boxes := [Box(Row(3)),Box(Row(4))]
+  index := 0
+  place box = boxes[index]
+  place row = box.row
+  index = 1
+  _ := match k == 0
+{arms}
+  return fee
+"""
+        for receiver in ("row", "box.row", "boxes[0].row"):
+            for order in (1, -1):
+                for peer in ("word(7)", "u16(7)"):
+                    arms = [f"    true => {receiver}.rate(edit fee)", f"    false => {peer}"]
+                    body = source.format(arms="\n".join(arms[::order]))
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                    fn = self.export(body.replace(".rate(", ".rate<u16>("), [WORD], outputs=1)
+                    assert [observe(fn, k) for k in (0, 1)] == [(19,), (0,)]
+                    self.check_framed("sourceProgram")
+
     def test_discarded_conditional_arrays_loans_and_bounded_sums(self):
         source = """record Row n:word derive copy forget
 fn hold<T>(edit fee:word, x:&T):&T@x

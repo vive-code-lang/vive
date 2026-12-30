@@ -87,7 +87,7 @@ private def reuse (q : ProducerQuery) (e : Expr) (query : Compile q.Answer) : Co
   return value
 
 @[inline] def operandContext (ctx : State) : OperandContext Compile :=
-  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.shapes.placeEvidence ctx.inputViews.lookup,callAt,reuse,none⟩
+  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.inputViews.operandEvidence ctx.cursor.fieldNames,callAt,reuse,none⟩
 
 def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
   ⟨{operandContext ctx with valueType? := some hint},id,hint⟩

@@ -74,8 +74,12 @@ private def Input.selectedPlace (read? : Option (Expr → Input)) (ref : Expr) (
     | some read => read term
     | none =>
       let input := placeTerm ref
-      let eval := if mode == "&" then input.borrow ref.site else input.eval
-      {input.toInput with term,eval,indexReads := input.coordinates.map Input.coordinateInput}
+      -- A contextual read of the original place would copy the value
+      -- instead of borrowing it. Keep its coordinates, not that reader.
+      let access := if mode == "&" then
+          {input.toInput with eval := input.borrow ref.site, produce? := none}
+        else input.toInput
+      {access with term,indexReads := input.coordinates.map Input.coordinateInput}
 
 private abbrev Input.fromPlace := Input.selectedPlace none
 
@@ -332,7 +336,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
           return path
     if grant.isSome then return ← arg.readAs grant
     if c.mode f == .take && Surface.Frame.computedInput arg.term then return ← arg.consumed hint
-    let (ty,expected) ← (scope.operandContext ctx).inputReceiver c arg.term f hint
+    let (ty,expected) ← (scope.operandContext ctx (← get).scope.fieldNames).inputReceiver c arg.term f hint
     let some ty := ty | arg.readAs none expected
     arg.pass ty expected
   let formal := f.type.bind (ctx.calls.formalType? c)
@@ -715,7 +719,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let ctx ← read
     let prepare := do
       let hints ← if c.signature.typeParams.isEmpty then pure {} else do
-        (scope.operandHints ctx args).nestedHints c.signature args (← results) complete
+        (scope.operandHints ctx c.caller.fieldNames args).nestedHints c.signature args (← results) complete
       let st ← get
       let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place terms byteProjection?
       return (hints,st,rows)
