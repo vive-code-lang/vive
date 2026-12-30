@@ -272,38 +272,53 @@ private def bindingGuards (scope : Core.ProcInstance) (route : Families.Argument
         guards := {scope with types := scope.types.set i term} :: guards
   return guards
 
-/-- Keep stable local coordinates when a route disappears. Each new
-    path can only narrow the evidence available for a parameter. -/
+/-- Discharge exact calls and displaced defaults at each entrance,
+    before two different exact keys can turn into an open argument.
+    Within an entrance, widen only the routes that use the same duty.
+    A recursive revisit must remove evidence to extend the walk. -/
 private def recursiveBindings (workers : Std.HashMap String Member)
     (groups : BindingGroups) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
-  let mut pending := uses.foldl (followBinding groups.choices [] [] [] []) []
-  if pending.isEmpty then return []
-  let mut bodies : Std.HashMap String (List Core.Requirements.Use × Families.Arguments) := {}
-  repeat
-    let (name,incoming,witness) :: rest := pending | break
-    pending := rest
-    let some worker := workers[name]? | continue
-    let (body,route) ← match bodies[name]? with
-      | some (body,known) =>
-        let common := known.common incoming
-        if common == known then continue
-        pure (body,common)
-      | none => pure (bindingBody workers worker groups.recursive.get witness,incoming)
-    bodies := bodies.insert name (body,route)
-    let (entry,actual,openArgs) := arguments route worker.signature.params
-    pending := body.foldl (followBinding groups.choices entry actual openArgs route.equations) pending
+  let roots := uses.foldl (followBinding groups.choices [] [] [] []) []
+  if roots.isEmpty then return []
+  let mut bodies : Std.HashMap String (List Core.Requirements.Use) := {}
+  let mut active : Std.HashMap (String × Nat) Families.Arguments := {}
+  for root in roots do
+    let mut pending := [root]
+    let mut reached : Std.HashMap (String × Nat) Families.Arguments := {}
+    repeat
+      let (name,incoming,witness) :: rest := pending | break
+      pending := rest
+      let some worker := workers[name]? | continue
+      unless bodies.contains name do
+        bodies := bodies.insert name (bindingBody workers worker groups.recursive.get witness)
+      let body := bodies[name]!
+      if body.isEmpty then continue
+      let params := worker.signature.params
+      let args := arguments incoming params
+      for duty in body, i in [:body.length] do
+        unless activeBinding groups.choices args.2.1 duty do continue
+        let key := (name,i)
+        let (route,entry,actual,openArgs) ← match reached[key]? with
+          | some known =>
+            let common := known.common incoming
+            if common == known then continue
+            pure (common,arguments common params)
+          | none => pure (incoming,args)
+        reached := reached.insert key route
+        pending := followBinding groups.choices entry actual openArgs route.equations pending duty
+    for (key,route) in reached do
+      active := active.insert key ((active[key]?.map (·.common route)).getD route)
   let mut rows := []
-  for (name,body,route) in bodies do
+  for (name,body) in bodies do
     let some worker := workers[name]? | continue
     let params := worker.signature.params
     let scope := bindingScope name params.length
     let env := params.zip scope.types
-    let applied := (arguments route params).2.1
-    let alternatives := Families.alternatives route.equations route.entry
-    for duty in body do
-      unless activeBinding groups.choices applied duty do continue
+    for duty in body, i in [:body.length] do
+      let some route := active[(name,i)]? | continue
       let projected := duty.subst env
+      let alternatives := Families.alternatives route.equations route.entry
       let guards := bindingGuards scope route alternatives projected
       rows := {projected with selectedBodies := guards ++ projected.selectedBodies} :: rows
   return rows

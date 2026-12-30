@@ -2360,6 +2360,37 @@ pub fn main():word
                 verify(after, "quote.requires now needs")
                 invoke(client, error="no implementation for")
 
+    # Both entrances select exact implementations, but not for the
+    # same key. Joining U before dispatch invents a call to the default.
+    left, right = "Version.item<R,word,u8>(p)", "Version.item<S,u8,u8>(q)"
+    for target in ("pick", "leaf"):
+        keys = [f"bind {target}<{t}> fixed\n" for t in ("word", "u8")]
+        for tags in (False, True):
+            value = ",true" if tags else ""
+            template = pair if tags else source.replace("Version<word[2],u8>", "Version<T,u8>") + (
+                "fn fixed():word => 9\nfn leaf<T>():word => pick<T>()\n")
+            (client / "lib.vive").write_text(original.replace(
+                "return quote(&n)", f"b:u8 := 1\n  using x := Cell(n{value})\n"
+                                    f"  using y := Cell(b{value})\n  return quote(&x,&y)"))
+            for a, b in ((left, right), (right, left)):
+                before = template.replace("quote<R>(p:&R)", "quote<R,S>(p:&R,q:&S)").replace(
+                    left, f"{a} +% {b}") + "".join(keys)
+                (provider / "lib.vive").write_text(before)
+                assert invoke(client, "run", "--entry", "main")["result"] == 14
+                pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+                verify(before)
+                for callee in (target, "relay"):
+                    body = before + (f"fn relay<X>():word => {target}<X>()\n" if callee == "relay" else "")
+                    after = body.replace(">):word => 7", f">):word => {callee}<U>()")
+                    verify(after)
+                    assert invoke(client, "run", "--entry", "main")["result"] == 18
+                    for key in keys:
+                        verify(after.replace(key, ""), "quote.requires now needs")
+                        invoke(client, error="no implementation for")
+                if tags:
+                    verify(after.replace("relay<U>()", "relay<K>()"), "quote.requires now needs")
+                    invoke(client, error="no implementation for")
+
     # Changing the implementation makes its U come from the caller's
     # A instead of word. The unconditional pick<A> still covers that
     # selection, not a call on the unrelated, unknown K.
