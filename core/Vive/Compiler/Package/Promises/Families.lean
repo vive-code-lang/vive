@@ -73,10 +73,9 @@ private def overridden (methods : MethodLookup) (terms : Terms) (app : ProcInsta
 /-- Resolve equations inside constructors, not just chains of aliases.
     Cache each subterm once and reuse its value at every occurrence. The
     resulting graph is for dispatch only, never for printing a contract. -/
-private def project (terms : Terms) (roots : List Ty) (seed : Std.HashMap Ty Ty := {}) :
-    Std.HashMap Ty Ty := Id.run do
+private def project (terms : Terms) (roots : List Ty) : Std.HashMap Ty Ty := Id.run do
   let mut pending := roots
-  let mut known := seed
+  let mut known : Std.HashMap Ty Ty := {}
   repeat
     let t :: rest := pending | break
     if known.contains t then
@@ -228,29 +227,33 @@ def Arguments.common (a b : Arguments) : Arguments := Id.run do
     commonTerm l r first lhs rhs) b.entry
   return ⟨entry,refined,pairs.reverse⟩
 
-/-- A binding is compared by constructor path. For each written term
-    expose each equal subterm in its original context once. Never feed
-    the resulting terms back into the traversal or combine independent
-    substitutions: both would expand repeated arguments unnecessarily. -/
+/-- Exhibit each equality at a single occurrence. For example, under
+    Box<A> with A=B[2] and B=C, show Box<B[2]> and Box<C[2]>. The
+    checker recovers both equations from these witnesses. Descend
+    through the written children of each spelling once; a shared
+    subgraph needs neither a witness per path nor a Cartesian product. -/
 private def spellings (known : Std.HashMap Ty Ty) (groups : Std.HashMap Ty (List Ty)) (t : Ty) :
     List Ty := Id.run do
-  let mut result : Std.HashSet Ty := {}
-  let direct := groups.getD known[t]! []
-  for root in (if direct.contains t then direct else t :: direct) do
-    result := result.insert root
-    let mut seen : Std.HashSet Ty := {}
-    let mut pending := children {} root
-    repeat
-      let sub :: rest := pending | break
-      pending := rest
-      if seen.contains sub then continue
-      seen := seen.insert sub
-      pending := children {} sub ++ pending
-      for other in groups.getD known[sub]! [] do
-        if sub != other then
-          let replaced := project {} [root] (.ofList [(sub,other)])
-          result := result.insert replaced[root]!
-  return result.toList
+  let mut result := [t]
+  let mut seen : Std.HashSet Ty := {}
+  let mut pending : List (Ty × List (Ty × Nat)) := [(t,[])]
+  repeat
+    let (sub,path) :: rest := pending | break
+    pending := rest
+    if seen.contains sub then continue
+    let group := groups.getD known[sub]! []
+    for other in sub :: group do
+      if seen.contains other then continue
+      seen := seen.insert other
+      if sub != other then
+        let witness := path.foldl (fun child (parent,i) => match parent with
+          | .named n args => Ty.named n (args.set i child)
+          | _ => parent.withInner child) other
+        result := witness :: result
+      let args := children {} other
+      for child in args, i in [:args.length] do
+        pending := (child,(other,i) :: path) :: pending
+  return result
 
 /-- A pin outlives the call that established it. Publish the caller's
     equivalent spellings with each operand rather than omitting an

@@ -2588,6 +2588,39 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
     removal(["Cell<A,A,bool>,A,B", "Cell<C,C,bool>,C,B", "Cell<B,B,bool>,B,B"],
             "Cell(n,n,true)", "Cell<word,word,bool>")
 
+    # A substitution can expose another equality inside the inserted
+    # constructor. It must survive when the direct spelling disappears.
+    def chained(pattern, indirect, direct, bound, receiver, value):
+        traits = "Rows,Tag,Key,Last" + (",Final" if pattern.count(",") == 4 else "")
+        base = tri.split("pub fn quote")[0].replace("interface Version<Rows,Tag,Key>",
+            f"interface Version<{traits}>").replace("pick<X,Y>", "pick<X>").replace(
+            "pick<word,bool>", f"pick<{bound}>").replace("pick<U,V>()", "pick<U>()").replace(
+            "Version<T,V,T>", f"Version<{pattern}>")
+        base = "pub record Box<X> content:X derive copy forget\n" + base
+        base += "pub fn quote<R,A,B,C>(p:&R):word => "
+        (client / "lib.vive").write_text(cell.replace("(Cell, quote)", "(Box, Cell, quote)").replace(
+            "Cell(n)", value).replace("quote(&x)", f"quote<{receiver},word[2],word,word>(&x)"))
+        first = f"Version.item<R,{indirect}>(p)"
+        second = f"Version.item<R,{direct}>(p)"
+        for left, right in ((first, second), (second, first)):
+            before = base + left + " +% " + right + "\n"
+            (provider / "lib.vive").write_text(before)
+            assert invoke(client, "run", "--entry", "main")["result"] == 18
+            pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+            verify(before)
+            for retained in (first, second):
+                after = base + retained + "\n"
+                verify(after)
+                assert invoke(client, "run", "--entry", "main")["result"] == 9
+                verify(after.replace("pick<U>()", "pick<K>()"), "quote.requires now needs")
+                invoke(client, error="no implementation for")
+
+    chained("T,V[2],V,V", "Cell<A,bool,bool>,A,B,C", "Cell<C[2],bool,bool>,C[2],C,C",
+            "Cell<word[2],bool,bool>", "Cell<Cell<word[2],bool,bool>,word,bool>",
+            "Cell(Cell([n,n],true,true),n,true)")
+    chained("T,V,V,K,K", "Box<A>,A,C[2],C,B", "Box<B[2]>,A,A,C,C",
+            "Box<word[2]>", "Cell<Box<word[2]>,word[2],word>", "Cell(Box([n,n]),[n,n],n)")
+
     # T is a constructor containing P. Either associated position can
     # fix P later. Neither position fixes the unrelated receiver tag.
     for shape, value, argument, target in [
