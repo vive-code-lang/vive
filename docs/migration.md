@@ -74,6 +74,9 @@ Check literal ranges as well as the `integer` bound. For example,
 to `128` but cannot store it. When selection fixes the type arguments,
 the preview also checks whether a byte window would expose padding
 and whether a worker meets the required call permissions.
+If `send<Grain>` selects a pure worker with no slots for `Grain`, its
+disposer need not block isolation. Storing `Grain` inside a helper
+does block it. Check the worker actually selected by the client.
 
 If the same receiver uses `Store<Item>` twice, the associated `Item`
 must agree across both calls, even for different methods. Using
@@ -88,8 +91,10 @@ at each level of an unknown receiver. Even a single call can double a
 type repeatedly when several parameters must agree. Several small
 calls can also require many combinations of bindings for the same
 parameters. Review stops rather than returning a partial list if the
-search exceeds its shared budget of 65,536 nodes, including type
-arguments in those combinations, or 128 levels of type nesting.
+search exceeds its shared budget of 65,536 nodes or 128 levels of
+type nesting. The same budget covers type arguments, concrete call
+edges and specialized worker frames. For example, two recursive calls
+can generate every permutation of a single selected tuple.
 Narrow the receiver or review the implementation separately.
 
 A difference returns status 1

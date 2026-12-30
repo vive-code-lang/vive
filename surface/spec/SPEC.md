@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `75dd852e04105f4bb36c465fab6b92153e1b4b29`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `4e5398209a306e442480f5d0219d6095ae220076`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -3093,6 +3093,13 @@ including in arithmetic passed to a call that forwards several results.
 For a position with a declared integer destination, Boolean arms can determine an open worker result. If every independently typed peer supplies a Boolean and the remaining operands can take that type, select the Boolean worker and widen its result. For example, with a `word` destination and arms `pick()` and `if p then pick() else true`, both calls can select `pick<bool>()`. An integer constraint, arithmetic or an anonymous integer conversion still needs an integer width.
 
 When a match assigns or returns multiple results, determine the integer widths from corresponding positions across arms. Where that position receives a value, use the referent of a scalar loan when resolving the arms, including a loan from a forwarded call. A forwarded call contributes the result types fixed by its own inputs. Its open type arguments can take their widths from the corresponding positions in other arms. Positions with the same open parameter of one call share a width. If the supplied scalar domains conflict and none admits every alternative, give fresh positions a common type explicitly. If no input, peer or receiving place determines an open result type, specify a type argument even when only one arm yields a value. In an assignment, a declared integer place can supply a missing width for a discarded position linked to it, including a type argument of a discarded record or array. Fixed fields from different arms can jointly determine the type of that product. The temporary allocated for `_` supplies no type of its own. To keep a loan in a fresh position, the arms must determine a compatible referent. If these sets overlap across calls, use the common supplied width of their union before defaulting literals or resolving conversions. A declared destination that requires the exact structure of a forwarded result can fix a type parameter. For example, a destination of type `Cell<u16>` for `Cell<T>` fixes an open `T` to `u16` in the other result positions of that worker. A destination of type `&u8` receiving a loan `&T` similarly fixes `T` to `u8`. A parameter fixed this way, by inputs, by explicit type arguments or by a named place on refusal contributes its result types without linking positions. Compute each selected operand at its width before widening it to the declared result type. The order of edits, reads and publication is the same as for an ordinary tuple. A forward that also writes a named place on refusal keeps that place and its declared width. An explicit `return` or `fail` inside an arm takes its own exit and supplies no type information to the match.
+
+A scalar expression can fix the workers in that expression before
+its result widens. It does not settle a worker in a different field
+of the same constructor. For example, in `Wrap(k +% 1, .(1, ..))`
+the first field cannot pin a method supplied by `..` in the second.
+If the width of that method would depend on a discarded match's other
+arm, name its type argument where the method is supplied.
 
 Reordering disjoint arms MUST keep the specialization. Suppose one
 worker returns `T, T, Cell<U>`, another returns `T, U, Cell<U>` and
@@ -9057,6 +9064,12 @@ Two byte windows can address disjoint payloads while using the same descriptor, 
 A worker must be free of reachable faults. Any reachable foreign provider must permit concurrent calls. For a generic call, the declaration query can publish `workerSafe` with the procedure's type arguments, or an opaque `selectedCall` for a private selection. Core checks the implementation selected by each concrete instance. Unrelated implementations have no bearing on that check.
 
 Use `isolated invoke f(inputs, outputs)?` or `if try isolated invoke f(inputs, outputs)` to require isolation in a logical body. The callee must be worker-safe and free of protocol interactions, choices, external calls, native assembly, ambient operations and opaque host storage, including custom allocators. Core follows selected implementations through recursive calls. An open call can publish an `isolated` requirement on a procedure and its type arguments. The client that supplies the implementation must satisfy that requirement. Packages carry the result for opaque workers. A provider declared thread-safe can still block, so concurrent-call permission alone is insufficient for isolation.
+
+A type argument used only to select a worker does not occupy a slot.
+For example, an exact binding of `send<Grain>` to a pure, zero-input
+worker can meet isolation even when `Grain` has a native disposer.
+A helper that actually owns `slots<Grain>` cannot. Adding an unrelated
+binding does not change this decision.
 
 In a direct `invoke` without indexed edits, `input => result` occupies
 one position. Evaluation reads the word before any later argument

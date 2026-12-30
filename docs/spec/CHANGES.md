@@ -55,6 +55,9 @@ A range can supply an entire call. Pin its worker where the argument
 is supplied if the discarded result would select it. A local choice
 can supply a width; passing the result through an integer parameter
 alone cannot. Case defaults are local to the selected constructor.
+Computing a scalar field does not settle a worker supplied to a sibling
+field. Specify the worker's arguments if changing only an inactive arm
+would otherwise change its effects.
 A primitive can read an
 imported word without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
@@ -80,6 +83,9 @@ A disposer is a dependency but its implicit invocation does not propagate
 a fault. Repeated calls to one policy tuple cannot disagree on the selected
 body. Check the selected body's integer limits and, for fixed type
 arguments, its byte projections and worker permissions.
+An erased dispatch key does not introduce storage. The selected
+worker's own slots and those of its callees determine that restriction,
+even if the package has no unrelated override.
 Calls to the same interface on that receiver must agree on its
 associated types. Recursive calls keep each public provider operation
 without duplicating the entire report at every step.
@@ -12763,3 +12769,5 @@ Interface review at `d1e89f226b5e63d93a3583d1f61df2fe49efdb2b`: Follow authored 
 Interface review at `801c1fc686bf750ff78909369d1c041376e7ec7a`: Keep caller-local requirements independent of forwarded witnesses. Check held residents against the selected fault path using the same frame reader on both migration images. Share repeated policy inputs and honor receiver bounds. No source, ABI or package format change.
 
 Interface review at `75dd852e04105f4bb36c465fab6b92153e1b4b29`: Separate executable fault edges from implicit storage dependencies. Keep each resident and policy tuple consistent through nested calls. Enforce integer limits, byte representations and worker permissions for selected applications in migration and review. No change to source syntax, ABI or package format.
+
+Interface review at `4e5398209a306e442480f5d0219d6095ae220076`: Limit scalar joins to their own pending operands. Assess worker permissions on selected generic frames instead of erased dispatch keys, including when no unrelated override is installed. Charge concrete cleanup selection to the existing budget and keep independent legal choices after a missing binding. No ABI or package format change.
