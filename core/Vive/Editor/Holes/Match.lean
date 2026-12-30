@@ -257,7 +257,10 @@ private def active (ctx : Context) (bs : TypeBindings.Env) (use : Requirements.U
     worker, including other method applications hidden behind helpers. -/
 private def bindingDuties (ctx : Context) (caller : Requirements.Call) (site : ProcInstance) :
     Result (List ProcInstance) := do
-  let inst ← ctx.requirements.program.selectMethod site
+  -- A ground method tuple can still be a requirement of a generic
+  -- caller. Forward it until an actual client must supply the binding.
+  let .ok inst := ctx.requirements.program.selectMethod site
+    | if ctx.requirements.isConcrete caller.caller then throw site.unbound else return []
   let worker := ctx.effects.targets[inst.name]!
   let edge := {caller with bindings := worker.decl.params.zip inst.types}
   let mut nested := []
