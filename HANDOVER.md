@@ -65,7 +65,7 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `04ade34253348c72b3bc8e78533bbd20c53749f2`, draft 523 / contract 535; reviewed source `89274b1531`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52848567365), source coverage and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
+| Preview | `008526e1c2ce0c51564c55062b5385725abd4214`, draft 523 / contract 535; reviewed source `26f518746c`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52854853238), source coverage and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
 | Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) on the earlier `89395ec095` Linux x86-64 wheel installed offline. | **VERIFIED locally on that revision only**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Release repairs use the dedicated `vive-repair28` worktree. The original `vive` at `c2e0c89101` and `vive-count-four` at `725f6afbb8` are historical controls. | Preserve other worktrees and unowned changes. Verify the intended branch and upstream before landing. |
@@ -91,8 +91,9 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
 - [Draft changes](docs/spec/CHANGES.md) and [migration choices](docs/migration.md):
   explicit signed members, mode names, discarded worker selection and
   indentation. Keep automatic fixes limited to compiler-identified sites.
-- [Checkout results through `89274b1531`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8235965588):
-  the storage traversal passed 108 direct and 228 indirect comparisons.
+- [Checkout results through `26f518746c`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8236893179):
+  the [storage traversal](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8235965588)
+  passed 108 direct and 228 indirect comparisons.
   The package changes passed recursive and family clients, provider and
   linked-worker groups, the package promises proof build, 108 draft
   comparisons, shared and cyclic type controls and both readers. The
@@ -266,6 +267,10 @@ withdrew `7eb436b462`. Bound storage traversal on complete selections.
 Preserve each operand shared by all remaining routes, including positions
 established through nested equations. Do not assign open operands to
 make a replacement match.
+The [default and constructor review](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8236147724)
+withdrew `04ade34253`. Compare a moved guard and its binding under
+the same established equations. Retain both the shared names and
+the bounded common shape on the remaining routes.
 
 None of those withdrawn wheel runs qualify a preview. Require four new
 independent decisions against the exact replacement, including an assessment
@@ -281,7 +286,7 @@ reviewer or a recorded deferral when the decision owner is unavailable.
 ## 7. First action and roadmap
 
 **First action: evaluate the [#520](https://github.com/vive-code-lang/vive/issues/520)
-release checks and independent decisions on `04ade34253`, not moving main.**
+release checks and independent decisions on `008526e1c2`, not moving main.**
 Before publishing, recheck the draft target and all four asset hashes.
 After approval and publication, verify the tag and repeat the
 [release checks](docs/spec/CPU.md#release-checks) on fresh downloads.
