@@ -867,6 +867,110 @@ pub fn caller(k:word):word
                 assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
                 self.check_framed("sourceProgram")
 
+    def test_discarded_forwarding_uses_the_fragment_supplier(self):
+        source = """record Twin<T> a:T b:T derive copy forget
+fn rate<T:integer>(edit fee:word):T
+  fee = T.bit_width
+  return T(0)
+fragment Pick(place k, place fee, place b, place other)
+  _ := match k == 0
+{arms}
+pub fn caller(k:word):word
+  fee := 0
+  seed := u8(1)
+  b := {local}(7)
+  other := Twin({peer}(2),{peer}(3))
+  expand Pick(k,fee,seed,other)
+  return fee
+"""
+        for arg in ("..", "b"):
+            for local in ("u8", "word"):
+                for order in (1, -1):
+                    arms = [f"    true => Twin(rate(edit fee), {arg})", "    false => other"]
+                    body = source.format(arms="\n".join(arms[::order]), local=local, peer="word")
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                    for valid in (body.replace("rate(edit", "rate<u8>(edit"),
+                                  source.format(arms="\n".join(arms[::order]), local=local, peer="u8")):
+                        fn = self.export(valid, [WORD], outputs=1)
+                        assert [observe(fn, k) for k in (0, 1)] == [(8,), (0,)]
+                        self.check_framed("sourceProgram")
+
+    def test_discarded_byte_inputs_keep_the_selected_layout(self):
+        source = """record Twin<T> a:T b:T derive copy forget
+fn pass<T:integer>(edit fee:word,x:T):T
+  fee = T.bit_width
+  return x
+fragment Pick(place k, place fee, place b, place other)
+  _ := match k == 0
+{arms}
+pub fn caller(k:word):word
+  fee := 0
+  seed:bytes := "AB"
+  b := u8(7)
+  other := Twin(word(2),word(3))
+  expand Pick(k,fee,{place},other)
+  return fee
+"""
+        for place in ("seed[0]", "seed.u16le[0]"):
+            for owner in ("Twin", "."):
+                for arg in ("..", "b"):
+                    for order in (1, -1):
+                        arms = [f"    true => {owner}(pass(edit fee,1), {arg})", "    false => other"]
+                        body = source.format(arms="\n".join(arms[::order]), place=place)
+                        fn = self.export(body, [WORD], outputs=1)
+                        assert [observe(fn, k) for k in (0, 1)] == [(64,), (0,)]
+                        self.check_framed("sourceProgram")
+
+    def test_discarded_forwards_use_the_selected_case_default(self):
+        source = """variant Box<T> = Empty | Full item:T bonus:word=7 derive copy forget
+fn rate<T:integer>(edit fee:word,x:T):T
+  fee = T.bit_width
+  return x
+pub fn caller(k:word):word
+  fee := 0
+  other := Box.Full(u8(3))
+  _ := match k == 0
+{arms}
+  return fee
+"""
+        for rest in ("", ", ..", ", .., bonus: word(7)"):
+            for order in (1, -1):
+                arms = [f"    true => Box.Full(rate(edit fee,u8(2)){rest})", "    false => other"]
+                fn = self.export(source.format(arms="\n".join(arms[::order])), [WORD], outputs=1)
+                assert [observe(fn, k) for k in (0, 1)] == [(8,), (0,)]
+                self.check_framed("sourceProgram")
+
+    def test_discarded_forwarded_fields_keep_their_selected_parent(self):
+        source = """record Amount base:u8 derive copy forget
+record Price item(base):Amount derive copy forget
+fn charge<T:integer>(edit fee:word,base:T):T
+  fee = T.bit_width
+  return base
+pub fn caller(k:word):word
+  fee := 0
+  price := Price(Amount(u8(5)))
+  _ := match k == 0
+{arms}
+  return fee
+"""
+        for arg in ("..price", "..price.item", "price.item.base", "..price, base: u8(3)"):
+            for order in (1, -1):
+                for peer in ("word(7)", "u8(7)"):
+                    arms = [f"    true => charge(edit fee,{arg})", f"    false => {peer}"]
+                    fn = self.export(source.format(arms="\n".join(arms[::order])), [WORD], outputs=1)
+                    assert [observe(fn, k) for k in (0, 1)] == [(8,), (0,)]
+                    self.check_framed("sourceProgram")
+
+        opened = source.replace("fn charge", "variant Offer = Empty | Full price:Price derive copy forget\nfn charge")
+        opened = opened.replace("  _ := match", "  offer := Offer.Full(price)\n  with edit offer as Full(held)?\n    _ := match")
+        for arg in ("..offer.price", "..held", "offer.price.item.base"):
+            for order in (1, -1):
+                arms = [f"      true => charge(edit fee,{arg})", "      false => word(7)"]
+                fn = self.export(opened.format(arms="\n".join(arms[::order])), [WORD], outputs=1)
+                assert [observe(fn, k) for k in (0, 1)] == [(8,), (0,)]
+                self.check_framed("sourceProgram")
+
     def test_discarded_methods_keep_the_captured_index(self):
         source = """record Row n:word derive copy forget
 record Box row:Row derive copy forget

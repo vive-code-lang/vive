@@ -555,29 +555,36 @@ def Context.targetAt (ctx : Context) (t : Surface.Token) : Except String String 
   ctx.calls.targetAt ctx.source.body.logical.qualifier t (Surface.Frame.declaresLocal ctx.localCalls t.text)
 
 def PlaceScope.inputViews (p : PlaceScope) (ctx : Context) : Surface.Frame.Callables.InputViews :=
-  ⟨ctx.calls,p.shapes,fun n => p.shapes.placeType? p.types (p.names.place n)⟩
+  ⟨ctx.calls,p.shapes,(fun n => p.shapes.placeType? p.types (p.names.place n)),!p.names.projections.isEmpty⟩
 
 def inputViews (ctx : Context) (s : Environment) :=
   PlaceScope.inputViews ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
 
-@[inline] def PlaceScope.operandContext (scope : PlaceScope) (ctx : Context) (aliases : Surface.NamedPlaces) :
-    Surface.Frame.OperandContext Read :=
-  let declared := (scope.inputViews ctx).operandEvidence aliases (!scope.names.projections.isEmpty)
-  ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,declared,
+private def PlaceScope.syntaxFor (scope : PlaceScope) (c : Context) (places : Std.HashSet String)
+    (aliases : Surface.NamedPlaces) : SyntaxContext :=
+  let codes := c.source.environment.codes
+  let views := scope.inputViews c
+  let values := c.calls.valueNames? scope.shapes c.source.body.logical.qualifier (Surface.Frame.declaresLocal c.localCalls)
+  let values := scope.shapes.selectionNames values (views.operandEvidence aliases)
+  ⟨values,c.origin,places,aliases,c.source.body.logical,scope.shapes.scalarEndpoint? c.calls,
+    fun t => ((c.targetAt t).bind c.calls.lookup).toOption.join, views, none,
+    c.calls.typeName? (Surface.Frame.Dimension.declared codes),codes⟩
+
+@[inline] def PlaceScope.operandContext (scope : PlaceScope) (ctx : Context) (places : Std.HashSet String)
+    (aliases : Surface.NamedPlaces) : Surface.Frame.OperandContext Read :=
+  let declared := (scope.inputViews ctx).operandEvidence aliases
+  let role := fun label =>
+    let caller := scope.syntaxFor ctx places aliases
+    ctx.calls.forwardedOperand? (Phrase.cursor caller []) caller.codes caller.exits.inputGroups label
+  ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,declared,role,
     (fun t => liftM (ctx.targetAt t)),(fun _ _ query => query),none⟩
 
 @[inline] def operandContext (ctx : Context) (s : Environment) :=
-  PlaceScope.operandContext ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx s.scope.fieldNames
+  PlaceScope.operandContext ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx s.scope.declared s.scope.fieldNames
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
-  let codes := c.source.environment.codes
-  let values := c.calls.valueNames? c.source.environment.shapes c.source.body.logical.qualifier (Surface.Frame.declaresLocal c.localCalls)
-  let values := c.source.environment.shapes.selectionNames values (operandContext c s).declared
-  return ⟨values,c.origin,s.scope.declared,
-    s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
-    fun t => ((c.targetAt t).bind c.calls.lookup).toOption.join, inputViews c s, none,
-    c.calls.typeName? (Surface.Frame.Dimension.declared codes),codes⟩
+  return PlaceScope.syntaxFor ⟨s.scope.names,s.types,c.source.environment.shapes⟩ c s.scope.declared s.scope.fieldNames
 
 end Vive.Compiler.Correspondence.Framed

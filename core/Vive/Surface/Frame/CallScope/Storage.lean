@@ -79,10 +79,6 @@ where
       else if op.text == "&" then walk base (e :: path) else none
     | _, _ => none
 
-def RecordShapes.shapeOf? (shapes : RecordShapes) (lookup : String → Option String)
-    (place : Expr) : Option RecordShape := do
-  shapes.referent? (← shapes.placeEvidence lookup place)
-
 /-- Only a window or selected member needs a typed resolver. -/
 def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet String) : Bool :=
   let keys := shapes.selectedNames

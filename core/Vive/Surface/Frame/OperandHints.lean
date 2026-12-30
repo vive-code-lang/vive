@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth.Variables
-import Vive.Surface.Frame.Arguments.Groups
+import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CallScope.Views
@@ -11,19 +11,13 @@ import Vive.Surface.Frame.TypeNet
 /-! Operand types before evaluation, shared by calls and constructors. -/
 namespace Vive.Surface.Frame
 
-/-- A named indexed place keeps its captured element type. Resolve
-    ordinary bindings first, as for a call, without reading an index. -/
-def Callables.InputViews.operandEvidence (v : Callables.InputViews) (aliases : NamedPlaces)
-    (opened : Bool) (e : Expr) :=
-  let lookup := fun name => v.lookup name <|> v.shapes.indexedAliasType? aliases name
-  v.shapes.placeEvidence lookup e opened
-
 /-- Lexical evidence available before evaluating an operand. -/
 structure OperandContext (m : Type → Type) where
   calls : Callables
   shapes : RecordShapes
   groups : Source.InputGroups
   declared : Expr → Option String
+  role? : Token → Option Expr
   target : Token → m String
   reuse : (q : ProducerQuery) → Expr → m q.Answer → m q.Answer
   valueType? : Option (Expr → m String) := none
@@ -35,13 +29,13 @@ structure OperandHints (m : Type → Type) (α : Type) extends OperandContext m 
 
 /-- A forwarded place can supply a type. Only a written expression
     needs the recursive query on the original syntax. -/
-private def operandRows? (groups : Source.InputGroups) (roles : Option Source.LogicalCall)
+private def OperandContext.operandRows? (h : OperandContext m) (roles : Option Source.LogicalCall)
     (slots : List α) (name : α → String) (operands : List (Expr × Option β)) :
     Option (List (α × Expr × Option β)) := do
   unless operands.any (rangeArgument ·.1) do return slots.zip operands
-  let operands ← (groupArguments groups roles operands slots Prod.fst (fun x e => (e,x.2))
-    (fun e _ => (e,none)) name (fun _ _ => "")).toOption
-  if !groups.widths.isEmpty && !operands.any (rangeArgument ·.1) then return slots.zip operands
+  let operands ← (groupArguments h.groups roles operands slots Prod.fst (fun x e => (e,x.2))
+    (fun e _ => (e,none)) name (fun _ _ => "") (available := h.calls.placeVisible)).toOption
+  if !h.groups.widths.isEmpty && !operands.any (rangeArgument ·.1) then return slots.zip operands
   let named := fun (e,source) => (namedArgument? e).map fun (t,v) => (t,some (v,source))
   let positional := operands.filter fun x => (named x).isNone
   let (front,range?,missing,tail) ← match alignArguments positional slots (fun x => (operandRange? x.1).isSome) with
@@ -49,20 +43,27 @@ private def operandRows? (groups : Source.InputGroups) (roles : Option Source.Lo
     | .direct => some (positional,none,slots.drop positional.length,[])
     | .gap head gap middle last => some (head,some gap,middle,last)
   let names := inputLabels roles
-  let supply := fun _ key => some <| range?.map fun x =>
-    match x.1 with
-    | .name t => (Expr.name {t with text := key},none)
-    | .field b t => (Expr.field b {t with text := key},none)
-    | _ => x
+  let fields := fun e => (h.declared e).bind h.shapes.referent?
+  let selection := range?.map fun gap => (gap,operandSources gap.1 fields roles h.groups h.role?)
+  let supply := fun slot key => show Option (Option (Expr × Option β)) from do
+    let some (gap,source) := selection | return none
+    match source.get (name slot) with
+    | .scope => return some (← h.role? (rangeLabel gap.1 key),none)
+    | .fields e => return some (e,none)
+    | .fill e =>
+      -- Repeated written expressions still belong to the original
+      -- child query. A declared default has no written child.
+      if operandRange? gap.1 matches some (.fill _) then return some gap
+      return some (e,none)
   let middle ← selectOverrides (inputLabel names ∘ name) supply (fun _ => none) missing (operands.filterMap named) #[]
   return (slots.zip (front.map some ++ middle.toList ++ tail.map some)).filterMap fun (f,x) => x.map (f,·)
 
-private def writtenOperands? (groups : Source.InputGroups) (roles : Option Source.LogicalCall)
+private def OperandContext.writtenOperands? (h : OperandContext m) (roles : Option Source.LogicalCall)
     (slots : List α) (name : α → String) (args : List Expr) (receiver : Option Expr := none) :
     Option (List (α × Expr × Option {x // x ∈ args})) := do
   let operands := args.attach.map fun x => (x.val,some x)
   let operands := receiver.elim operands fun e => (e,none) :: operands
-  operandRows? groups roles slots name operands
+  h.operandRows? roles slots name operands
 
 private def appliedParameter (params : List String) (spelling : String) :=
   let ty := unanchored spelling
@@ -220,6 +221,14 @@ private def OperandContext.lexicalCallee? (t : Token)
     let target ← h.calls.methodTarget? t.selectorSite ty method
     return (← lookup target,some e)
 
+/-- A case's inputs use local labels, not the qualified keys shared
+    by the variants of its owner. -/
+private def NamedConstructor.fieldDefaults (c : NamedConstructor) : List (String × Int) :=
+  match c.tag with
+  | none => c.shape.constructorDefaults
+  | some tag => c.shape.constructorDefaults.filterMap fun (k,n) =>
+    (String.dropPrefix? k (tag ++ ".")).map fun field => (field.toString,n)
+
 /-- Treat a constructor's fields as value inputs when matching its arguments. -/
 private def NamedConstructor.signature (c : NamedConstructor) (calls : Callables)
     (fields : List (String × String)) : Callable :=
@@ -229,7 +238,7 @@ private def NamedConstructor.signature (c : NamedConstructor) (calls : Callables
   let family := if typeParams.contains c.family then Core.TypeExpr.nominalPrefix ++ c.family else c.family
   let result := calls.spelling (.named family (typeParams.map .var))
   let out := Source.Field.slot {name := anonymousResult, type := some result, live := false}
-  let roles := (constructorCall? c.shape.constructorDefaults).getD {}
+  let roles := (constructorCall? c.fieldDefaults).getD {}
   let frame := { (default : Source.Signature) with entry := inputs ++ [out], logical := some {roles with success := [anonymousResult]}}
   { (default : Callable) with typeParams,frame}
 
@@ -371,7 +380,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
       if f.type == out.type && (c.mode f matches .read | .value) && !rangeArgument x.val then
         let v ← input (h.calls.receiving? c f out x.val expected) x
         return ⟨v.spelling?.map (fun u => (h.scalarLoan? u).getD u),v.kind.join bound⟩
-  let some slots := writtenOperands? h.groups c.frame.logical inputs (·.name) args receiver | return unknown
+  let some slots := h.writtenOperands? c.frame.logical inputs (·.name) args receiver | return unknown
   let params := (result.map fun u => (Core.TypeGrowth.variables u).map Prod.fst).getD []
   let mut kind := if params.isEmpty then .typed else bound
   let mut provided := #[]
@@ -511,7 +520,7 @@ def OperandContext.yieldType? (h : OperandContext m) (e : Expr) : m (Option Stri
     Otherwise let the receiving slots supply the missing context. -/
 def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List Expr) : m Callable := do
   if c.typeParams.isEmpty then return c
-  let some row := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args | return c
+  let some row := h.writtenOperands? c.frame.logical c.inputs (·.name) args | return c
   let mut known := #[]
   for (f,e,_) in row do
     if let some ty ← h.yieldType? e then known := known.push (f,h.readInputType c f ty)
@@ -525,7 +534,7 @@ private def OperandContext.netFields (arm : String) (args : List (Expr × Option
   let tag := if arm.isEmpty then none else some arm
   let fields ← (shape.fields name tag).toOption
   let proc := NamedConstructor.signature ⟨name,none,shape,[],tag⟩ h.calls fields
-  let slots ← operandRows? h.groups proc.frame.logical proc.inputs (·.name) args
+  let slots ← h.operandRows? proc.frame.logical proc.inputs (·.name) args
   -- An anonymous constructor can receive its entire nominal identity
   -- from another arm, including the widths of non-generic fields.
   let relevant := slots.filter fun (f,_,src) =>
@@ -647,13 +656,13 @@ private def OperandContext.networkCall (read : Access m) (e : Expr) (t : Token) 
     unless needsTypeArgument c.typeParams (unanchored raw) do return some (suppliedType read result)
     let elem := match result with | .ref t => t | _ => result
     let body : m (Option Producer) := do
-      let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args receiver | return none
+      let some slots := h.writtenOperands? c.frame.logical c.inputs (·.name) args receiver | return none
       let inputs ← h.inputProducers c slots fun mode (item,value) =>
         -- Constructor fields receive the product's element types. An
         -- actual call checks its inputs before exposing its result.
         let mode := if !worker && (read matches .discard _) && (mode matches .value) then read else mode
         if let some x := value then child x mode
-        else pure ((h.declared item).bind (h.netFixed mode ∘ fixedType))
+        else return h.netFixed mode (← h.inspect none item)
       let some row := inputs | return none
       return some <| do TypeNet.term (← bindInputs c row) elem
     unless worker do return ← body
@@ -930,7 +939,7 @@ def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
     conversion in one parameter cannot take a default from another. -/
 def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Array Expr) :
     m (Option (Array (Option TypeNet.Producer))) := do
-  let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args.toList | return none
+  let some slots := h.writtenOperands? c.frame.logical c.inputs (·.name) args.toList | return none
   let some row ← h.inputProducers c slots (fun mode (e,_) =>
     h.network (if mode matches .value then .selected else mode) e) | return none
   let graph := bindInputs c row
@@ -1606,12 +1615,7 @@ def NamedConstructor.prepare
     (expand : List (String × String) → List (String × Int) → m (List α)) :
     m (String × List (α × String)) := do
   let fields ← liftM <| c.shape.fields c.spelling c.tag
-  let defaults := c.shape.constructorDefaults
-  let defaults := match c.tag with
-    | none => defaults
-    | some tag => defaults.filterMap fun (k,n) =>
-      (k.dropPrefix? (tag ++ ".")).map fun field => (field.toString,n)
-  let values ← expand fields defaults
+  let values ← expand fields c.fieldDefaults
   unless values.length == fields.length do
     liftM (.error (c.fieldCountError fields values.length) : Except String Unit)
   let (ty,args) ← if c.needsInference then do

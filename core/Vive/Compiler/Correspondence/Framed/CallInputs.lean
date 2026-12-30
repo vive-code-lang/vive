@@ -336,7 +336,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
           return path
     if grant.isSome then return ← arg.readAs grant
     if c.mode f == .take && Surface.Frame.computedInput arg.term then return ← arg.consumed hint
-    let (ty,expected) ← (scope.operandContext ctx (← get).scope.fieldNames).inputReceiver c arg.term f hint
+    let lexical := (← get).scope
+    let (ty,expected) ← (scope.operandContext ctx lexical.declared lexical.fieldNames).inputReceiver c arg.term f hint
     let some ty := ty | arg.readAs none expected
     arg.pass ty expected
   let formal := f.type.bind (ctx.calls.formalType? c)
@@ -719,7 +720,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let ctx ← read
     let prepare := do
       let hints ← if c.signature.typeParams.isEmpty then pure {} else do
-        (scope.operandHints ctx c.caller.fieldNames args).nestedHints c.signature args (← results) complete
+        (scope.operandHints ctx c.caller.places c.caller.fieldNames args).nestedHints c.signature args (← results) complete
       let st ← get
       let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place terms byteProjection?
       return (hints,st,rows)

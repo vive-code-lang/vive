@@ -375,15 +375,18 @@ def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : 
       placeNames := s.cursor.placeNames.insert name
       fieldNames := s.cursor.fieldNames.insert name target}}
 
-def State.missingInput? (s : State) (t : Token) (destination := false) : Option String := do
-  let root ← s.calls.freeInput? t
+def Callables.missingInput? (calls : Callables) (cursor : Cursor) (t : Token) (destination := false) : Option String := do
+  let root ← calls.freeInput? t
   if root.startsWith "%" then
     return s!"pass the frame '{t.text}' to expand as a syntax argument"
-  if s.cursor.hasPlace root then
+  if cursor.hasPlace root then
     return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
   guard (destination && Identifier.valid t.text && t.text != "_")
   if Family.keyword root then return s!"quote the private name as `{root}` where you bind and use it"
   return s!"list '{root}' after local or pass its name as a syntax input"
+
+def State.missingInput? (s : State) (t : Token) (destination := false) :=
+  s.calls.missingInput? s.cursor t destination
 
 def State.checkDestination (s : State) (t : Token) : Parse Unit := do
   if let some why := s.missingInput? t true then Surface.parseError t "S_NAME" why

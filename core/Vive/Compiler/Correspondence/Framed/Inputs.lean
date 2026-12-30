@@ -175,13 +175,13 @@ def Input.initialHint (x : Input) (projecting := false) : Read String := do
 def Input.hintAt? (x : Input) (e : Expr) : Option (Read String) :=
   if x.term == e then some (x.typeHint true) else x.nestedHint? e
 
-def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) (aliases : Surface.NamedPlaces) (args : List Input) :
-    Surface.Frame.OperandHints Read Input :=
+def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) (places : Std.HashSet String)
+    (aliases : Surface.NamedPlaces) (args : List Input) : Surface.Frame.OperandHints Read Input :=
   let hint e := (args.findSome? (·.hintAt? e)).getD (typeFor e)
-  ⟨{scope.operandContext ctx aliases with valueType? := some hint},Input.term,(·.typeHint true)⟩
+  ⟨{scope.operandContext ctx places aliases with valueType? := some hint},Input.term,(·.typeHint true)⟩
 
 def operandHints (ctx : Context) (s : Environment) (args : List Input) :=
-  PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx s.scope.fieldNames args
+  PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx s.scope.declared s.scope.fieldNames args
 
 def Input.prepare? (x : Input) : Read (Option Input) :=
   x.resultPath?.bindM fun p => p.prepare?

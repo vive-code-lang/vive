@@ -583,10 +583,29 @@ structure InputViews where
   calls : Callables := {}
   shapes : RecordShapes := {}
   lookup : String → Option String := fun _ => none
+  opened : Bool := false
 
 def InputViews.slice (v : InputViews) := v.calls.sliceInput false
 def InputViews.child (v : InputViews) := v.calls.sliceInput true
-def InputViews.fields (v : InputViews) := v.shapes.shapeOf? v.lookup
+
+/-- Use the same selected place before and during range expansion.
+    A named indexed place keeps its captured element type. -/
+def InputViews.operandEvidence (v : InputViews) (aliases : NamedPlaces) (e : Expr) :=
+  let lookup := fun name => v.lookup name <|> v.shapes.indexedAliasType? aliases name
+  let place := fun x => v.shapes.placeEvidence lookup x v.opened
+  place e <|> do
+    -- Only a stored receiver has lexical evidence. The expression
+    -- reader handles producers and indexed cuts. Trying to type a
+    -- computed receiver here would rescan every layout prefix.
+    guard (Expressions.producer? e).isNone
+    let stored := fun x => (place x).bind v.calls.storageType?
+    match e with
+    | .index parent .. => byteElement? (← v.calls.byteReceiver? (m := Id) stored parent).2
+    | .field parent key => return (← v.calls.byteField? (m := Id) stored parent key).2.spelling
+    | _ => none
+
+def InputViews.fields (v : InputViews) (e : Expr) :=
+  (v.operandEvidence {} e).bind v.shapes.referent?
 
 /-- Open the bounded child before lending a range to the callee. -/
 def InputViews.childWindow? (v : InputViews) (parent : Expr) : Option Expr := do

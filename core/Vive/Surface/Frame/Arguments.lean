@@ -300,8 +300,15 @@ def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
   let chosen := calls.declarationRole role
   rolePath? calls cursor codes groups range chosen.place chosen.source?
 
-private def State.roleExpr? (s : State) (label : Token) :=
-  (s.selectedRole? label (operand := true)).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups label)
+/-- Both the input graph and argument expansion must resolve a bare
+    range at its own site, not by looking up the formal in the caller. -/
+def Callables.forwardedOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
+    (groups : Source.InputGroups) (label : Token) : Option Expr := do
+  let role ← calls.selectedRole? cursor label (operand := true)
+  calls.roleOperand? cursor codes groups label role
+
+private def State.roleExpr? (s : State) :=
+  s.calls.forwardedOperand? s.cursor s.codes s.logical.inputGroups
 
 def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) :=
@@ -314,7 +321,7 @@ def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
 def State.inputViews (s : State) : Callables.InputViews :=
   -- Capturing the whole state would copy the producer cache on every insert.
   let {calls,shapes,types,bindings,projections,..} := s
-  ⟨calls,shapes,fun n => shapes.placeType? types (placePath bindings projections n)⟩
+  ⟨calls,shapes,(fun n => shapes.placeType? types (placePath bindings projections n)),!projections.isEmpty⟩
 
 /-- A selector on a scalar, byte storage or a computed receiver needs its
     expression tree. Declared record fields can name physical frame places. -/
