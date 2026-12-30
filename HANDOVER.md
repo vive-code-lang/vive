@@ -65,7 +65,7 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `8e8bb0c705ceb1769a116b93586867d4a350b54d`, draft 523 / contract 535; reviewed source `a5b8461823`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52762070845), source coverage and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
+| Preview | `00a4f596869ef2fdff286f53a0bc547095301688`, draft 523 / contract 535; reviewed source `ce818a2d37`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52804246442), source coverage and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
 | Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) on the earlier `89395ec095` Linux x86-64 wheel installed offline. | **VERIFIED locally on that revision only**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Release repairs use the dedicated `vive-repair28` worktree. The original `vive` at `c2e0c89101` and `vive-count-four` at `725f6afbb8` are historical controls. | Preserve other worktrees and unowned changes. Verify the intended branch and upstream before landing. |
@@ -77,7 +77,7 @@ draft or review in isolation. No shared Git hold applies.
 | Scalar repair | The length-matched control and arithmetic example each solved the same five of eight tasks. | **VERIFIED**: [22 graded and metered attempts](docs/research/math-corpus-coverage/experiments.md#compare-equal-length-executed-examples-on-new-tasks); not the #76 cohort. |
 | Mutable traversal | The private bridge's exact-index control detected the wrong visitor argument even when all final bytes matched. | **VERIFIED** saved receipt: [14 Reference observations and 49,180 visits](surface/tests/libraries/scoped-traversal-bridge/README.md#index-observation-for-the-public-plan-selector); historical prebuilt tools, not public admission. |
 | Stock database controls | Go v1.0.0-rc1 and Rust v0.20.0 both observed the two active posting sets. Current Go v1.2.0 passed logical reopen and indexed work; a separate reader verified the physical sets and both directions of the ID mapping. | **VERIFIED**: [compatibility receipts](docs/vive/10-defradb-parity.md#release-pair-for-the-owners-to-decide) and [current-release byte reader](docs/vive/10-defradb-parity.md#check-v120-postings-without-interpreting-lossy-log-output). The original current runner still exited 2; no clean-build or full parity claim. |
-| Build capacity | Linux had about 707 GiB free, Windows about 16 GiB. The disk reserve is not met. | **VERIFIED** with `df` during compiler qualification. Recheck both volumes before building. Use only bounded RAM-backed output or a different host until the reserve is met. |
+| Build capacity | Linux had about 707 GiB free, Windows about 13 GiB. The disk reserve is not met. | **VERIFIED** with `df` during compiler qualification. Recheck both volumes before building. Use only bounded RAM-backed output or a different host until the reserve is met. |
 
 Expect a clean implementation worktree after publication. The earlier
 interpreted replay built 867 matched imports; the subsequent compiled
@@ -91,10 +91,10 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
 - [Draft changes](docs/spec/CHANGES.md) and [migration choices](docs/migration.md):
   explicit signed members, mode names, discarded worker selection and
   indentation. Keep automatic fixes limited to compiler-identified sites.
-- [Checkout results through `a5b8461823`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8222774256):
-  84 SDK tests, 14 signature tests, nine provider controls, normal and
-  optimized migration, 77 source cases, 106 result tests, 108 paired
-  cases, 29 proof targets and both readers passed. Counts overlap and do not
+- [Checkout results through `ce818a2d37`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8229271501):
+  11 declaration and six place tests, four linked-worker and seven package
+  groups, 108 direct and 228 indirect selection comparisons, the package
+  promises proof build and both readers passed. These checks do not
   qualify an installed wheel. Check all operations in the provider report,
   not just the number of grants. `Operations.paths` starts from the
   selected graph and ends before grant labelling.
@@ -248,6 +248,11 @@ withdrew `8b89c1c073`. A helper can supply a native type even for a
 plain receiver. Check the caller and each site through source and packed
 reexports. A wider discarded peer must not change the worker already fixed
 by an explicit argument or a retained field.
+The [nested input and dispatch review](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8222853611)
+withdrew `8e8bb0c705`. Check a repeated variable inside a single formal
+as well as independent siblings. A missing selection cannot mask a
+known fault elsewhere. Compare cold and warm reexports, including a
+helper entered with equal arguments that separate after a backedge.
 
 None of those withdrawn wheel runs qualify a preview. Require four new
 independent decisions against the exact replacement, including an assessment
@@ -263,7 +268,7 @@ reviewer or a recorded deferral when the decision owner is unavailable.
 ## 7. First action and roadmap
 
 **First action: evaluate the [#520](https://github.com/vive-code-lang/vive/issues/520)
-release checks and independent decisions on `8e8bb0c705`, not moving main.**
+release checks and independent decisions on `00a4f59686`, not moving main.**
 Before publishing, recheck the draft target and all four asset hashes.
 After approval and publication, verify the tag and repeat the
 [release checks](docs/spec/CPU.md#release-checks) on fresh downloads.
