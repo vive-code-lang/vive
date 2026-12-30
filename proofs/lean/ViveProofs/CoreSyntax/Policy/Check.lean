@@ -5,8 +5,9 @@ import ViveProofs.Except.Checks
 
 /-! The resource checker resolves every permit against the
     selected implementation's instantiated formals. When the
-    isolation query does not classify that call as safe, every
-    inferred effect must lie within one of the resolved bounds. -/
+    written isolation query does not classify that target as safe,
+    every effect inferred for the call must lie within one of the
+    resolved bounds. -/
 namespace ViveProofs.CoreSyntax.Policy
 open Vive.Core (Record Slot ProcInstance Result)
 open Vive.Core.Effects (Context Flow Event Permit check infer)
@@ -16,7 +17,8 @@ def parameters (ctx : Context) (target : ProcInstance) :=
   let d := (ctx.procs.get! target.name).decl
   d.args.map (fun slot => {slot with ty := slot.ty.subst (d.params.zip target.types)})
 
-def Safe (ctx : Context) (target : ProcInstance) := ctx.isolation.callEffect target.name target.types = .safe
+def Safe (ctx : Context) (target : ProcInstance) :=
+  ctx.isolation.writtenEffect ctx.program ctx.procs .isolated target = .safe
 
 def Route (ctx : Context) (call target : ProcInstance) (bounds : List Bound) :=
   Safe ctx target ∨ ∃ flow, infer ctx call false = .ok flow ∧ Confined bounds flow.effects

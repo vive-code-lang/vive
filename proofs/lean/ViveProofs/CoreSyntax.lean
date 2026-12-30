@@ -518,11 +518,14 @@ and `policy` follows an original restricted call through those substitutions.
 limit-bearing call in the checked program. It records the safety graph,
 the application selected at the same PC, and any deferred generic fact.
 `Review.concrete` discharges the requirement for a caller without type
-parameters. `Discharged.resources` resolves each permit to a live input
-and ordered, typed field projections. The call either has a safe isolation
-verdict or every event in its inferred flow matches a permit with the
-same effect and input, at the named field path or a descendant. The
-claim concerns the checker’s inferred effects.
+parameters. `Discharged.resources` requires worker permission for the
+written application and rules out storage with an implicit native
+provider. It resolves each permit to a live input and ordered, typed
+field projections. Either the selected target passes the written
+isolation check or every event in the call's inferred flow matches a
+permit with the same effect and input, at the named field path or a
+descendant. These verdicts can cover dormant calls and do not establish
+an unconditional package promise.
 
 `Policy.Children.project_iff` specifies the ordered permits given
 to a lowered exclusive-child worker. A selector for a declared

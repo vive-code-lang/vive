@@ -3,8 +3,9 @@ import Vive.Core.Requirements.Graph
 import ViveProofs.CoreSyntax.Policy.Check
 
 /-! A generic body can publish an unresolved policy for a
-    parameterized target. The concrete branch discharges the
-    requirement only after the worker and resource checks. -/
+    parameterized target. Discharge requires a concurrent verdict
+    for the written application, a separate check for native
+    storage and a resource check on the selected implementation. -/
 namespace ViveProofs.CoreSyntax.Policy
 open Vive.Core (CallRestrictions ProcInstance Result)
 open Vive.Core.Effects (Permit)
@@ -14,14 +15,14 @@ open Header (bind_iff)
 def pending (ctx : Context) (name : String) (application : ProcInstance) :=
   ctx.isConcrete name = false ∧ application.types ≠ []
 
-def worker (w : CallRestrictions) (a : ProcInstance) :=
-  w.callEffect a.name a.types = .safe ∧ w.external a.name a.types = false
+def worker (ctx : Context) (w : CallRestrictions) (a : ProcInstance) :=
+  w.writtenEffect ctx.program ctx.procs .concurrent a = .safe ∧ w.external a.name a.types = false
 
 def analysis (ctx : Context) (iso : CallRestrictions) : Vive.Core.Effects.Context :=
   ⟨ctx.program,ctx.procs,iso⟩
 
 def Discharged (ctx : Context) (a : ProcInstance) (perms : List Permit) :=
-  (∃ w, ctx.workers = some w ∧ worker w a) ∧
+  (∃ w, ctx.workers = some w ∧ worker ctx w a) ∧
     ∃ iso, ctx.isolation.get = .ok iso ∧ Accepted (analysis ctx iso) a perms
 
 def Reduction (ctx : Context) (name : String) (use : Use) (a : ProcInstance) (ps : List Permit) (out : List Fact) :=
@@ -31,8 +32,9 @@ def Reduction (ctx : Context) (name : String) (use : Use) (a : ProcInstance) (ps
 private theorem pending_iff {ctx : Context} {a : ProcInstance} :
     (!ctx.isConcrete proc && !a.types.isEmpty) ↔ pending ctx proc a := by simp [pending]
 
-private theorem worker_iff {r : CallRestrictions} {a : ProcInstance} :
-    (r.callEffect a.name a.types == .safe && !r.external a.name a.types) ↔ worker r a := by
+private theorem worker_iff {ctx : Context} {r : CallRestrictions} {a : ProcInstance} :
+    (r.writtenEffect ctx.program ctx.procs .concurrent a == .safe && !r.external a.name a.types) ↔
+      worker ctx r a := by
   simp [worker,safe_iff]
 
 private theorem map_iff (r : Result α) : r.mapError f = .ok x ↔ r = .ok x := by cases r <;> simp [Except.mapError]
@@ -52,7 +54,7 @@ theorem reduce_iff (form : (u : Use).goal = .restricted app (.allows ps)) :
   | some r =>
     dsimp only
     simp only [Option.some.injEq,exists_eq_left']
-    by_cases safe : worker r app
+    by_cases safe : worker ctx r app
     · rw [if_pos (worker_iff.mpr safe)]
       simp only [safe,true_and,pure_bind,bind_iff,map_iff,pure,Except.pure,Except.ok.injEq]
       constructor

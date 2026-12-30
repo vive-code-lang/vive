@@ -51,7 +51,7 @@ theorem Review.specialized (r : Review p q pc ln a ps) (mono : r.app.types = [])
     Discharged r.trace.ctx r.app ps := r.reviewed.monomorphic mono
 
 def Resources (ctx : Context) (a : ProcInstance) (ps : List Permit) :=
-  ∃ w iso target, ctx.workers = some w ∧ worker w a ∧ ctx.isolation.get = .ok iso ∧
+  ∃ w iso target, ctx.workers = some w ∧ worker ctx w a ∧ ctx.isolation.get = .ok iso ∧
     ctx.program.selectMethod a = .ok target ∧
     let c := analysis ctx iso
     let slots := parameters c target
