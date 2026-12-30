@@ -304,6 +304,26 @@ pub fn main(k:word):word
   return fee
 ''', ['0'], fee, revised
 
+    for name, seed, role, value in [
+            ('loan', 'x := word(1)\n  seed := &x', 'place', 'seed'),
+            ('length', 'seed:bytes := "AB"', 'syntax', 'seed.len')]:
+        yield f'product:{name}', f'''record Twin<T> a:T b:T derive copy forget
+fn pass<T:integer>(edit fee:word,x:T):T
+  fee = T.bit_width
+  return x
+fragment Pick(place k, place fee, {role} b, place other)
+  _ := match k == 0
+    true => .(pass(edit fee,1), ..)
+    false => other
+pub fn main(k:word):word
+  fee := 0
+  {seed}
+  b := u8(7)
+  other := Twin(word(2),word(3))
+  expand Pick(k,fee,{value},other)
+  return fee
+''', ['0'], 64, None
+
     for name, operand in [('exposed', '..price'), ('stored', 'price.item.base')]:
         yield f'forwarded:{name}', f'''record Amount base:u8 derive copy forget
 record Price item(base):Amount derive copy forget
