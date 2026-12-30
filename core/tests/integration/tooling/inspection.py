@@ -353,14 +353,14 @@ pub fn pending<R>():word => relay<R>()
 pub fn fixed<R>():word => relay<Plain>()
 """
 
-    def check(name, statement, expected, may_fault=None):
+    def check(name, statement, expected, may_fault=...):
         point = inspect(path, name, statement)
         site, = [s for s in point["sites"] if s["call"]]
         if name == "caller":
             assert not site["reachable"], site
         effects = site["call"]["effects"]
         assert effects["workerSafe"] is expected and effects["isolated"] is expected, (statement, effects)
-        if may_fault is not None:
+        if may_fault is not ...:
             assert effects["mayFault"] is may_fault, (statement, effects)
 
     def concrete_calls():
@@ -382,7 +382,18 @@ pub fn fixed<R>():word => relay<Plain>()
         path.write_text(faulting + keep)
         check("caller", "call relay<Policy> out ?", False, True)
         check("caller", "call relay<Plain> out ?", True, False)
-        check("caller", "call relay<word> out ?", None)
+        check("caller", "call relay<word> out ?", None, None)
+
+    branch = """fn choose<A,B>(n:word):word
+  if n == 0 return pick<A,Marker>()
+  return pick<B,Marker>()
+"""
+    for a, b, expected, fault in (("word", "Policy", False, True), ("Policy", "word", False, True),
+                                  ("Plain", "word", None, None), ("word", "Plain", None, None)):
+        call = f"call choose<{a},{b}> n out ?"
+        path.write_text(faulting.replace("pub proc caller in out?", branch + "pub proc caller in n:word out?")
+                        .replace("set out 1", "set out 1\n  drop n").replace("call relay<word> out ?", call))
+        check("caller", call, expected, fault)
 
 
 def scalar_inputs(path):

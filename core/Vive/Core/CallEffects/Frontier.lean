@@ -74,16 +74,25 @@ private def Frontier.permutation? (f : Frontier) (owner : String) (need : TypeBi
 /-- Follow the override's constraints, not every possible instantiation
     of the default. Pull a conjunction through one call at a time so two
     different paths cannot independently satisfy parts of the same key. -/
-private def Frontier.canSelect (f : Frontier) (owner : String) (types exact : List Ty) : Bool := Id.run do
+private def Frontier.canSelect (f : Frontier) (owner : String) (types exact : List Ty) : Result Bool := do
   let some requirements := equations? types exact | return false
-  if let some possible := f.permutation? owner requirements then return possible
-  let next : String × TypeBindings.Env → Result (List (String × TypeBindings.Env)) := fun (name,need) => do
+  let start : Std.HashSet (String × TypeBindings.Env) × Bool := ({},false)
+  let result ← Analysis.Worklist.run [(owner,requirements)] start fun key rest (seen,_) => do
+    if seen.contains key then return (rest,(seen,false))
+    let (name,need) := key
+    if name == f.root && need.all (fun (n,t) => f.inputs.lookup n == some t) then
+      return ([],(seen,true))
+    -- The recursive worker may sit behind several ordinary helpers.
+    let seen := seen.insert key
+    if let some possible := f.permutation? name need then
+      return (if possible then [] else rest,(seen,possible))
     let values := need.map Prod.snd
-    return (f.callers[name]?.getD []).filterMap fun (caller,env) => do
-      let args ← need.mapM fun (n,_) => env.lookup n
-      return (caller,← equations? args values)
-  return !Analysis.Reachable.allFromRoots [(owner,requirements)] next fun (name,need) =>
-    name != f.root || !need.all fun (n,t) => f.inputs.lookup n == some t
+    let mut pending := rest
+    for (caller,env) in f.callers[name]?.getD [] do
+      let some args := need.mapM (fun (n,_) => env.lookup n) | continue
+      if let some lifted := equations? args values then pending := (caller,lifted) :: pending
+    return (pending,(seen,false))
+  return result.2
 
 structure DispatchQuery (α : Type) where
   params : String → List String
@@ -116,42 +125,52 @@ private def frontier (methods : MethodLookup) (root : ProcInstance)
 
 private inductive Task where
   | body (target : ProcInstance)
+  | select (site : ProcInstance)
   | lift (work : Frontier)
+  | override (work : Frontier) (owner : String) (site : ProcInstance) (types : List Ty)
 
 /-- Pull each request back through ordinary callers separately. Enter an
     actual selection as soon as it reaches the root, before expanding the
     remaining requests. One refusal or native storage witness suffices. -/
 def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : DispatchQuery α) :
     Result (Option α) := do
-  let start : Std.HashSet ProcInstance × Option α := ({},none)
-  let result ← Analysis.Worklist.run [Task.body root] start fun task rest (seen,_) => do
+  let start : Std.HashSet ProcInstance × Result (Option α) := ({},.ok none)
+  let result ← Analysis.Worklist.run [Task.body root] start fun task rest state => do
+    let (seen,pendingResult) := state
     match task with
+    | .select site =>
+      -- An unavailable binding leaves this path open. A known refusal
+      -- on another path is decisive regardless of visitation order.
+      match query.select site with
+      | .error e => return (rest,(seen,.error e))
+      | .ok none => return (rest,state)
+      | .ok (some target) => return (.body target :: rest,state)
     | .body target =>
-      if seen.contains target then return (rest,(seen,none))
-      if let some hit := query.witness target then return ([],(seen,some hit))
+      if seen.contains target then return (rest,state)
+      if let some hit := query.witness target then return ([],(seen,.ok (some hit)))
       match ← frontier methods target query with
-      | .inl hit => return ([],(seen,some hit))
-      | .inr work => return (.lift work :: rest,(seen.insert target,none))
+      | .inl hit => return ([],(seen,.ok (some hit)))
+      | .inr work => return (.lift work :: rest,(seen.insert target,pendingResult))
+    | .override work owner site types =>
+      if ← work.canSelect owner site.types types then
+        return (.select {site with types} :: rest,state)
+      return (rest,state)
     | .lift work =>
-      let request@(owner,site) :: more := work.pending | return (rest,(seen,none))
+      let request@(owner,site) :: more := work.pending | return (rest,state)
       if work.seen.contains request then
-        return (.lift {work with pending := more} :: rest,(seen,none))
+        return (.lift {work with pending := more} :: rest,state)
       let overrides := (methods.lookup site.name).filter fun b =>
         b.hasDefault && !site.types.all TypeGrowth.isGround && query.safeDefault site.name
       if let some row := overrides then
         let mut tasks := Task.lift {work with pending := more, seen := work.seen.insert request} :: rest
         for (ts,_) in row.targets do
-          let exact := {site with types := ts}
-          if query.needed exact && work.canSelect owner site.types ts then
-            if let some target ← query.select exact then tasks := .body target :: tasks
-        return (tasks,(seen,none))
+          if query.needed {site with types := ts} then tasks := .override work owner site ts :: tasks
+        return (tasks,state)
       let callers := work.callers[owner]?.getD []
       let pending := callers.foldl (fun xs (name,env) => (name,site.subst env) :: xs) more
       let resume := Task.lift {work with pending, seen := work.seen.insert request} :: rest
-      if owner == work.root then
-        if let some target ← query.select (site.subst work.inputs) then
-          return (.body target :: resume,(seen,none))
-      return (resume,(seen,none))
-  return result.2
+      if owner == work.root then return (.select (site.subst work.inputs) :: resume,state)
+      return (resume,state)
+  result.2
 
 end Vive.Core.CallPolicy

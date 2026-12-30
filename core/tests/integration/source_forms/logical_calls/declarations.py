@@ -1279,6 +1279,23 @@ end
             else:
                 self.assert_rejected([VIVE, "check", self.source], "isolated call")
 
+        # A forwarding helper need not be the owner of the recursion.
+        params = "A,B,C,D,E,F,G,H,I,J,K,L"
+        indirect = program.replace("return wide", "return bridge").replace(
+            "fn step", f"fn bridge<{params}>():word => wide<{params}>()\nfn step")
+        indirect = indirect.replace("caller in out?", "caller in n:word out?").replace("set out 1", "set out 1\n  drop n")
+        indirect = indirect.replace("call relay<{args}> out ?", "call.isolated step<{args}> n out ?")
+        impossible = args.replace("i8", "word")
+        for extra in ("", f"bind wide<{args}> external\n"):
+            code = indirect.format(args=args, key=impossible) + extra
+            self.source.write_text(code)
+            result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+            if extra:
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("isolated call", result.stderr)
+            else:
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_permit_reuses_plain_transfers_but_keeps_dispatch_and_resource_identity(self):
         program = """extern c threadsafe fn tick(id:word) -> value:word = tick_word effect sync@id
 method pick<P>(out?:word) ok = out err =
