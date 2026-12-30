@@ -336,6 +336,22 @@ private def OperandContext.storedType (e : Expr) (v : OperandType) : m OperandTy
     return fixedType ty
   return fixedType (← lookup e)
 
+/-- A detached range operand has a lexical receiver but no written child
+    to query. Resolve its selectors just as in the ordinary field reader.
+    Nominal fields take precedence over built-in properties. -/
+private def OperandContext.projectedField? (owner : String) (field : Token) : Option String :=
+  h.calls.byteFieldType? owner field <|> (h.shapes.projectField owner field.text).toOption <|> do
+    if field.text == "tag" && (h.shapes.variant? owner).isSome then return "word"
+    if (EncodingPart.ofName? field.text).isSome &&
+        (h.shapes.scalarOperand? h.calls.storageType? owner).isSome then return "word"
+    guard (Callables.byteMeasure (← h.calls.storageType? owner) field.text)
+    return "word"
+
+private def OperandContext.detachedType? (e : Expr) : Option String :=
+  h.declared e <|> do
+    let .field parent key := e | none
+    h.projectedField? (← h.declared parent) key
+
 private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expected : Option String)
     (input : Option String → {x // x ∈ args} → m OperandType) : m OperandType := do
   let input := if expected.any openFields then fun ctx x => do
@@ -387,7 +403,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
   for (f,e,source) in slots do
     let some decl := f.type.filter (needsTypeArgument c.typeParams) | continue
     let item ← if let some x := source then input (h.calls.receiving? c f out e expected) x
-      else pure ⟨h.declared e,(literalSign? e).elim .typed (fun b => if b then .signed else .digits)⟩
+      else pure ⟨h.detachedType? e,(literalSign? e).elim .typed (fun b => if b then .signed else .digits)⟩
     if let some t := item.spelling? then provided := provided.push (f,h.readInputType c f t)
     unless kind matches .typed do
       if f.type == out.type || params.contains decl || (h.calls.formalType? c decl).any
@@ -462,10 +478,7 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
     let owner := v.spelling? <|> do
       guard (Core.ByteLiterals.quoted (← parent.bareName?).text)
       return "bytes"
-    let ty := owner.bind fun t =>
-      h.calls.byteFieldType? t field <|> (h.shapes.project t [field.text]).toOption <|> do
-        guard (Callables.byteMeasure (← h.calls.storageType? t) field.text)
-        return "word"
+    let ty := owner.bind (h.projectedField? · field)
     return ⟨ty.filter (!openFields ·),.typed⟩
   | e@(.unary op x) => do
     if negativeAtom e then return unknown .signed
@@ -528,7 +541,22 @@ def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List 
 
 private abbrev Producer := TypeNet.Build TypeNet.Key
 
-private def OperandContext.netFields (arm : String) (args : List (Expr × Option TypeNet.Key)) (discarded : Bool) :
+private inductive Access (m : Type → Type) where
+  | hold | value | borrow | window | selected
+  | discard (takesFloat : Expr → m Bool)
+
+private def Access.peels (mode : Access m) (elem : Core.Ty) :=
+  -- The worker projection compares referents for both stored loans
+  -- and calls. Ordinary choice inference still checks loan identity.
+  (mode matches .borrow | .window | .discard _) ||
+    ((mode matches .value | .selected) && scalarRead elem)
+
+private def Access.supplied (mode : Access m) (ty : Core.Ty) :=
+  match ty with
+  | .ref elem => if mode.peels elem then elem else ty
+  | _ => ty
+
+private def OperandContext.netFields (arm : String) (args : List (Expr × Option TypeNet.Key)) (read : Access m) :
     TypeNet.FieldMap := fun name => do
   let shape ← h.shapes.lookup? name
   let tag := if arm.isEmpty then none else some arm
@@ -538,18 +566,17 @@ private def OperandContext.netFields (arm : String) (args : List (Expr × Option
   -- An anonymous constructor can receive its entire nominal identity
   -- from another arm, including the widths of non-generic fields.
   let relevant := slots.filter fun (f,_,src) =>
-    (discarded && src.isSome) || f.type.any (needsTypeArgument proc.typeParams)
+    ((read matches .discard _) && src.isSome) || f.type.any (needsTypeArgument proc.typeParams)
   let row : List (Core.Ty × TypeNet.FieldValue) ← relevant.mapM fun (f,value,src) => do
     let formal ← f.type.bind (h.calls.formalType? proc)
     if let .unary {text := "..", ..} arg := value then
       if (literalSign? arg).isSome || (arg matches .boolean .. | .name ..) then
         return (formal,.again (← src))
-      if let some ty := h.declaredStorage? arg then return (formal,.value ty)
+      if let some ty := (h.detachedType? arg).bind h.calls.storageType? then
+        return (formal,.value (read.supplied ty))
     if let some key := src then return (formal,.input key)
-    let ty ← h.declared value <|> (do
-      let .field p fld := value | none
-      (h.shapes.project (← h.declared p) [fld.text]).toOption)
-    return (formal,.value (← h.calls.storageType? ty))
+    let ty ← (h.detachedType? value).bind h.calls.storageType?
+    return (formal,.value (read.supplied ty))
   return (shape.parameters,row)
 
 private def bindInputs (c : Callable) (row : List (Core.Ty × Producer)) :
@@ -562,21 +589,8 @@ private def bindInputs (c : Callable) (row : List (Core.Ty × Producer)) :
     TypeNet.argument bindings formal (← value)
   return bindings
 
-private inductive Access (m : Type → Type) where
-  | hold | value | borrow | window | selected
-  | discard (takesFloat : Expr → m Bool)
-
-private def Access.peels (mode : Access m) (elem : Core.Ty) :=
-  -- The worker projection compares referents for both stored loans
-  -- and calls. Ordinary choice inference still checks loan identity.
-  (mode matches .borrow | .window | .discard _) ||
-    ((mode matches .value | .selected) && (elem.isScalar || (elem matches .var _)))
-
 private def suppliedType (read : Access m) (ty : Core.Ty) : Producer :=
-  let t := match ty with
-    | .ref elem => if read.peels elem then elem else ty
-    | _ => ty
-  TypeNet.scalar t
+  TypeNet.scalar (read.supplied ty)
 
 private def OperandContext.netFixed (read : Access m) (t : OperandType) : Option Producer := do
   if let some raw := t.spelling? then
@@ -678,12 +692,13 @@ private def OperandContext.networkCall (read : Access m) (e : Expr) (t : Token) 
     return output
   if !fp && !array && t.text != "." && t.isIntrinsic then
     return h.netFixed read (← h.storedType e (← h.inspect none e))
+  let fieldRead := if read matches .discard _ then read else Access.value
   let mut fields : List (Option Producer) := []
   for x in args.attach do
     if operandRange? x.val matches some .scope | some (.fields _) then
       fields := none :: fields
     else
-      let some build ← child x (if read matches .discard _ then read else .value) | return none
+      let some build ← child x fieldRead | return none
       fields := some build :: fields
   -- A floating conversion supplies precision only to an open floating
   -- expression. Use the same payload test as both execution readers.
@@ -700,7 +715,7 @@ private def OperandContext.networkCall (read : Access m) (e : Expr) (t : Token) 
       return ← TypeNet.term (Std.HashMap.ofList [("",item)]) (.array args.length (.var ""))
     let arm := if t.text.front == '.' then t.text.drop 1 else t.operandName.text
     let discarded := read matches .discard _
-    let out ← TypeNet.construct arm ids (fun inputs => h.netFields arm (args.zip inputs) discarded)
+    let out ← TypeNet.construct arm ids (fun inputs => h.netFields arm (args.zip inputs) fieldRead)
     if discarded && arm.isEmpty then
       if let [some payload] := ids then TypeNet.observeConversion out payload takesFloat
     return out

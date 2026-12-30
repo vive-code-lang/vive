@@ -922,6 +922,37 @@ pub fn caller(k:word):word
                         assert [observe(fn, k) for k in (0, 1)] == [(64,), (0,)]
                         self.check_framed("sourceProgram")
 
+    def test_discarded_detached_fields_read_the_selected_value(self):
+        source = """record Twin<T> a:T b:T derive copy forget
+fn pass<T:integer>(edit fee:word,x:T):T
+  fee = T.bit_width
+  return x
+fragment Pick(place k, place fee, {role} b, place other)
+  _ := match k == 0
+{arms}
+pub fn caller(k:word):word
+  fee := 0
+  {seed}
+  b := u8(7)
+  other := Twin({peer}(2),{peer}(3))
+  expand Pick(k,fee,{value},other)
+  return fee
+"""
+        for seed, role, value in (
+                ("x := word(1)\n  seed := &x", "place", "seed"),
+                ('seed:bytes := "AB"', "syntax", "seed.len"),
+                ('seed:bytes := "AB"', "syntax", "seed.u16le.stride"),
+                ("seed := u8(2)", "syntax", "seed.bits")):
+            for arg in ("..", "b"):
+                for order in (1, -1):
+                    arms = [f"    true => .(pass(edit fee,1), {arg})", "    false => other"]
+                    inputs = dict(arms="\n".join(arms[::order]), seed=seed, role=role, value=value)
+                    fn = self.export(source.format(**inputs, peer="word"), [WORD], outputs=1)
+                    assert [observe(fn, k) for k in (0, 1)] == [(64,), (0,)]
+                    self.check_framed("sourceProgram")
+                    self.source.write_text(source.format(**inputs, peer="u8"))
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+
     def test_discarded_forwards_use_the_selected_case_default(self):
         source = """variant Box<T> = Empty | Full item:T bonus:word=7 derive copy forget
 fn rate<T:integer>(edit fee:word,x:T):T
