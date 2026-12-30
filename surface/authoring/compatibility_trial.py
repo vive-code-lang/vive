@@ -241,19 +241,27 @@ pub fn main(k:word):word
 
     for kind, method, peer, fee, revised in [
             ('narrow', 'rate', 'u16(7)', 17, refused), ('wide', 'rate', 'word(7)', 65, refused),
-            ('fixed', 'rate<u16>', 'word(7)', 17, None)]:
+            ('fixed', 'rate<u16>', 'word(7)', 17, None),
+            ('child-narrow', 'row.rate', 'u16(7)', 19, refused),
+            ('child-wide', 'row.rate', 'word(7)', 67, refused),
+            ('child-fixed', 'row.rate<u16>', 'word(7)', 19, None)]:
+        receiver = 'cover' if method.startswith('row.') else 'item'
         yield f'captured:{kind}', f'''record Row n:word derive copy forget
+record Box row:Row derive copy forget
+record Cover inner(row):Box derive copy forget
 fn Row_rate<T:integer>(self:&Row,edit fee:word):T
   fee = T.bit_width +% self.n
   return T(0)
 pub fn main(k:word):word
   fee := 0
   rows := [Row(1),Row(2)]
+  covers := [Cover(Box(Row(3))),Cover(Box(Row(4)))]
   index := 0
   place item = rows[index]
+  place cover = covers[index]
   index = 1
   _ := match k == 0
-    true => item.{method}(edit fee)
+    true => {receiver}.{method}(edit fee)
     false => {peer}
   return fee
 ''', ['0'], fee, revised
