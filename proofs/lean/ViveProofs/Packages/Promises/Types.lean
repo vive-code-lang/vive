@@ -92,7 +92,8 @@ def Entails (old : List Need) : Need → Prop
   | .loan k gs => ∀ checks plain, AllowedLoans old checks plain → Need.applies gs checks → k.elim False plain
   | .limit n => Integer.Entails (old.filterMap Need.limit?) n
   | .property k t gs => ∃ p hs, .property p t hs ∈ old ∧ Need.provides p k ∧ hs ⊆ gs
-  | .binding call gs => ∃ hs, .binding call hs ∈ old ∧ hs ⊆ gs
+  | .binding call gs => ∃ prior hs, .binding prior hs ∈ old ∧ hs ⊆ gs ∧
+      Need.bindingForms prior hs ⊆ Need.bindingForms call gs
 
 private theorem applies_trans (pre : Need.applies scope roles) (hit : Need.applies roles checks) :
     Need.applies scope checks := by
@@ -178,10 +179,10 @@ private theorem covered_iff : Need.covered old need ↔ Entails old need := by
       cases a with
       | limit _ | loan _ _ | property _ _ _ => contradiction
       | binding prior hs =>
-        simp only [Bool.and_eq_true,beq_iff_eq,List.all_eq_true,List.contains_iff_mem] at ok
-        exact ⟨hs,ok.1 ▸ ha,ok.2⟩
-    · rintro ⟨hs,m,scope⟩
-      exact ⟨.binding call hs,m,by simpa [List.all_eq_true] using scope⟩
+        simp only [Bool.and_eq_true,List.all_eq_true,List.contains_iff_mem] at ok
+        exact ⟨prior,hs,ha,ok.1,ok.2⟩
+    · rintro ⟨prior,hs,m,scope,forms⟩
+      exact ⟨.binding prior hs,m,by simpa [List.all_eq_true] using And.intro scope forms⟩
   | property k t gs =>
     simp only [Need.covered,List.any_eq_true,Entails]
     constructor
@@ -199,7 +200,7 @@ theorem member (h : n ∈ old) : Entails old n := by
   | loan k gs => exact fun _ _ valid hit => valid.required k gs h hit
   | limit n => exact Integer.member (List.mem_filterMap.mpr ⟨_,h,rfl⟩)
   | property k t gs => exact ⟨k,gs,h,by simp [Need.provides],fun _ h => h⟩
-  | binding call gs => exact ⟨gs,h,fun _ h => h⟩
+  | binding call gs => exact ⟨call,gs,h,fun _ h => h,fun _ h => h⟩
 
 theorem checked : Need.check old cur msg = .ok () ↔ ∀ n ∈ cur, Entails old n := by
   unfold Need.check
@@ -227,9 +228,9 @@ theorem Entails.trans (a : ∀ n ∈ mid, Entails old n) (b : Entails mid need) 
     cases x <;> simp_all [Need.limit?,Entails]
     exact a _ hx
   | binding call gs =>
-    obtain ⟨scope,hq,conds⟩ := b
-    obtain ⟨prior,hp,pre⟩ := a _ hq
-    exact ⟨prior,hp,fun _ h => conds (pre h)⟩
+    obtain ⟨q,scope,hq,conds,forms⟩ := b
+    obtain ⟨p,prior,hp,pre,oldForms⟩ := a _ hq
+    exact ⟨p,prior,hp,fun _ h => conds (pre h),fun _ h => forms (oldForms h)⟩
   | property k t gs =>
     obtain ⟨q,scope,hq,kind,conds⟩ := b
     obtain ⟨p,prior,hp,impl,pre⟩ := a _ hq

@@ -2151,8 +2151,13 @@ fn inner<R,A,B>(k:word):word
 """
     ground = nested.replace("if n == 0", "if n == 1").replace(
         "return rotate<R,A,B>(n - 1)", "return rotate<Plain,word,word>(1)") + "bind pick<Plain,word,word> exact\n"
+    direct = nested.replace("return helper<R,A,B>(n)", "return pick<R,A,B>() +% helper<R,A,B>(n)")
+    acyclic = source.replace("  if n == 0", "  if n == 1 return leaf<R,A,B>()\n  if n == 0")
+    acyclic += "fn leaf<R,A,B>():word => 7\n"
     cases = [
         (source, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
+        (direct, "if n == 0 return pick<R,A,B>", "if n == 0 return pick<R,B,A>", 21),
+        (acyclic, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
         (ground, "return pick<R,A,B>", "return pick<R,B,A>", 7),
         (indirect, "=> rotate<R,A,B>", "=> rotate<R,B,A>", 7),
         (both, "=> rotate<R,A,B>", "=> rotate<R,B,A>", 14),
@@ -2183,7 +2188,18 @@ fn inner<R,A,B>(k:word):word
             equivalent = equivalent.replace(" => rotate<R,A,B>(k)",
                                              "\n  if k == 0 return pick<R,A,B>()\n  return rotate<R,A,B>(k)")
         swapped = initial.replace(edge, replacement_edge)
-        replacements = [(equivalent, 18 if initial == both else 9)]
+        replacements = [(equivalent, answer // 7 * 9)]
+        if initial == indirect:
+            # Moving the base case into the helper (not just copying
+            # it) leaves a single call in the same entry coordinates.
+            replacements.append((nested, 7))
+        if initial == direct:
+            replacements.append((nested, 7))
+        if initial == source:
+            extracted = source.replace("return pick<R,A,B>()", "return base<R,A,B>()")
+            replacements.append((extracted + "fn base<R,A,B>():word => pick<R,A,B>()\n", 7))
+        if initial == acyclic:
+            replacements.append((acyclic.replace("leaf<R,A,B>():word => 7", "leaf<R,A,B>():word => pick<R,A,B>()"), 7))
         if initial == both:
             # Removing a route must not change the names of the formals
             # on the remaining edge. Keep the two calls, then drop one.

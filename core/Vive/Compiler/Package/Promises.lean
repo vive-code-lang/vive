@@ -5,7 +5,7 @@ import Vive.Compiler.Package.Codec.Provider
 import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Promises.Frame
 import Vive.Core.Declarations.Names
-import Vive.Core.Requirements.Predicate
+import Vive.Core.Requirements.Graph
 import Vive.Surface.Package.Signature
 
 /-! Export commitments refer to admission facts. Locations, private locals,
@@ -137,7 +137,7 @@ private structure BindingBody where
   calls : List Core.ProcInstance := []
 
 private def bindingBody (workers : Std.HashMap String Member) (m : Member)
-    (witness : Core.Requirements.Use) : BindingBody := Id.run do
+    (recursive : String → String → Bool) (witness : Core.Requirements.Use) : BindingBody := Id.run do
   let self := Core.ProcInstance.mk m.signature.name (m.signature.params.map Core.Ty.var)
   let mut body : BindingBody := {}
   for duty in m.requirements do
@@ -148,6 +148,9 @@ private def bindingBody (workers : Std.HashMap String Member) (m : Member)
     body := {body with demands := duty :: body.demands}
   if let some types := m.callTypes? then
     for name in m.calls, args in types do
+      -- Acyclic callers already carry the callee's actual obligations.
+      -- Only an edge inside the group was replaced by a compact self-duty.
+      unless recursive self.name name do continue
       let some target := workers[name]? | continue
       -- A ground return to the entry needs no self-duty in the helper.
       -- Its own open method calls still constrain the incoming tuple.
@@ -158,11 +161,11 @@ private def bindingBody (workers : Std.HashMap String Member) (m : Member)
       body := ⟨link :: body.demands,next :: body.calls⟩
   return body
 
-/-- Keep rules in stable worker-local coordinates even when a replacement
-    removes all but one path. A unique incoming tuple is useful only for
-    eliminating duties already imposed by the public entry. Each worker
-    can lose that uniqueness at most once. -/
-private def recursiveBindings (workers : Std.HashMap String Member) (uses : List Core.Requirements.Use) :
+/-- Keep stable local coordinates when a route disappears. A worker
+    reached with just one tuple can also be interpreted in the entry's
+    coordinates. Each worker can lose that uniqueness at most once. -/
+private def recursiveBindings (workers : Std.HashMap String Member)
+    (recursive : Thunk (String → String → Bool)) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
   let mut pending := uses.filterMap fun u => do
     let .binding app := u.goal | none
@@ -178,35 +181,31 @@ private def recursiveBindings (workers : Std.HashMap String Member) (uses : List
       | some (body,known) =>
         if known.isNone || known == incoming then continue
         pure (body,none)
-      | none => pure (bindingBody workers worker witness,incoming)
+      | none => pure (bindingBody workers worker recursive.get witness,incoming)
     bodies := bodies.insert name (body,actual)
     let env := actual.map (worker.signature.params.zip ·)
     for call in body.calls do
       pending := (call.name,env.map (fun bs => (call.subst bs).types),witness) :: pending
-  let required := Std.HashSet.ofList (uses.filterMap fun u => do
-    let .binding call := u.goal | none
-    guard u.selectedBodies.isEmpty
-    return call)
   let mut rows := []
   for (name,body,actual) in bodies do
     let some worker := workers[name]? | continue
     let params := worker.signature.params
-    let types := params.zipIdx.map fun (_,i) => Core.Ty.var s!"{name}#{i}"
-    let scope := Core.ProcInstance.mk name types
-    let env := params.zip types
-    let known := actual.map (params.zip ·)
+    let scope := bindingScope name params.length
+    let guards := scope :: actual.toList.map (Core.ProcInstance.mk name)
+    let env := params.zip scope.types
     for duty in body.demands do
-      if let .binding call := duty.goal then
-        if known.any (fun bs => required.contains (call.subst bs)) then continue
       let projected := duty.subst env
-      rows := {projected with selectedBodies := scope :: projected.selectedBodies} :: rows
+      rows := {projected with selectedBodies := guards ++ projected.selectedBodies} :: rows
   return rows
+
+def bindingGroups (members : List Member) :=
+  Core.deferredIndex fun _ => Core.Requirements.recursiveEdges members (·.signature.name) (·.calls)
 
 /-- Pin the authored target even if a new declaration renumbers its worker. -/
 def sourceRequirements (workers : Std.HashMap String Member)
     (children : Std.HashMap String (Core.Proc × Core.ExclusiveSlices.Prefix))
-    (uses : List Core.Requirements.Use) :=
-  let extra := recursiveBindings workers uses
+    (groups : Thunk (String → String → Bool)) (uses : List Core.Requirements.Use) :=
+  let extra := recursiveBindings workers groups uses
   let uses := if extra.isEmpty then uses else extra ++ uses
   if children.isEmpty then uses else
     let frame := fun n => (children[n]?).map Prod.snd
@@ -221,10 +220,11 @@ def publish (identity : String) (modules : List Surface.Package.Interface)
   let workers := Analysis.toMap exposed fun m => (m.signature.name,m)
   let headers := shapes frames slots
   let children := childFrames slices members
+  let groups := bindingGroups exposed
   let find : String → String → Option Published := fun label symbol => do
     let m ← workers[symbol]?
     guard (!m.signature.isPrivate)
-    return ⟨label,{m with requirements := sourceRequirements workers children m.requirements},headers[symbol]?⟩
+    return ⟨label,{m with requirements := sourceRequirements workers children groups m.requirements},headers[symbol]?⟩
   ((Surface.Package.exportedNames identity modules).filterMap fun e => find e.name e.symbol, find)
 
 def add (wanted : String → Bool) (result : Json) (m : Published) : Result Json := do

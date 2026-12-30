@@ -50,6 +50,12 @@ def guarded (goal : Json) (defaults : List ProcInstance) : Json :=
   if defaults.isEmpty then goal
   else Json.mkObj [("goal",goal),("when",unique (defaults.map toJson))]
 
+private def localParams (name : String) (arity : Nat) :=
+  (List.range arity).map fun i => s!"{name}#{i}"
+
+def bindingScope (name : String) (arity : Nat) : ProcInstance :=
+  ⟨name,(localParams name arity).map Ty.var⟩
+
 def bindingGoal (call : ProcInstance) : Json :=
   Json.mkObj [("binding",Json.mkObj [("method",toJson call.name),("types",toJson call.types)])]
 
@@ -104,6 +110,18 @@ def provides (prior next : Requirements.Property) : Bool :=
 def applies (prior next : Option (List ReadTrigger)) : Bool :=
   prior.all fun scope => next.any fun roles => scope.all roles.contains
 
+/-- A rule with both a local binder and its unique application names the
+    same method in two coordinate systems. A pin can establish it in
+    either one. With multiple incoming tuples only the local form holds. -/
+def bindingForms (call : ProcInstance) (guards : List ProcInstance) : List ProcInstance := Id.run do
+  let [a,b] := guards | return [call]
+  unless a.name == b.name && a.types.length == b.types.length do return [call]
+  let names := localParams a.name a.types.length
+  let formals := names.map Ty.var
+  if a.types == formals then return [call,call.subst (names.zip b.types)]
+  if b.types == formals then return [call,call.subst (names.zip a.types)]
+  return [call]
+
 def covered (old : List Need) : Need → Bool
   | .loan k gs =>
     -- A scalar or a prior loan requires plain storage. If the new checks
@@ -116,7 +134,8 @@ def covered (old : List Need) : Need → Bool
         | _ => false
   | .limit n => IntegerNeed.covered (old.filterMap limit?) n
   | .binding call gs => old.any fun
-    | .binding prior hs => prior == call && hs.all gs.contains
+    | .binding prior hs => hs.all gs.contains &&
+        (bindingForms prior hs).all (bindingForms call gs).contains
     | _ => false
   | .property k t gs => old.any fun
     | .property p u hs => t == u && provides p k && hs.all gs.contains
