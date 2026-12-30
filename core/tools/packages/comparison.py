@@ -1,6 +1,6 @@
 """Compare checked public procedures and their callers in two package trees."""
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 from pathlib import Path
@@ -60,7 +60,7 @@ def _dispatch_rows(project, nodes):
     return rows
 
 
-def snapshot(root, features, binary, compiler, work, *, explain_calls=False, explain_steps=False):
+def snapshot(root, features, binary, compiler, work, *, explain_calls=False, explain_steps=False, reviewer=None):
     with checked_package(root, features, binary, compiler, work) as (session, project, inputs, receipts):
         packages = project.packages
         package = packages[-1]
@@ -70,7 +70,8 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
         names = public_names(package.identity, images.header(package).get('logical', {}), 'core')
         # Effects and call edges use the checked worker, even for an aliased slice.
         exports = {label: principals.get(name, name) for label, name in names}
-        cleanup = CleanupCalls(project, roots)
+        reader = replace(session, compiler=reviewer) if reviewer else session
+        cleanup = CleanupCalls(project, roots, reader.query)
         nodes = images.call_nodes(packages, project.call_index, roots | cleanup.direct.keys())
         layouts = WorkerLayouts(project, nodes)
         dispatch = _dispatch_rows(project, nodes)

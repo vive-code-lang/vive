@@ -89,20 +89,8 @@ def _client_policy(sig):
                    for kind, param in sig['bounds'])
 
 
-def _body_bounds(member):
-    """Check properties where they arise, after selecting the body.
-
-    A forwarded summary may look unconditional before a client adds
-    the first override. Follow the call instead of imposing the supplier's
-    default on every caller, including through ordinary relays.
-    """
-    for use in member['requirements']:
-        if 'direct' in use['origin'] and not use['selectedBodies'] and (prop := use['goal'].get('property')):
-            yield prop['kind'], prop['type']['var']['name']
-
-
 class _Search:
-    def __init__(self, headers, index, records, hooks, members, storage, parents):
+    def __init__(self, headers, index, records, hooks, members, storage, parents, facts):
         self.records, self.hooks = records, hooks
         self.members, self.storage = members, storage
         self.parents = parents
@@ -130,15 +118,16 @@ class _Search:
                 for child in children:
                     reverse[child].add(name)
         self.needed = selected_workers(reverse, storage)
-        self.properties = {}
-        for name, member in members.items():
-            declared = member['signature']['bounds']
-            required = set(_body_bounds(member))
-            required.update((kind, param) for kind, param in declared)
-            if required:
-                self.properties[name] = required
+        # A summary keeps just one witness for a property. It may come
+        # from a replaceable callee even when the caller needs it too.
+        self.properties = dict(facts['properties'])
+        self.faults = set(facts['faults'])
+        self.risky = selected_workers(reverse, self.faults) if facts['held'] else set()
+        self.held = {(name, i): ts for name, i, ts in facts['held'] if members[name]['calls'][i] in self.risky}
         self.dispatch = selected_workers(reverse, self.methods)
         self.active = self.needed | self.dispatch | selected_workers(reverse, self.properties)
+        if self.held:
+            self.active.update(self.risky)
         self.bodies = {}
         self.receivers = self.policy_inputs(reverse)
 
@@ -187,8 +176,12 @@ class _Search:
         names, masks = [root], []
         incoming = defaultdict(list)
 
-        def add(key, target, mode, args):
+        def add(key, target, mode, args, held=()):
             observation = mode.observation if isinstance(mode, _Projection) else mode
+            if mode == 'call' and target in self.risky:
+                observation = 'fault'
+            if observation == 'fault':
+                args += held
             mask = _Projection(observation, tuple(sorted(v.value for v in variables(args))), key[1])
             views = building[key]
             if mask not in views:
@@ -205,6 +198,8 @@ class _Search:
             member = self.members[name]
             sig = member['signature']
             scope = {p: self.budget.node('var', i) for i, p in enumerate(sig['params'])}
+            if self.held and name in self.faults:
+                add(key, name, 'fault', ())
             properties = self.properties.get(name, ())
             numeric = {scope[param].value for kind, param in properties if kind in ('integer', 'floating')}
             for kind, param in properties:
@@ -225,30 +220,31 @@ class _Search:
                 if child not in self.active:
                     continue
                 args = self.budget.operands(sites[i], scope) if i < len(sites) else ()
+                held = self.budget.operands(self.held.get((name, i), ()), scope)
                 if self.methods.get(child) or not any(t.open for t in args):
-                    add(key, child, 'call', args)
+                    add(key, child, 'call', args, held)
                     continue
                 known = frozenset(j for j in self.receivers.get(child, ())
                                   if args[j].kind != 'var' or args[j].value in fixed or args[j].value in numeric)
                 if child in self.methods and 0 not in known:
-                    add(key, child, 'call', args)
+                    add(key, child, 'call', args, held)
                     continue
                 # Without registrations a fixed receiver must execute
                 # the default. Project it just like an ordinary helper.
                 callee = child, known
                 if callee in self.bodies:
                     for mask in self.bodies[callee]:
-                        add(key, child, mask, tuple(args[j] for j in mask.inputs))
+                        add(key, child, mask, tuple(args[j] for j in mask.inputs), held)
                 else:
-                    self.budget.reserve(1 + len(args))
-                    incoming[callee].append((key, args))
+                    self.budget.reserve(1 + len(args) + len(held))
+                    incoming[callee].append((key, args, held))
                     if callee not in building:
                         building[callee] = {}
                         names.append(callee)
 
         for callee, mask in masks:
-            for key, args in incoming[callee]:
-                add(key, callee[0], mask, tuple(args[j] for j in mask.inputs))
+            for key, args, held in incoming[callee]:
+                add(key, callee[0], mask, tuple(args[j] for j in mask.inputs), held)
         self.bodies.update(building)
         return self.bodies[root]
 
@@ -295,14 +291,14 @@ class _Search:
                 return
         correlated = any(mode != 'stored' and name in self.dispatch for name, mode, _ in state.sites)
         bounds = set(state.bounds)
-        calls, observers = [], []
+        dispatch, observers = {}, []
 
         def follow(role, caller):
             # With no dispatch left, an unbound storage operand cannot acquire
             # a value. Forget renamings before visiting recursive calls, but
             # still check bounds on their original, possibly shared variables.
             _, mode, args = role
-            if (not correlated and isinstance(mode, _Projection) and mode.observation != 'bound'
+            if (not correlated and isinstance(mode, _Projection) and mode.observation not in ('bound', 'fault')
                     and any(t.open for t in args)):
                 role, = canonical((role,), (), (), self.budget)[0]
             if role not in state.sites:
@@ -329,22 +325,38 @@ class _Search:
                 continue
             if mode == 'stored':
                 observe(name, types, site)
-            elif mode == 'call' and name in self.methods:
-                sig = self.members[name]['signature']
-                scope = dict(zip(sig['params'], types))
-                bounds.update((kind, scope[param]) for kind, param in sig['bounds'])
-                calls.append(((name, mode, types), site))
             elif mode in ('body', 'call'):
-                for mask in self.body(name, types, bounds):
-                    follow((name, mask, tuple(types[i] for i in mask.inputs)), site)
+                sig = self.members[name]['signature']
+                arity = len(sig['params'])
+                actual, held = types[:arity], types[arity:]
+                if mode == 'call' and name in self.methods:
+                    # All uses of the same tuple choose the same worker.
+                    # A fault there must release every caller's residents.
+                    key = name, actual
+                    if key not in dispatch:
+                        scope = dict(zip(sig['params'], actual))
+                        bounds.update((kind, scope[param]) for kind, param in sig['bounds'])
+                        dispatch[key] = site, {}
+                    first, duties = dispatch[key]
+                    if first != site:
+                        self.parents[first].add(site)
+                    duties.update(dict.fromkeys(held))
+                else:
+                    for mask in self.body(name, actual, bounds):
+                        args = tuple(actual[i] for i in mask.inputs)
+                        follow((name, mask, args + held if mask.observation == 'fault' else args), site)
             else:
                 # This is a projected body. Keep the original variable
                 # identities until every correlated selector has been seen.
                 bindings = {self.budget.node('var', i): t for i, t in zip(mode.inputs, types)}
+                held = types[len(mode.inputs):]
                 apply = self.budget.substitute(bindings)
                 steps = self.bodies[name, mode.fixed][mode]
                 self.budget.reserve(len(steps))
                 for child, action, args in steps:
+                    if action == 'fault':
+                        bounds.update(('dispose', ty) for ty in held)
+                        continue
                     if action == 'bound':
                         bounds.add((child, apply(args[0])))
                     elif action == 'hook':
@@ -353,6 +365,13 @@ class _Search:
                         observe(name, (apply(args[0]),), site)
                     else:
                         actual = tuple(map(apply, args))
+                        if held:
+                            # Keep guard operands out of the callee's type
+                            # tuple. A recursive path can encounter one
+                            # resident repeatedly but it owes only one drop.
+                            split = (len(action.inputs) if isinstance(action, _Projection)
+                                     else len(self.members[child]['signature']['params']))
+                            actual = actual[:split] + tuple(dict.fromkeys((*actual[split:], *held)))
                         role = child, action, actual
                         if action == 'call' and not any(t.open for t in actual):
                             state.branches.append({self.enter([(role, site)])})
@@ -368,11 +387,14 @@ class _Search:
             bounds, excluded = valid
         # Claims connect a receiver to all its associated operands but
         # do not themselves select a worker or initiate another dispatch.
+        calls = [((n, 'call', args + tuple(duties)), site) for (n, args), (site, duties) in dispatch.items()]
         calls.extend(claims)
         for group in _groups(calls, observers, excluded):
-            (name, mode, types), site = group[0]
+            (name, mode, operands), site = group[0]
             if mode == 'associated':
                 continue
+            arity = len(self.members[name]['signature']['params'])
+            types, held = operands[:arity], operands[arity:]
             alternatives = set()
             state.branches.append(alternatives)
             width = 1 + sum(len(role[2]) for role, _ in group)
@@ -399,7 +421,8 @@ class _Search:
                     continue
                 tasks = [((worker, mode, tuple(map(apply, ts))), parent)
                          for (worker, mode, ts), parent in group[1:]]
-                selected = (name, 'body', args) if target is None else (target, 'call', tuple(map(apply, args)))
+                selected = ((name, 'body', args + held) if target is None else
+                            (target, 'call', tuple(map(apply, args + held))))
                 tasks.append((selected, site))
                 alternatives.add(self.enter(tasks, *valid))
 
@@ -456,7 +479,7 @@ class _Search:
 
 class CleanupCalls:
     """Keep applied paths separate from the ordinary worker-level call graph."""
-    def __init__(self, project, roots):
+    def __init__(self, project, roots, query):
         self.direct = defaultdict(set)
         self.parents = {}
         headers = [project.images.header(pkg) for pkg in project.packages]
@@ -467,7 +490,8 @@ class CleanupCalls:
         members = {m['signature']['name']: m for header in headers for m in header['members']}
         storage = {n for n, m in members.items() if 'storageTypes' in m}
         if storage:
-            search = _Search(headers, project.call_index, records, hooks, members, storage, self.parents)
+            facts = query('cleanup', project.images.admission_paths(project.packages, full=True))
+            search = _Search(headers, project.call_index, records, hooks, members, storage, self.parents, facts)
             search.run(roots, self.direct)
 
     def affected(self, changed):

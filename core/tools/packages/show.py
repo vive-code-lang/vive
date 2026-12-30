@@ -69,7 +69,7 @@ def describe(session, project, args):
     if args.callers or (args.expanded and decl["params"]):
         roots, _ = review_roots(project)
         index = project.call_index
-        cleanup = CleanupCalls(project, roots)
+        cleanup = CleanupCalls(project, roots, session.query)
         reachable = index.reachable(roots | cleanup.direct.keys())
     if args.callers:
         storage_callers = {name for name, _ in cleanup.direct.get(worker, ())}

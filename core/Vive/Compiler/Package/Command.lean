@@ -253,6 +253,39 @@ private def planRequest (input output : String) : IO SelectedPlan := do
   writeDocument output data
   return selected
 
+/-- The first diagnostic for a propagated fact does not identify every
+    body that needs it. Read each checked body before propagation, keeping
+    the live residents of a call conditional on the selected callee. -/
+private def cleanupFacts (units : List Unit) : Result Json := do
+  let program <- link units
+  let localOnly : CallRestrictions := {blocked := {}}
+  let ctx := Requirements.Context.ofProgram program localOnly none
+  let mut faults := #[]
+  let mut properties := #[]
+  let mut held := #[]
+  for q in program.procs do
+    let name := q.decl.name
+    if (← q.violation? .noFault {}).isSome then faults := faults.push name
+    if q.decl.params.isEmpty then continue
+    let sites ← q.filterMapReachable (Requirements.select ctx.procs localOnly)
+    let uses := Requirements.initialUses ctx q ++ (← Parallel.requirements program q) ++
+      sites.flatMap (fun s => s.uses q program ctx.method?) ++ (← Requirements.objectUses ctx q sites)
+    let mut bounds := #[]
+    for u in uses do
+      let .property k ty := u.goal | continue
+      let some params := k.parameters program.records ty | throw (k.refusal ty)
+      for param in params do bounds := bounds.push (k,param)
+    if !bounds.isEmpty then properties := properties.push (name,bounds.toList.eraseDups)
+    -- Site order is the order of the published reachable call operands.
+    let mut index := 0
+    for s in sites do
+      let .step (.call _ _ args _) .. := s.instruction | continue
+      let residents := (s.held q args).flatMap (Requirements.guardedResidents program.records)
+      if !residents.isEmpty then
+        held := held.push (Json.arr #[toJson name,toJson index,toJson residents.eraseDups])
+      index := index + 1
+  return Json.mkObj [("properties",toJson properties),("faults",toJson faults),("held",toJson held)]
+
 private def run (mode input output : String) (previous : Option SelectedPlan := none) : IO PUnit := do
   let data ← match mode with
     | "admit" => admitRequest input output
@@ -280,6 +313,9 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let source :: imports := paths | throw (IO.userError "missing package for summary refresh")
       let units ← imports.mapM readImage
       pure <| toJson (← IO.ofExcept (refresh (← readImage source) units))
+    | "cleanup" => do
+      let paths : List String ← read input
+      IO.ofExcept (cleanupFacts (← paths.mapM readImage))
     | "declarations" => do
       let paths : List String ← read input
       let units ← paths.mapM readImage
@@ -369,7 +405,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|discover|signature|contract|source-contract|refresh|declarations|run|data-reads|data|inspect|inspect-edits|plan|loops|emit|emit-many REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|discover|signature|contract|source-contract|refresh|cleanup|declarations|run|data-reads|data|inspect|inspect-edits|plan|loops|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

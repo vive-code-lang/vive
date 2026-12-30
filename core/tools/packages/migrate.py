@@ -28,10 +28,10 @@ def read_document(path):
         return json.loads(stream.read().decode('utf-8'), object_pairs_hook=unique_fields)
 
 
-def checked(root, binary, work):
+def checked(root, binary, work, *, reviewer=None):
     work.mkdir()
     with package_compiler(binary) as compiler:
-        return snapshot(root, (), binary, compiler, work, explain_calls=True, explain_steps=True)
+        return snapshot(root, (), binary, compiler, work, explain_calls=True, explain_steps=True, reviewer=reviewer)
 
 
 def quote_mode(error, tree, root, sources, spans):
@@ -70,7 +70,10 @@ def migrate(args, binary, work):
     revision = sdk / 'revision'
     if revision.read_text().strip() != BASELINE:
         raise ValueError(f'expected the draft.522 SDK at {BASELINE}')
-    before = checked(root, previous, work / 'old')
+    # Admission and public contracts belong to the selected revision.
+    # Use the same checked-frame reader on both sides of the migration.
+    with package_compiler(binary) as reviewer:
+        before = checked(root, previous, work / 'old', reviewer=reviewer)
     sources, inputs = set(), set(map(Path, before.inputs))
     for pkg, row in before.receipts:
         files = set(map(Path, row['files']))

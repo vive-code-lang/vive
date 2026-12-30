@@ -693,7 +693,11 @@ pub fn blocked<P>(p:&P):word
   ref.hash(h, p)
   return h +% choose<P,Spare,word>()
 pub fn indirect<P>(p:&P):word => choose<P,Spare,word>() +% key<P>(p)
-''', 'Ticket, fee, price, first, second, blocked, indirect', ['reserve', 'choose', 'first', 'second'])
+pub fn both<R,P>(p:&P):word
+  let h:word
+  ref.hash(h, p)
+  return h +% relay<R,P>(p) +% choose<P,Spare,word>()
+''', 'Ticket, fee, price, first, second, blocked, indirect, both', ['reserve', 'choose', 'first', 'second'])
 
         client = self.work / 'client'
         client.mkdir()
@@ -715,6 +719,62 @@ fn cost(p:&Ticket):word => 1
                             subprocess.check_output([ROOT / 'vive', 'package', 'check', client, '--cache',
                                                      self.work / 'cache'], stderr=subprocess.STDOUT)
                         self.assertIn(b'does not satisfy the key bound', err.exception.output)
+
+    def test_only_selected_faults_require_disposal_of_live_residents(self):
+        # Ticket is held across both calls. Only a client-defined safe
+        # override of the first call can reach reserve with that resident.
+        policy = '''pub policy proc {name}<Q>(value?:word) ok = value err =
+  fault
+end
+'''
+        held = '''pub proc {name}<P,Q>(item:P,value?:word) ok = value err =
+  call {target} value ?
+  drop value
+  call choose<P,{stored},word> value ?
+  return ok
+end
+'''
+        self.check_open_storage('''pub resource Ticket id:word
+record Price derive copy forget
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Ticket,_,_> reserve
+''' + policy.format(name='permit') + policy.format(name='approve') + '''fn cap():word => 1
+bind approve<Price> cap
+proc relay<Q>(value?:word) ok = value err =
+  call permit<Q> value ?
+  return ok
+end
+''' + held.format(name='direct', target='permit<Q>', stored='Grain')
+    + held.format(name='via', target='relay<Q>', stored='Grain')
+    + held.format(name='installed', target='approve<Q>', stored='Grain')
+    + held.format(name='blocked', target='relay<word>', stored='Spare'),
+                                'Ticket, permit, approve, direct, via, installed, blocked',
+                                ['reserve', 'choose', 'direct', 'via', 'installed'])
+
+        client = self.work / 'client'
+        client.mkdir()
+        for dependency in ('"../new"', '{artifact="../new/shop.vpkg"}'):
+            (client / 'vive.toml').write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
+                                              f'[dependencies]\nshop={dependency}\n')
+            for call in ('direct', 'via', 'installed', 'blocked'):
+                for override in (False, True):
+                    bindings = 'bind permit<Buyer> safe\nbind approve<Buyer> safe\n' if override else ''
+                    (client / 'lib.vive').write_text(f'''import shop (Ticket, permit, approve, {call})
+record Buyer derive copy forget
+fn safe():word => 1
+{bindings}pub proc buy(item:Ticket,value?:word) ok = value err =
+  call {call}<Ticket,Buyer> item value ?
+  return ok
+end
+''')
+                    with self.subTest(dependency=dependency, call=call, override=override):
+                        outcome = subprocess.run([ROOT / 'vive', 'package', 'check', client, '--cache',
+                                                  self.work / 'cache'], text=True, capture_output=True)
+                        if override and call != 'blocked':
+                            self.assertEqual(outcome.returncode, 0, outcome.stderr)
+                        else:
+                            self.assertEqual(outcome.returncode, 1, outcome.stderr)
+                            self.assertIn('has no implicit disposer', outcome.stderr)
 
     def test_open_receiver_cannot_escape_both_float_overrides(self):
         # No floating receiver can reach the default's Grain storage.
