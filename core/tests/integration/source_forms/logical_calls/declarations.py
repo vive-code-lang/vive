@@ -1192,12 +1192,13 @@ pub fn rotate<R,A,B>(n:word):word
 """
         self.source.write_text(program)
         subprocess.run([VIVE, "check", self.source], check=True)
-        client = "pub fn caller():word => rotate<Plain,word,u8>(1)\n"
+        client = "pub fn caller(n:word):word => rotate<Plain,word,u8>(n)\n"
         self.source.write_text(program + client)
         self.assert_rejected([VIVE, "check", self.source], "no implementation for 'pick<Plain,u8,word>'")
-        self.source.write_text(program + "bind pick<Plain,u8,word> exact\n" + client)
-        result = subprocess.check_output([VIVE, "run", self.source, "caller"])
-        self.assertEqual(json.loads(result), {"status": "ok", "result": 7})
+        self.source.write_text(program + "fn swapped():word => 11\nbind pick<Plain,u8,word> swapped\n" + client)
+        for depth, expected in ((0, 7), (1, 11), (2, 7)):
+            result = subprocess.check_output([VIVE, "run", self.source, "caller", str(depth)])
+            self.assertEqual(json.loads(result), {"status": "ok", "result": expected})
 
     def test_worker_permission_projects_invariant_and_equal_dispatch_keys(self):
         program = """record Plain derive copy forget

@@ -775,13 +775,15 @@ pub fn caller(k:word):word
                     self.check_framed("sourceProgram")
 
     def test_discarded_forward_shares_nested_input_fields(self):
+        # Charge both widths on every invocation, even when the retained
+        # result is a fixed constant that does not expose its supplier.
         source = """record Pair<T,U> first:T second:U derive copy forget
 record Cell<T> data:T derive copy forget
 fn mirror<V:integer>(edit paid:word):Pair<V,Cell<V>>
-  paid = V.bit_width
+  paid +%= 100 *% V.bit_width +% V.bit_width
   return Pair(1,Cell(2))
 fn separate<V:integer,W:integer>(edit paid:word):Pair<V,Cell<W>>
-  paid = V.bit_width
+  paid +%= 100 *% V.bit_width +% W.bit_width
   return Pair(1,Cell(2))
 fn split<T,U>(row:Pair<T,U>) -> a:T b:U
   return row.first, row.second
@@ -789,20 +791,20 @@ fn fixed<T>(row:Pair<T,Cell<u8>>) -> a:T b:Cell<u8>
   return row.first, row.second
 fn linked<T>(row:Pair<T,Cell<T>>) -> a:T b:Cell<u8>
   return row.first, Cell(u8(7))
-pub fn caller(k:word):word
+pub fn caller(k:word) -> charge value:word
   paid := 0
   other := Cell(u8(3))
   _ kept := match k == 0
 {arms}
-  return 100 *% paid +% word(kept.data)
+  return paid, word(kept.data)
 """
         for order in (1, -1):
             for callee, worker, peer, expected in (
-                ("split", "mirror", "u8", 802), ("split", "mirror", "word", 802),
-                ("split", "separate<word,u8>", "u8", 6402), ("split", "separate<word>", "u8", 6402),
-                ("split", "separate<u8>", "word", 802), ("split", "separate", "u8", None),
-                ("fixed", "mirror", "word", 802), ("fixed", "separate<word>", "u8", 6402),
-                ("fixed", "separate", "u8", None), ("linked", "separate<u8>", "word", 807),
+                ("split", "mirror", "u8", (808, 2)), ("split", "mirror", "word", (808, 2)),
+                ("split", "separate<word,u8>", "u8", (6408, 2)), ("split", "separate<word>", "u8", (6408, 2)),
+                ("split", "separate<u8>", "word", (808, 2)), ("split", "separate", "u8", None),
+                ("fixed", "mirror", "word", (808, 2)), ("fixed", "separate<word>", "u8", (6408, 2)),
+                ("fixed", "separate", "u8", None), ("linked", "separate<u8>", "word", (808, 7)),
                 ("linked", "mirror", "u8", None),
             ):
                 arms = [f"    true => {callee}({worker}(edit paid))", f"    false => {peer}(1), other"]
@@ -811,8 +813,8 @@ pub fn caller(k:word):word
                     self.source.write_text(text)
                     self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
                 else:
-                    fn = self.export(text, [WORD], outputs=1)
-                    self.assertEqual([observe(fn, k) for k in (0, 1)], [(expected,), (3,)])
+                    fn = self.export(text, [WORD], outputs=2)
+                    self.assertEqual([observe(fn, k) for k in (0, 1)], [expected, (0, 3)])
                     self.check_framed("sourceProgram")
 
     def test_discarded_product_compares_only_worker_parameters(self):
