@@ -85,6 +85,7 @@ jobs:
             declarations.Declarations.test_worker_permission_follows_storage_not_a_dispatch_key \
             declarations.Declarations.test_worker_permission_for_partly_fixed_calls \
             declarations.Declarations.test_worker_permission_selects_nested_storage_for_inspection_and_dormant_calls \
+            declarations.Declarations.test_worker_permission_tracks_constants_behind_a_receiver \
             declarations.Declarations.test_worker_permission_skips_dormant_dispatch_without_storage \
             declarations.Declarations.test_worker_permission_does_not_expand_unrelated_requests \
             windows.Windows.test_discarded_windows_share_their_element_type || status=$?
