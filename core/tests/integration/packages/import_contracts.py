@@ -2199,7 +2199,8 @@ fn inner<R,A,B>(k:word):word
             extracted = source.replace("return pick<R,A,B>()", "return base<R,A,B>()")
             replacements.append((extracted + "fn base<R,A,B>():word => pick<R,A,B>()\n", 7))
         if initial == acyclic:
-            replacements.append((acyclic.replace("leaf<R,A,B>():word => 7", "leaf<R,A,B>():word => pick<R,A,B>()"), 7))
+            with_call = acyclic.replace("leaf<R,A,B>():word => 7", "leaf<R,A,B>():word => pick<R,A,B>()")
+            replacements += [(with_call, 7), (with_call + "bind leaf<Plain,word,u8> exact\n", 7)]
         if initial == both:
             # Removing a route must not change the names of the formals
             # on the remaining edge. Keep the two calls, then drop one.

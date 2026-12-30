@@ -114,12 +114,14 @@ def applies (prior next : Option (List ReadTrigger)) : Bool :=
     same method in two coordinate systems. A pin can establish it in
     either one. With multiple incoming tuples only the local form holds. -/
 def bindingForms (call : ProcInstance) (guards : List ProcInstance) : List ProcInstance := Id.run do
-  let [a,b] := guards | return [call]
-  unless a.name == b.name && a.types.length == b.types.length do return [call]
-  let names := localParams a.name a.types.length
-  let formals := names.map Ty.var
-  if a.types == formals then return [call,call.subst (names.zip b.types)]
-  if b.types == formals then return [call,call.subst (names.zip a.types)]
+  -- An additional default guard can narrow this rule without
+  -- changing the arguments at which the worker is reached.
+  if guards.tail.isEmpty then return [call]
+  for scope in guards do
+    let names := localParams scope.name scope.types.length
+    unless scope.types == names.map Ty.var do continue
+    let [app] := guards.filter (fun g => g.name == scope.name && g != scope) | continue
+    if names.length == app.types.length then return [call,call.subst (names.zip app.types)]
   return [call]
 
 def covered (old : List Need) : Need → Bool
