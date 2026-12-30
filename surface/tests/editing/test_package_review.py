@@ -747,6 +747,19 @@ pub fn forward<A,B,C,D,E,F,G,H>(n:word):word
   return forward<B,A,C,D,E,F,G,H>(n - 1)
 ''', 'Choice, forward', ['reserve', 'choose', 'forward'])
 
+    def test_fixed_policy_receivers_project_through_generic_helpers(self):
+        # A fresh receiver can skip the default, but word and an integer
+        # parameter cannot. The rotation never changes what fee stores.
+        self.check_open_storage('''pub policy fn fee<R,A,B,C,D,E,F,G,H>():word => reserve<Grain,A>()
+fn relay<R,A,B,C,D,E,F,G,H>():word => fee<R,A,B,C,D,E,F,G,H>()
+pub fn forward<T:integer,A,B,C,D,E,F,G,H>(n:word):word
+  if n == 0
+    return fee<word,A,B,C,D,E,F,G,H>() +% relay<T,A,B,C,D,E,F,G,H>()
+  if n == 1
+    return forward<T,B,C,D,E,F,G,H,A>(0)
+  return forward<T,B,A,C,D,E,F,G,H>(n - 1)
+''', 'forward', ['reserve', 'fee', 'relay', 'forward'])
+
     def test_open_storage_bounds_correlated_receiver_choices(self):
         # Each receiver chooses independently, but every sibling observes
         # the same tuple. At width 11 its 2**11 solutions have 34 nodes each.

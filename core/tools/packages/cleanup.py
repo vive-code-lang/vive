@@ -61,6 +61,7 @@ def _groups(calls, observers, excluded):
 class _Projection(NamedTuple):
     observation: str
     inputs: tuple
+    fixed: frozenset
 
 
 class _State:
@@ -116,8 +117,28 @@ class _Search:
         self.dispatch = selected_workers(reverse, self.methods)
         self.active = self.needed | self.dispatch | selected_workers(reverse, bounded)
         self.bodies = {}
+        self.receivers = self.policy_inputs(reverse)
 
-    def body(self, root):
+    def policy_inputs(self, reverse):
+        """Only a bare parameter can forward a fresh client receiver."""
+        inputs = defaultdict(set)
+        pending = [(name, 0) for name, rows in self.methods.items() if not rows]
+        for child, pos in pending:
+            if pos in inputs[child]:
+                continue
+            inputs[child].add(pos)
+            for parent in reverse[child]:
+                member = self.members[parent]
+                for target, types in zip(member['calls'], member.get('callTypes', ())):
+                    if target != child:
+                        continue
+                    ty = types[pos]
+                    if isinstance(ty, dict) and 'var' in ty:
+                        self.budget.reserve(1)
+                        pending.append((parent, member['signature']['params'].index(ty['var']['name'])))
+        return inputs
+
+    def body(self, name, types, bounds):
         """Project ordinary calls onto the operands of each observation.
 
         A rotation and a swap can generate every permutation of a worker's
@@ -126,39 +147,46 @@ class _Search:
         through ordinary calls, stopping at dispatch. A selector that actually
         compares multiple operands retains their *joint* projection.
         """
+        # Specialize only the possibility of a fresh receiver, not the
+        # concrete values (or permutations) of unrelated arguments.
+        root = name, frozenset(i for i in self.receivers.get(name, ())
+                               if types[i].kind != 'var' or ('integer', types[i]) in bounds
+                               or ('floating', types[i]) in bounds)
         if root in self.bodies:
             return self.bodies[root]
         building = {root: {}}
         names, masks = [root], []
         incoming = defaultdict(list)
 
-        def add(name, target, mode, args):
+        def add(key, target, mode, args):
             observation = mode.observation if isinstance(mode, _Projection) else mode
-            mask = _Projection(observation, tuple(sorted(v.value for v in variables(args))))
-            views = building[name]
+            mask = _Projection(observation, tuple(sorted(v.value for v in variables(args))), key[1])
+            views = building[key]
             if mask not in views:
                 self.budget.reserve(1 + len(mask.inputs))
-                masks.append((name, mask))
+                masks.append((key, mask))
                 views[mask] = {}
             role = target, mode, args
             if role not in views[mask]:
                 self.budget.reserve(1 + len(args))
                 views[mask][role] = None
 
-        for name in names:
+        for key in names:
+            name, fixed = key
             member = self.members[name]
             sig = member['signature']
             scope = {p: self.budget.node('var', i) for i, p in enumerate(sig['params'])}
+            numeric = {scope[param].value for kind, param in sig['bounds'] if kind in ('integer', 'floating')}
             for kind, param in sig['bounds']:
-                add(name, kind, 'bound', (scope[param],))
+                add(key, kind, 'bound', (scope[param],))
             if name in self.storage:
                 roots = [self.budget.read(a['ty'], scope) for a in sig['args']]
                 roots.extend(self.budget.read(t, scope) for t in member['storageTypes'])
                 for ty in _stored(self.records, roots, self.budget):
                     if ty.kind == 'var':
-                        add(name, name, 'stored', (ty,))
+                        add(key, name, 'stored', (ty,))
                     elif hook := self.hooks.get(ty.value):
-                        add(name, hook, 'hook', ())
+                        add(key, hook, 'hook', ())
 
             # Only published call positions carry checked operands. The
             # reachability index also appends resident metadata, not a call.
@@ -167,21 +195,30 @@ class _Search:
                 if child not in self.active:
                     continue
                 args = self.budget.operands(sites[i], scope) if i < len(sites) else ()
-                if child in self.methods or not any(t.open for t in args):
-                    add(name, child, 'call', args)
-                elif child in self.bodies:
-                    for mask in self.bodies[child]:
-                        add(name, child, mask, tuple(args[j] for j in mask.inputs))
+                if self.methods.get(child) or not any(t.open for t in args):
+                    add(key, child, 'call', args)
+                    continue
+                known = frozenset(j for j in self.receivers.get(child, ())
+                                  if args[j].kind != 'var' or args[j].value in fixed or args[j].value in numeric)
+                if child in self.methods and 0 not in known:
+                    add(key, child, 'call', args)
+                    continue
+                # Without registrations a fixed receiver must execute
+                # the default. Project it just like an ordinary helper.
+                callee = child, known
+                if callee in self.bodies:
+                    for mask in self.bodies[callee]:
+                        add(key, child, mask, tuple(args[j] for j in mask.inputs))
                 else:
                     self.budget.reserve(1 + len(args))
-                    incoming[child].append((name, args))
-                    if child not in building:
-                        building[child] = {}
-                        names.append(child)
+                    incoming[callee].append((key, args))
+                    if callee not in building:
+                        building[callee] = {}
+                        names.append(callee)
 
-        for child, mask in masks:
-            for name, args in incoming[child]:
-                add(name, child, mask, tuple(args[j] for j in mask.inputs))
+        for callee, mask in masks:
+            for key, args in incoming[callee]:
+                add(key, callee[0], mask, tuple(args[j] for j in mask.inputs))
         self.bodies.update(building)
         return self.bodies[root]
 
@@ -268,14 +305,14 @@ class _Search:
                 bounds.update((kind, scope[param]) for kind, param in sig['bounds'])
                 calls.append(((name, mode, types), site))
             elif mode in ('body', 'call'):
-                for mask in self.body(name):
+                for mask in self.body(name, types, bounds):
                     follow((name, mask, tuple(types[i] for i in mask.inputs)), site)
             else:
                 # This is a projected body. Keep the original variable
                 # identities until every correlated selector has been seen.
                 bindings = {self.budget.node('var', i): t for i, t in zip(mode.inputs, types)}
                 apply = self.budget.substitute(bindings)
-                steps = self.bodies[name][mode]
+                steps = self.bodies[name, mode.fixed][mode]
                 self.budget.reserve(len(steps))
                 for child, action, args in steps:
                     if action == 'bound':
