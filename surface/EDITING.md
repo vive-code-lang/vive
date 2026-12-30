@@ -36,7 +36,9 @@ not a previous successful build. Results are explicitly **unchecked**.
 Imports can block body inspection; a recovered header is not permission
 to call the procedure. Narrow with `--feature` or `--limit` (1 to 128,
 default 32). A name can be ambiguous even within one file. `--limit 1`
-limits displayed declarations, not the check for a second match. Check
+limits displayed declarations, not the check for a second match. A type
+and a separate `codes` declaration with the same name are two locations.
+A variant's generated codes do not add a second source location. Check
 `status` and `truncated` before using the location. After repair, query
 the checked package again.
 

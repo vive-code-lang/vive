@@ -69,11 +69,13 @@ private def candidates (sites : Frame.DeclarationSites)
     let site := c.origin
     rows := {name,kind := "procedure",line := site.number,column := site.column,
              visible := site.words.head? != some "private",call := some c} :: rows
-  let variants := Std.HashSet.ofList (names.nominal.toList.map (·.1))
+  -- Only a variant contributes both a type and codes at the same header.
+  let mut nominalRows : Std.HashSet Nat := {}
   for (kind,items) in [("type",names.nominal),("signature",names.inputs),("codes",names.codes),("table",names.tables)] do
     for (name,visible,row) in items do
       unless sites.entry.all (· == name) do continue
-      if failed.contains row.number || (kind == "codes" && variants.contains name) then continue
+      if failed.contains row.number || (kind == "codes" && nominalRows.contains row.number) then continue
+      if kind == "type" && !names.codes.isEmpty then nominalRows := nominalRows.insert row.number
       rows := {name,kind,line := row.number,column := 1,visible} :: rows
   return rows.mergeSort fun a b => a.line < b.line || (a.line == b.line && a.name ≤ b.name)
 

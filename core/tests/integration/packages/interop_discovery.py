@@ -88,6 +88,18 @@ def selection(work):
 
 def duplicates(work):
     source = work / "dup.vive"
+    record = "pub record Kind fee:word=17 derive copy forget\n"
+    codes = "pub codes Kind = First Second\n"
+    for text, first, second in [(record + codes, "type", "codes"), (codes + record, "codes", "type")]:
+        source.write_text(text + "pub variant Event = Idle | Data value:word\n")
+        listing = show("--file", source)
+        assert listing["status"] == "unchecked" and not listing["truncated"], listing
+        assert [(d["name"], d["kind"], d["declaration"]["line"]) for d in listing["declarations"]] == [
+            ("Kind", first, 1), ("Kind", second, 2), ("Event", "type", 3)], listing
+        limited = show("Kind", "--file", source, "--limit", "1")
+        assert limited["status"] == "ambiguous" and limited["truncated"], limited
+        assert limited["declarations"] == listing["declarations"][:1], limited
+
     source.write_text("pub fn f(x:word):word => x\npub fn f(x:u8):u8 => x\n")
     report = show("f", "--file", source)
     assert report["status"] == "ambiguous" and not report["truncated"], report
