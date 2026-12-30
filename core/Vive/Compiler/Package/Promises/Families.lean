@@ -136,7 +136,7 @@ structure Arguments where
   entry : List (Option Ty)
   refined : List (Option Ty)
   equations : List (Ty × Ty)
-  deriving DecidableEq
+  deriving DecidableEq, Hashable
 
 private def nodes (t : Ty) : Nat := t.foldTerms (fun n _ => n + 1) 0
 
@@ -201,6 +201,13 @@ private def sameGraph (a b : Ty) : Bool := Id.run do
       unless x.withInner .word == y.withInner .word do return false
       if let some t := x.inner? then pending := (t,y.inner?.get!) :: pending
   return true
+
+instance : BEq Arguments where
+  beq a b := a.entry == b.entry && a.equations == b.equations &&
+    a.refined.isEqv b.refined fun x y => match x,y with
+      | some s,some t => sameGraph s t
+      | none,none => true
+      | _,_ => false
 
 private structure Evidence where
   equations : List (Ty × Ty)

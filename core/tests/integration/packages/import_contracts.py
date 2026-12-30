@@ -2391,6 +2391,43 @@ pub fn main():word
                     verify(after.replace("relay<U>()", "relay<K>()"), "quote.requires now needs")
                     invoke(client, error="no implementation for")
 
+    # A single entry forks and reconverges before the last deferred
+    # receiver. Both variants must survive the shared relay.
+    chain = """pub record Gate derive copy forget
+method start<R,P,K>(out?:word) ok = out err =
+method levy<P,K,U>(out?:word) ok = out err =
+method route<K,U>(out?:word) ok = out err =
+method pick<U>(out?:word) ok = out err =
+fn fixed():word => 9
+fn leaf<X>():word => pick<X>()
+bind start<Gate,_,_> launch
+bind levy<Gate,_,_> middle
+bind route<Gate,_> via
+fn launch<P,K>():word => levy<P,K,word>() +% levy<P,K,u8>()
+fn middle<K,U>():word => route<K,U>()
+fn via<U>():word => 7
+pub fn quote<R,P,K>():word => start<R,P,K>()
+"""
+    for repeated in (False, True):
+        prefix = chain.replace("quote<R,P,K>():word => start<R,P,K>", "quote<R>():word => start<R,R,R>") if repeated else chain
+        actual = "Gate" if repeated else "Gate,Gate,Gate"
+        (client / "lib.vive").write_text(f"import versions (Gate, quote)\npub fn main():word => quote<{actual}>()\n")
+        for target in ("pick", "leaf"):
+            keys = [f"bind {target}<{t}> fixed\n" for t in ("word", "u8")]
+            before = prefix + "".join(keys)
+            (provider / "lib.vive").write_text(before)
+            assert invoke(client, "run", "--entry", "main")["result"] == 14
+            pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+            verify(before)
+            body = before.replace("=> 7", f"=> {target}<U>()")
+            for after in (body, body.replace("levy<P,K,word>() +% levy<P,K,u8>()",
+                                              "levy<P,K,u8>() +% levy<P,K,word>()")):
+                verify(after)
+                assert invoke(client, "run", "--entry", "main")["result"] == 18
+                for key in keys:
+                    verify(after.replace(key, ""), "quote.requires now needs")
+                    invoke(client, error="no implementation for")
+
     # Changing the implementation makes its U come from the caller's
     # A instead of word. The unconditional pick<A> still covers that
     # selection, not a call on the unrelated, unknown K.

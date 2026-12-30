@@ -272,10 +272,11 @@ private def bindingGuards (scope : Core.ProcInstance) (route : Families.Argument
         guards := {scope with types := scope.types.set i term} :: guards
   return guards
 
-/-- Discharge exact calls and displaced defaults at each entrance,
-    before two different exact keys can turn into an open argument.
-    Within an entrance, widen only the routes that use the same duty.
-    A recursive revisit must remove evidence to extend the walk. -/
+/-- Keep distinct substitutions through deferred selections. A diamond
+    can reconverge before the actual choice; even its two arms together
+    need not cover the default. Memoize equal visits and only widen at
+    a backedge on the current path. Join active duties for publication,
+    never to select an ordinary successor. -/
 private def recursiveBindings (workers : Std.HashMap String Member)
     (groups : BindingGroups) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
@@ -283,32 +284,32 @@ private def recursiveBindings (workers : Std.HashMap String Member)
   if roots.isEmpty then return []
   let mut bodies : Std.HashMap String (List Core.Requirements.Use) := {}
   let mut active : Std.HashMap (String × Nat) Families.Arguments := {}
-  for root in roots do
-    let mut pending := [root]
-    let mut reached : Std.HashMap (String × Nat) Families.Arguments := {}
-    repeat
-      let (name,incoming,witness) :: rest := pending | break
-      pending := rest
+  let mut seen : Std.HashSet (String × Families.Arguments) := {}
+  let mut pending : List (Std.HashMap String Families.Arguments × PendingBindings) := [({},roots)]
+  repeat
+    let (path,batch) :: rest := pending | break
+    pending := rest
+    for (name,incoming,witness) in batch do
       let some worker := workers[name]? | continue
+      if seen.contains (name,incoming) then continue
+      seen := seen.insert (name,incoming)
       unless bodies.contains name do
         bodies := bodies.insert name (bindingBody workers worker groups.recursive.get witness)
       let body := bodies[name]!
       if body.isEmpty then continue
       let params := worker.signature.params
       let args := arguments incoming params
+      let prior := path[name]?
+      let route := (prior.map (·.common incoming)).getD incoming
+      let (entry,actual,openArgs) := if prior.isNone then args else arguments route params
+      let mut next := []
       for duty in body, i in [:body.length] do
         unless activeBinding groups.choices args.2.1 duty do continue
         let key := (name,i)
-        let (route,entry,actual,openArgs) ← match reached[key]? with
-          | some known =>
-            let common := known.common incoming
-            if common == known then continue
-            pure (common,arguments common params)
-          | none => pure (incoming,args)
-        reached := reached.insert key route
-        pending := followBinding groups.choices entry actual openArgs route.equations pending duty
-    for (key,route) in reached do
-      active := active.insert key ((active[key]?.map (·.common route)).getD route)
+        active := active.insert key ((active[key]?.map (·.common incoming)).getD incoming)
+        if prior != some route then
+          next := followBinding groups.choices entry actual openArgs route.equations next duty
+      unless next.isEmpty do pending := (path.insert name route,next) :: pending
   let mut rows := []
   for (name,body) in bodies do
     let some worker := workers[name]? | continue
