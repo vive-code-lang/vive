@@ -84,6 +84,8 @@ jobs:
             declarations.Declarations.test_modes_in_shared_frame_states \
             declarations.Declarations.test_worker_permission_follows_storage_not_a_dispatch_key \
             declarations.Declarations.test_worker_permission_for_partly_fixed_calls \
+            declarations.Declarations.test_worker_permission_selects_nested_storage_for_inspection_and_dormant_calls \
+            declarations.Declarations.test_worker_permission_skips_dormant_dispatch_without_storage \
             declarations.Declarations.test_worker_permission_does_not_expand_unrelated_requests \
             windows.Windows.test_discarded_windows_share_their_element_type || status=$?
           python -m unittest -v results.Results -k discard -k fresh_match_width \
@@ -98,6 +100,7 @@ jobs:
             +ViveProofs.Parser.Logical.Membership +ViveProofs.Parser.Arguments.Order \
             +ViveProofs.CoreSyntax.Headers.Logical +ViveProofs.CoreSyntax.Headers.Slots \
             +ViveProofs.CoreSyntax.Import.Methods +ViveProofs.Packages.Operations \
+            +ViveProofs.Packages.Publication \
             +ViveProofs.CoreSyntax.Policy.Admission +ViveProofs.Packages.Instances.Dispatch \
             +ViveProofs.Packages.Instances.Witness.Decision +ViveProofs.Packages.Instances.Witness.Dependence \
             +ViveProofs.Typing.Producer.Protocol.Receipt \
