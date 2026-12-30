@@ -495,7 +495,7 @@ class _Search:
             requests.append((goal, list(zip(params, map(self.budget.closed, types), strict=True))))
             owners.append(states)
         if requests:
-            decisions = query('cleanup-checks', [paths, requests])
+            decisions = query('cleanup-checks', [paths, [self.budget.remaining, requests]])
             for states, allowed in zip(owners, decisions, strict=True):
                 if not allowed:
                     yield from states

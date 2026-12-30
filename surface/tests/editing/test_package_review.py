@@ -821,6 +821,53 @@ pub fn mixed<P>():word
   return x +% either<P>() +% reserve<Grain,P>()
 ''', 'allowed, blocked, mixed', ['reserve', 'allowed', 'mixed'])
 
+    def test_missing_dormant_binding_excludes_only_its_own_guard(self):
+        # Isolation still checks the written call. No executable edge
+        # selected narrow, so it must be settled in the permission batch.
+        self.check_open_storage('''method select<P>(out?:word) ok = out err =
+fn safe():word => 9
+bind select<i8> safe
+bind select<word> safe
+method narrow<P>(out?:word) ok = out err =
+bind narrow<i8> safe
+pub proc show<P>(out?:word) ok = out err =
+  call select<P> out ?
+  drop out
+  call reserve<Grain,P> out ?
+  return ok
+unused:
+  call.isolated narrow<P> out ?
+  return ok
+end
+''', 'show', ['reserve', 'show'])
+
+    def test_concrete_permission_closure_shares_the_open_search_budget(self):
+        # The symbolic frontier has just one choice. The two concrete
+        # recursive calls generate every permutation of its arguments.
+        def routes(types):
+            params = 'ABCDEFGHIJKL'[:len(types)]
+            names = ','.join(params)
+            rotate = ','.join(params[1:] + params[0])
+            swap = ','.join(params[1::-1] + params[2:])
+            return f'''method select<{names}>(out?:word) ok = out err =
+fn safe():word => 9
+bind select<{','.join(types)}> safe
+fn step<{names}>(n:word):word
+  if n == 0
+    return 0
+  if n == 1
+    return step<{rotate}>(0)
+  return step<{swap}>(n -% 1)
+pub fn show<{names}>(n:word):word
+  isolated invoke step<{names}>(n, x)?
+  return x +% select<{names}>() +% reserve<Grain,A>()
+'''
+
+        types = ['word', 'i8', 'u8', 'i16', 'u16', 'i32', 'u32', 'i64', 'bool', 'f32', 'f64', 'range<0,9>']
+        small = routes(types[:4])
+        self.check_open_storage(small, 'show', ['reserve', 'show'])
+        self.check_storage_limit(small, routes(types))
+
     def test_integer_limits_apply_to_the_selected_body(self):
         # 128 is not an i8 operand. A refined u8 still accepts 128
         # in comparisons, but not as a stored value or a wrapping result.

@@ -307,27 +307,79 @@ private def cleanupFacts (units : List Unit) : Result Json := do
   return Json.mkObj [("properties",toJson properties),("limits",toJson limits),
     ("checks",toJson checks),("faults",toJson sources.direct),("risky",toJson calls),("held",toJson held)]
 
+private def cleanupLimit :=
+  "open family cleanup search exceeded its type budget; supply a concrete receiver or review the implementation separately"
+
+/-- Count the expanded type before hashing or specializing it. Repeated
+    subterms can share a value without sharing their traversal cost. -/
+private def chargeType : Nat → Nat → Ty → Result Nat
+  | 0, _, _ | _, 0, _ => throw cleanupLimit
+  | d+1, n+1, .named _ args => args.foldlM (chargeType d) n
+  | d+1, n+1, t => match t.inner? with
+    | some child => chargeType d n child
+    | none => pure n
+
+private def chargeCall (left : Nat) (app : ProcInstance) : Result Nat := do
+  let n+1 := left | throw cleanupLimit
+  app.types.foldlM (chargeType 128) n
+
+/-- A single choice can fix a tuple with factorially many reachable
+    permutations. Spend the remainder of the same search budget before
+    queuing each edge. Missing implementations invalidate their callers,
+    not other roots sharing the batch. -/
+private def cleanupClosure (p : Checked) (roots : List ProcInstance) (budget : Nat) :
+    Result (List ProcInstance × Std.HashMap ProcInstance ProcInstance) := do
+  let procs := p.proceduresByName
+  let methods := p.methodReader roots.length
+  let mut pending : List (Option ProcInstance × ProcInstance) := []
+  let mut remaining := budget
+  for root in roots do
+    remaining ← chargeCall remaining root
+    pending := (none,root) :: pending
+  let mut targets : Std.HashMap ProcInstance ProcInstance := {}
+  let mut seen : Std.HashSet ProcInstance := {}
+  let mut instances := []
+  let mut edges := []
+  let mut missing := []
+  for _ in [:budget] do
+    let (parent,call) :: rest := pending | break
+    pending := rest
+    let .ok worker := methods.selectMethod call | do
+      if let some caller := parent then missing := caller :: missing
+      continue
+    if let some caller := parent then edges := (caller,worker) :: edges
+    else targets := targets.insert call worker
+    if seen.contains worker then continue
+    seen := seen.insert worker
+    instances := worker :: instances
+    let some q := procs[worker.name]? | throw s!"unknown procedure '{worker.name}'"
+    let bindings := q.decl.params.zip worker.types
+    for (name,types) in ← q.callSites do
+      let child := ProcInstance.ofCall name types bindings
+      remaining ← chargeCall remaining child
+      pending := (some worker,child) :: pending
+  let failed := Dependents.members edges missing
+  return (instances.filter (!failed.contains ·), targets.filter fun _ target => !failed.contains target)
+
 /-- Only a complete substitution fixes padding, bank forwarding or a
     worker's effect. Resolve those obligations together on the checked graph. -/
-private def cleanupChecks (units : List Unit)
+private def cleanupChecks (units : List Unit) (budget : Nat)
     (requests : List (Requirements.Predicate × List (String × Ty))) : Result Json := do
   let p ← link units
   let goals := requests.map fun (g,bs) => g.subst bs
   let roots := goals.filterMap fun
-    | .isolated app | .workerSafe app | .restricted app _ => some app
+    | .isolated app | .workerSafe app | .restricted app _ | .sharedBank app _ => some app
     | _ => none
+  let (instances,targets) ← cleanupClosure p roots budget
   let procs := p.proceduresByName
   let banks := deferredIndex fun _ => BankEffects.index procs
-  let methods := p.methodReader roots.length
-  let policies := Thunk.mk fun _ => do
-    let selected ← methods.select roots.eraseDups
-    p.callPolicies (← p.indexedInstances procs methods selected)
+  let policies := Thunk.mk fun _ => p.callPolicies instances
   let allowed := fun (effects : CallRestrictions) (app : ProcInstance) =>
-    effects.callEffect app.name app.types == .safe && !effects.external app.types
+    targets.contains app && effects.callEffect app.name app.types == .safe && !effects.external app.types
   let results ← goals.mapM fun goal => do
     match goal with
     | .bytePlain t => return (ObjectShape.opening p.records (.view false t) .bytes).isOk
-    | .sharedBank app i => return (BankEffects.shared p.methods banks.get (app,i) (fun _ => false)).isOk
+    | .sharedBank app i => return targets.contains app && (BankEffects.shared p.methods banks.get (app,i) (fun _ => false)).isOk
     | .workerSafe app => return allowed (← policies.get).workers app
     | .isolated app => return allowed (← policies.get).isolation app
     | .restricted app policy =>
@@ -367,8 +419,8 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let paths : List String ← read input
       IO.ofExcept (cleanupFacts (← paths.mapM readImage))
     | "cleanup-checks" => do
-      let (paths,goals) ← read input
-      IO.ofExcept (cleanupChecks (← (paths : List String).mapM readImage) goals)
+      let (paths,budget,goals) ← read input
+      IO.ofExcept (cleanupChecks (← (paths : List String).mapM readImage) budget goals)
     | "declarations" => do
       let paths : List String ← read input
       let units ← paths.mapM readImage
