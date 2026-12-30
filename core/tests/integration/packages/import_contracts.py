@@ -2498,6 +2498,36 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
     verify(fixed.replace("pick<U,V>()", "pick<U,K>()"), "quote.requires now needs")
     invoke(client, error="no implementation for")
 
+    # The fixed operand is written only on the implementation. It is
+    # still the first operand of every call that selects version.
+    literal = fixed.replace("pick<A,B>()", "pick<word,B>()")
+    initial = literal.replace("pick<U,V>()", "7")
+    (provider / "lib.vive").write_text(initial)
+    assert invoke(client, "run", "--entry", "main")["result"] == 16
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(initial)
+    verify(literal)
+    assert invoke(client, "run", "--entry", "main")["result"] == 18
+    verify(literal.replace("pick<U,V>()", "pick<U,K>()"), "quote.requires now needs")
+    invoke(client, error="no implementation for")
+
+    # Opposite introductions of A=B on two paths are the same evidence.
+    two = mediated.replace("pick<X>", "pick<X,Y>").replace(
+        "pick<word>", "pick<word,bool>").replace("Version<T,K[2],T[2],K>", "Version<word,word,T,K>")
+    two = two.split("pub fn quote")[0] + "pub fn quote<R,A,B,C>(p:&R):word => pick<B,C>() +% "
+    (client / "lib.vive").write_text(cell.replace("Cell(n)", "Cell(n,true)").replace(
+        "quote(&x)", "quote<Cell<word,bool>,word,word,bool>(&x)"))
+    for left, right in (("A,B", "B,A"), ("B,A", "A,B")):
+        initial = two + f"Version.item<R,{left},A,C>(p) +% Version.item<R,{right},A,C>(p)\n"
+        (provider / "lib.vive").write_text(initial)
+        assert invoke(client, "run", "--entry", "main")["result"] == 23
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(initial)
+        verify(initial.replace("=> 7", "=> pick<U,K>()"))
+        assert invoke(client, "run", "--entry", "main")["result"] == 27
+        verify(initial.replace("=> 7", "=> pick<K,U>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
     # T is a constructor containing P. Either associated position can
     # fix P later. Neither position fixes the unrelated receiver tag.
     for shape, value, argument, target in [

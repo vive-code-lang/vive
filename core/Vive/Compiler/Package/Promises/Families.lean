@@ -99,7 +99,8 @@ private def project (terms : Terms) (roots : List Ty) : Std.HashMap Ty Ty := Id.
 /-- Keep equalities between written caller terms, even when the only
     path between them in the solver goes through private family variables.
     Group by solved value but record only original, unexpanded syntax. -/
-private def equalities (known : Std.HashMap Ty Ty) (types : List Ty) : List (Ty × Ty) := Id.run do
+private def equalities (known : Std.HashMap Ty Ty) (types : List Ty)
+    (hidden : List Ty) : List (Ty × Ty) := Id.run do
   let mut first : Std.HashMap Ty Ty := {}
   let mut seen : Std.HashSet Ty := {}
   let mut pending := types
@@ -110,10 +111,36 @@ private def equalities (known : Std.HashMap Ty Ty) (types : List Ty) : List (Ty 
     if seen.contains t then continue
     seen := seen.insert t
     pending := children {} t ++ pending
+    if mentions hidden t then continue
     let value := known[t]!
     if let some p := first[value]? then pairs := (p,t) :: pairs
     else first := first.insert value t
   return pairs
+
+private def assignments (pairs : List (Ty × Ty)) : Option Terms :=
+  solve (pairs.map Prod.fst) (pairs.map Prod.snd)
+
+/-- Intersect equivalence classes, not individual edges. Both A=B and
+    B=A are the same fact. Even if the paths choose different first
+    members for a class, every equality they share must survive. -/
+def common (xs ys : List (Ty × Ty)) : List (Ty × Ty) := Id.run do
+  if xs.isEmpty || ys.isEmpty then return []
+  if xs == ys then return xs
+  let some left := assignments xs | return []
+  let some right := assignments ys | return []
+  let keys := xs.flatMap fun (a,b) => [a,b]
+  let l := project left keys
+  let r := project right keys
+  let mut first : Std.HashMap (Ty × Ty) Ty := {}
+  let mut seen : Std.HashSet Ty := {}
+  let mut pairs := []
+  for t in keys do
+    if seen.contains t then continue
+    seen := seen.insert t
+    let value := (l[t]!,r[t]!)
+    if let some p := first[value]? then pairs := (p,t) :: pairs
+    else first := first.insert value t
+  return pairs.reverse
 
 structure Arguments where
   entry : List (Option Ty)
@@ -164,10 +191,14 @@ def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (typ
     let arg := resolve terms param
     guard (!mentions params arg)
     return arg
-  let known := project terms (params ++ types)
+  -- A fixed associated type can occur only in the implementation.
+  -- Instantiate the pattern once with written origins, not with the
+  -- expanded solution. Keep its visible subterms even in an open family.
+  let operands := types ++ TypeBindings.substTuple pattern written
+  let known := project terms (params ++ operands)
   let refined := params.map fun p =>
     let t := known[p]!
     if mentions params t then none else some t
-  return ⟨entry,refined,equalities known types⟩
+  return ⟨entry,refined,equalities known operands params⟩
 
 end Vive.Compiler.Package.Promises.Families

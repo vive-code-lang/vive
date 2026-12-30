@@ -170,7 +170,7 @@ private structure BindingRoute where
 private def BindingRoute.common (a b : BindingRoute) : BindingRoute :=
   ⟨if a.entry == b.entry then a.entry else none,
    a.refined.zipWith (fun x y => if x == y then x else none) b.refined,
-   a.equations.filter b.equations.contains⟩
+   Families.common a.equations b.equations⟩
 
 /-- The outer option distinguishes multiple routes from one partial
     tuple. Carry its known expressions through intervening selections.
