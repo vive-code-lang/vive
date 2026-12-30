@@ -239,6 +239,25 @@ pub fn main(k:word):word
   return fee
 ''', ['0'], fee, revised
 
+    for kind, method, peer, fee, revised in [
+            ('narrow', 'rate', 'u16(7)', 17, refused), ('wide', 'rate', 'word(7)', 65, refused),
+            ('fixed', 'rate<u16>', 'word(7)', 17, None)]:
+        yield f'captured:{kind}', f'''record Row n:word derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee = T.bit_width +% self.n
+  return T(0)
+pub fn main(k:word):word
+  fee := 0
+  rows := [Row(1),Row(2)]
+  index := 0
+  place item = rows[index]
+  index = 1
+  _ := match k == 0
+    true => item.{method}(edit fee)
+    false => {peer}
+  return fee
+''', ['0'], fee, revised
+
     for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
                               ('difference', '(15 -4), 19', 12)]:
         yield 'members:' + name, MEMBERS.format(cells=cells), [], mask, None
