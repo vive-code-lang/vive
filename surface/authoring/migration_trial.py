@@ -53,6 +53,27 @@ pub method permit<Q>(out?:word) ok = out err =
 pub fn deferred<P,Q>():word => choose<P,Grain,Q>() +% permit<Q>()
 pub policy fn approve<Q>():word => choose<Q,Flour,word>()
 pub fn regulated<P,Q>():word => choose<P,Grain,Q>() +% approve<Q>()
+pub resource Ticket id:word
+method charge<P,S,T>(out?:word) ok = out err =
+bind charge<Ticket,_,_> reserve
+pub policy proc notify<Q>(value?:word) ok = value err =
+  fault
+end
+pub proc hold<P,Q>(item:P,value?:word) ok = value err =
+  call notify<Q> value ?
+  drop value
+  call charge<P,Grain,word> value ?
+  return ok
+end
+pub fn hashed<P>(p:&P):word
+  let h:word
+  ref.hash(h, p)
+  return h
+pub policy fn cost<Q,P>(p:&P):word => hashed<P>(p)
+pub fn double<Q,P>(p:&P):word
+  let h:word
+  ref.hash(h, p)
+  return h +% cost<Q,P>(p) +% charge<P,Flour,word>()
 pub interface Store<Item>
   fn prepare(self:&Self):word
 pub fn associated<P,T>(p:&P):word
@@ -122,6 +143,11 @@ pub fn refined<P>():word
     # The installed default forces Q to Choice and bypasses storage.
     # A client override for its own Q can reach Grain instead.
     files[exports] = b'pub import grain (Choice, regulated, approve)\n'
+    exports.write_bytes(files[exports])
+    check(facade, [close])
+    # A new nonfaulting notify can release hold's unwind obligation.
+    # Replacing cost cannot bypass double's own key requirement.
+    files[exports] = b'pub import grain (Ticket, hold, notify, cost, double)\n'
     exports.write_bytes(files[exports])
     check(facade, [close])
     # One Store receiver must agree on Item at all call sites.
