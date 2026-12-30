@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "ce818a2d370990c29cb04d4b1ec246d1c16ebad2",
+  "reviewed_commit": "2c25ffb10e0924cee23bc175b93fdb7e27d121dd",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Check nested supplier widths, recursive bindings and permits, and dormant worker selection at each written call. Preserve caller duties through package reexports.",
+  "review_reason": "Use the original caller expressions to compare binding requirements and the receiver refinement to select exact implementations.",
   "paths": [
     ".github/workflows/",
     "Makefile",

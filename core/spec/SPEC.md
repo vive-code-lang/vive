@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ce818a2d370990c29cb04d4b1ec246d1c16ebad2`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `2c25ffb10e0924cee23bc175b93fdb7e27d121dd`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3410,9 +3410,27 @@ require a second implementation of `pick`. Retaining the initial
 reexports, whether the supplier is source or a compiled package.
 A binding needed only under additional selections is covered by the
 same unconditional binding. Recursive rules describe the calls of
-each selected worker, not the paths to it. When different tuples
-reach one worker, `worker#0`, `worker#1` and so on refer to its local
-type parameters by position. They are not names in client source.
+each selected worker, not the paths to it. `worker#0`, `worker#1`
+and so on refer to its local type parameters by position, not to
+names in client source. Removing a path leaves the rules for the
+remaining calls in the same coordinates. A helper can impose a
+binding even if its recursive call has entirely fixed arguments.
+For a worker reached with just one tuple, `when` can give both
+the local parameters and their arguments at entry. The same binding
+in entry coordinates covers that rule. Moving the call through
+an ordinary helper does not itself introduce a binding requirement.
+Other default guards can restrict when the rule applies without
+changing that tuple. Recursive calls through a fixed receiver or
+family use the selected worker and its forwarded type arguments.
+A receiver can become fixed in the caller rather than the helper.
+A second route through that receiver counts when determining
+whether a worker is reached with just one tuple.
+All occurrences of the receiver and its associated types must
+agree under one substitution. A default displaced by an exact
+selection does not impose its own binding requirements.
+For example, a registration for `Plain` can fix `R` to `Plain`
+on one route. That route still passes the caller's `R` when
+comparing it with another call that uses the same parameter.
 
 A declaration or reexport MUST promise `faultFree`, `workerSafe` or
 `isolated` only when every worker the application can select supports
@@ -6253,10 +6271,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/ce818a2d370990c29cb04d4b1ec246d1c16ebad2/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/2c25ffb10e0924cee23bc175b93fdb7e27d121dd/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show ce818a2d370990c29cb04d4b1ec246d1c16ebad2:core/Vive/Core/Check.lean
+git show 2c25ffb10e0924cee23bc175b93fdb7e27d121dd:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

@@ -12797,3 +12797,15 @@ Interface review at `864e8da0a75e8d3b717863c5bb7c6a94c4b70cb3`: Review nested in
 Interface review at `a5b8461823ff7e1c60a6a2492d56481ca255028e`: Trace native storage through symbolic receivers and retain fixed or shared input fields when emitting widened scalar results.
 
 Interface review at `ce818a2d370990c29cb04d4b1ec246d1c16ebad2`: Check nested supplier widths, recursive bindings and permits, and dormant worker selection at each written call. Preserve caller duties through package reexports.
+
+Interface review at `c7d608df91eae8613beb643f964e84ea4b4900a1`: Keep recursive binding coordinates stable under removal of a call and account for helpers with fixed return arguments. Review complete exact-method coverage on repeated inputs.
+
+Interface review at `ad11f4d7f29ed73c518807074e15e247437c249b`: Separate recursive binding rules from ordinary forwarding and verify their coverage under a unique entry substitution.
+
+Interface review at `c44f52e1235596052524f2295d98c1e67de5ab14`: Follow fixed receiver selections in recursive calls and retain unique entry arguments under other default guards.
+
+Interface review at `deba17e90fd6a21c54f7b4575d354e2fa794ba71`: Count deferred receiver selections with arguments from the caller, including workers reached through multiple routes.
+
+Interface review at `d605a888c9a8d3e972a877a7d716a4c049da2835`: Check exact choices and default guards after receiver substitution. Compare all associated types together and recheck unguarded selections at cached reexports.
+
+Interface review at `2c25ffb10e0924cee23bc175b93fdb7e27d121dd`: Use the original caller expressions to compare binding requirements and the receiver refinement to select exact implementations.
