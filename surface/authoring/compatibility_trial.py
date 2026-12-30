@@ -180,6 +180,16 @@ pub fn main''').replace('  _ := match', '  other := {peer}\n  _ := match')
             arms = f'    true => {item}\n    false => other'
             yield f'shared:{kind}:{ty}', shared.format(peer=peer, arms=arms), ['0'], charge, revised
 
+        for kind, item, charge, revised in [
+                ('literal', '.(rate(edit fee,1))', fee, refused if ty == 'u8' else None),
+                ('nested', '.(.(issue(edit fee) +% 1))', fee, refused if ty == 'u8' else None),
+                ('fixed', '.(rate(edit fee,u8(1)))', 8, None)]:
+            arms = f'    true => {item}\n    false => other'
+            yield f'conversion:{kind}:{ty}', shared.format(peer=f'{ty}(7)', arms=arms), ['0'], charge, revised
+
+    arms = '    true => [issue(edit fee),-1]\n    false => other'
+    yield 'shared:signed', shared.format(peer='[i64(7),i64(8)]', arms=arms), ['0'], 64, None
+
     for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
                               ('difference', '(15 -4), 19', 12)]:
         yield 'members:' + name, MEMBERS.format(cells=cells), [], mask, None
