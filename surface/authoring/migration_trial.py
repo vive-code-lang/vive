@@ -45,11 +45,24 @@ method choose<P,S,T>(out?:word) ok = out err =
 bind choose<Choice,_,_> reserve
 fn bypass():word => 19
 bind choose<Choice,Flour,word> bypass
+bind choose<Choice,Grain,Choice> bypass
 bind choose<word,Flour,u8> bypass
 pub fn forward<T>():word => reserve<Grain,T>()
 pub fn selected<P>():word => choose<P,Grain,word>()
 pub method permit<Q>(out?:word) ok = out err =
 pub fn deferred<P,Q>():word => choose<P,Grain,Q>() +% permit<Q>()
+pub policy fn approve<Q>():word => choose<Q,Flour,word>()
+pub fn regulated<P,Q>():word => choose<P,Grain,Q>() +% approve<Q>()
+pub interface Store<Item>
+  fn prepare(self:&Self):word
+pub fn associated<P,T>(p:&P):word
+  _ := Store.prepare<P,T>(p)
+  _ := Store.prepare<P,Grain>(p)
+  return reserve<T,word>()
+pub fn impossible<P>(p:&P):word
+  _ := Store.prepare<P,u8>(p)
+  _ := Store.prepare<P,word>(p)
+  return reserve<Flour,word>()
 pub fn overridden<P>():word => choose<P,Flour,word>()
 fn relay<P>():word => choose<P,Flour,u8>()
 bind relay<Choice> bypass
@@ -104,6 +117,15 @@ pub fn refined<P>():word
     # Clients can implement permit for their own nominal. Waiting for
     # that implementation must not hide the supplier's private close.
     files[exports] = b'pub import grain (Choice, deferred, permit)\n'
+    exports.write_bytes(files[exports])
+    check(facade, [close])
+    # The installed default forces Q to Choice and bypasses storage.
+    # A client override for its own Q can reach Grain instead.
+    files[exports] = b'pub import grain (Choice, regulated, approve)\n'
+    exports.write_bytes(files[exports])
+    check(facade, [close])
+    # One Store receiver must agree on Item at all call sites.
+    files[exports] = b'pub import grain (Grain, Store, associated, impossible)\n'
     exports.write_bytes(files[exports])
     check(facade, [close])
     # Only finish fixes the caller's P to Grain. Neither an overridden
