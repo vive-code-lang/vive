@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProviderFacts
 import Vive.Compiler.Package.Image
+import Vive.Core.IR.TypeTraversal
 
 /-! Compare type requirements by the callers they admit. For each
     representation a literal can exclude it or bound the domain's endpoints. -/
@@ -110,19 +111,52 @@ def provides (prior next : Requirements.Property) : Bool :=
 def applies (prior next : Option (List ReadTrigger)) : Bool :=
   prior.all fun scope => next.any fun roles => scope.all roles.contains
 
-/-- A rule with both a local binder and its unique application names the
-    same method in two coordinate systems. A pin can establish it in
-    either one. With multiple incoming tuples only the local form holds. -/
-def bindingForms (call : ProcInstance) (guards : List ProcInstance) : List ProcInstance := Id.run do
-  -- An additional default guard can narrow this rule without
-  -- changing the arguments at which the worker is reached.
-  if guards.tail.isEmpty then return [call]
+/-- Each entry application fixes one position of the local binder.
+    Adding a default guard can name another position without changing
+    the evidence already present for the first. -/
+private def coordinates (guards : List ProcInstance) : List (Ty × Ty) := Id.run do
+  if guards.tail.isEmpty then return []
   for scope in guards do
     let names := localParams scope.name scope.types.length
     unless scope.types == names.map Ty.var do continue
-    let [app] := guards.filter (fun g => g.name == scope.name && g != scope) | continue
-    if names.length == app.types.length then return [call,call.subst (names.zip app.types)]
-  return [call]
+    let mut fields := []
+    for g in guards do
+      unless g.name == scope.name && g.types.length == names.length do continue
+      let [field] := (scope.types.zip g.types).filter (fun (a,b) => a != b) | continue
+      -- Only caller terms are entry coordinates. A local reference
+      -- in a recursive default condition is not an assignment.
+      unless field.2.anyTerm scope.types.contains do fields := field :: fields
+    return fields
+  return []
+
+inductive BindingFact where
+  | method (name : String) (arity : Nat)
+  | component (position : List Nat) (shape : Ty)
+  deriving DecidableEq
+
+/-- Keep every argument and constructor at its own path. A known local
+    parameter also denotes the caller term at that path. Independent
+    coordinates must not require a product of equivalent call tuples. -/
+def bindingForms (call : ProcInstance) (guards : List ProcInstance) : List BindingFact := Id.run do
+  let fields := coordinates guards
+  let mut facts := [BindingFact.method call.name call.types.length]
+  let mut pending := call.types.zipIdx.map fun (t,i) => ([i],t)
+  repeat
+    let (path,t) :: rest := pending | break
+    pending := rest
+    let shape ← match t with
+      | .named n args =>
+        for a in args, i in [:args.length] do pending := (i :: path,a) :: pending
+        pure (Ty.named n (List.replicate args.length .word))
+      | .var _ =>
+        for (localTy,actual) in fields do
+          if localTy == t then pending := (path,actual) :: pending
+        pure t
+      | _ =>
+        if let some a := t.inner? then pending := (0 :: path,a) :: pending
+        pure (t.withInner .word)
+    facts := .component path shape :: facts
+  return facts
 
 def covered (old : List Need) : Need → Bool
   | .loan k gs =>

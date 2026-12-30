@@ -2381,6 +2381,24 @@ pub fn main():word
         verify(after.replace(call, call.replace("<U>", "<K>")), "quote.requires now needs")
         invoke(client, error="no implementation for")
 
+    # Naming a second parameter in a new default condition does not
+    # change the first parameter of the existing requirement.
+    conditional = pair.replace("Version<T,u8>", "Version<T,K>").replace(
+        "quote<R>", "quote<R,A,B>").replace("item<R,word,u8>", "item<R,A,B>").replace(
+        "p:&Cell<U,K>):word => 7", "p:&Cell<U,K>):word => pick<U>()").replace(
+        "leaf<T>()", "leaf<T,V>()")
+    conditional += "bind pick<word> fixed\nbind leaf<word,u8> fixed\n"
+    (client / "lib.vive").write_text(cell.replace("Cell(n)", "Cell(n,true)").replace(
+        "quote(&x)", "quote<Cell<word,bool>,word,bool>(&x)"))
+    (provider / "lib.vive").write_text(conditional)
+    assert invoke(client, "run", "--entry", "main")["result"] == 9
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(conditional)
+    verify(conditional.replace("pick<U>()", "leaf<U,K>()"))
+    assert invoke(client, "run", "--entry", "main")["result"] == 9
+    verify(conditional.replace("pick<U>()", "leaf<K,U>()"), "quote.requires now needs")
+    invoke(client, error="no implementation for")
+
     # A=B follows only from selecting this family. Either caller spelling
     # already establishes pick<T>, but neither establishes pick<K>.
     for name, roles in (("A", "T,word"), ("B", "word,T")):

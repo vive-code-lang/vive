@@ -277,10 +277,12 @@ private def bindingGuards (scope : Core.ProcInstance) (route : BindingRoute)
   let .binding app := duty.goal | return [scope]
   let uses := fun t => (app :: duty.selectedBodies).any fun call =>
     call.types.any fun arg => arg.anyTerm (· == t)
-  let types := args.zipWith (fun arg localTy =>
-    if arg.isSome && uses localTy then arg.getD localTy else localTy) scope.types
-  if types == scope.types then return [scope]
-  return [scope,{scope with types}]
+  let mut guards := [scope]
+  for arg in args, localTy in scope.types, i in [:args.length] do
+    let some t := arg | continue
+    if uses localTy then
+      guards := {scope with types := scope.types.set i t} :: guards
+  return guards
 
 /-- Keep stable local coordinates when a route disappears. A worker
     reached with just one tuple can also be interpreted in the entry's
