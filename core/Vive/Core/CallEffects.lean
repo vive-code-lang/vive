@@ -55,4 +55,24 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (poli
     Result CallRestrictions := do
   CallPolicy.propagate p instances (← policy.sources p)
 
+/-- A written guard can name a concrete call outside the executable
+    instance set. Check its selected bodies without granting an open
+    package promise or adding the dormant call to code generation. -/
+def CallRestrictions.writtenEffect (r : CallRestrictions) (program : Checked)
+    (procs : Std.HashMap String CheckedProc) (policy : CallPolicy) (app : ProcInstance) :
+    EffectVerdict := Id.run do
+  let verdict := r.callEffect app.name app.types
+  unless verdict == .conditional && app.types.all TypeGrowth.isGround do return verdict
+  let methods := (program.methods.index procs.size).read
+  let params := fun n => procs[n]?.elim [] (·.decl.params)
+  let calls := fun n => do
+    let some q := procs[n]? | throw s!"unknown procedure '{n}'"
+    if let some issue ← q.violation? policy r.nativeTypes then throw issue.reason
+    q.callSites
+  let next : ProcInstance → Result (List ProcInstance) := fun request => do
+    let target ← program.selectMethod request
+    CallPolicy.dispatchFrontier methods target params calls
+  if Analysis.Reachable.allFromRoots [app] next (fun _ => true) then return .safe
+  return .conditional
+
 end Vive.Core

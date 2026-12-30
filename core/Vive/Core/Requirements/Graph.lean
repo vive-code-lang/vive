@@ -95,7 +95,7 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     let some workers := ctx.workers | throw "missing worker effects"
     let name := if policy == .deadlockFree then "deadlock_free" else "restricted call"
     let explain := fun reason => s!"{use.location}: {name} '{ctx.sourceName app.name}': {reason}"
-    unless workers.callEffect app.name app.types == .safe && !workers.external app.name app.types do
+    unless workers.writtenEffect program ctx.procs .concurrent app == .safe && !workers.external app.name app.types do
       let detail ← if workers.external app.name app.types then pure " (storage with an implicit native provider)"
         else workers.explain program .concurrent app
       throw (explain ("requires a worker-safe target" ++ detail))
@@ -107,7 +107,10 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     let kind := if isolated then "isolated call" else "parallel worker"
     let effects ← if isolated then ctx.isolation.get else
       ctx.workers.elim (throw "missing worker effects") pure
-    match effects.callEffect app.name app.types with
+    let policy := if isolated then CallPolicy.isolated else .concurrent
+    let verdict := if ctx.isConcrete procedure then effects.writtenEffect program ctx.procs policy app
+      else effects.callEffect app.name app.types
+    match verdict with
     | .safe =>
       if effects.external app.name app.types then
         throw s!"{use.location}: {kind} '{ctx.sourceName app.name}' uses storage with an implicit native provider"
@@ -121,7 +124,6 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     | .excluded =>
       let reason := if isolated then "can fault, communicate or use a native provider"
         else "can fault or reach a foreign provider without the threadsafe contract"
-      let policy := if isolated then CallPolicy.isolated else .concurrent
       let detail ← effects.explain program policy app
       throw s!"{use.location}: {kind} '{ctx.sourceName app.name}' {reason}{detail}"
   | .disposeOnFault app ty =>

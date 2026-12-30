@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEffects
 import Vive.Core.Effects.Flow
 import Vive.Core.Effects.Progress.Network
 
@@ -23,14 +24,14 @@ def check (ctx : Context) (call : ProcInstance) (policy : Policy) : Result Unit 
   match policy with
   | .allows permissions =>
     let bounds ← permissions.mapM (resolve ctx.program.records args)
-    if ctx.isolation.callEffect target.name target.types == .safe then return
+    if ctx.isolation.writtenEffect ctx.program ctx.procs .isolated target == .safe then return
     let f ← infer ctx call false
     for e in f.effects do
       unless bounds.any (allowed · e) do
         let reason := describe ctx.program.records args e.resource
         throw s!"effect '{e.label}' on {reason} is outside the permitted resources"
   | .deadlockFree =>
-    if ctx.isolation.callEffect target.name target.types == .safe then return
+    if ctx.isolation.writtenEffect ctx.program ctx.procs .isolated target == .safe then return
     Progress.check (← infer ctx call)
 
 end Vive.Core.Effects

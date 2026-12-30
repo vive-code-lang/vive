@@ -1136,6 +1136,22 @@ fn relay<R>():word => pick<R,Marker>()
             else:
                 self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
 
+            for guard in ("isolated", "permit[]"):
+                for keep in ("", f"pub fn keep():word => {target}()\n"):
+                    self.source.write_text(body + f"""pub proc caller in out?:word ok out err -
+  set out 1
+  return ok
+dormant:
+  call.{guard} {target} out ?
+  return ok
+end
+""" + keep)
+                    if allowed:
+                        result = subprocess.check_output([VIVE, "run", self.source, "caller"])
+                        self.assertEqual(json.loads(result), {"status": "ok", "result": 1})
+                    else:
+                        self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
+
     def test_worker_permission_skips_dormant_dispatch_without_storage(self):
         self.source.write_text("""opaque record Marker dispose via close item:word
 fn close(x:word)
