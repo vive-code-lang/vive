@@ -47,6 +47,9 @@ structure Graph where
   /-- Result parameters still exposed to an enclosing receiver. Only
       the discarded-expression projection records these keys. -/
   exposed : List Key := []
+  /-- Anonymous singletons may be numeric conversions or constructors.
+      Replay a numeric receiver only after the surrounding shape is known. -/
+  conversions : List (Key × Key) := []
 
 /-- An unsupported shape leaves the operand to ordinary type checking. -/
 abbrev Build := StateT Graph Option
@@ -287,6 +290,10 @@ def exposeWorker (value : Producer) : Producer := do
     if ty.isNone then modify fun g => {g with exposed := i :: g.exposed}
   return k
 
+def observeConversion (out payload : Key) : Build Unit := do
+  unless (← get).exposed.isEmpty do
+    modify fun g => {g with conversions := (out,payload) :: g.conversions}
+
 /-- A scalar operation can finish selecting its workers locally and
     convert the result later. A constructor cannot: its fields receive
     the final element types directly. Preserve each inner boundary. -/
@@ -294,6 +301,9 @@ def scalarBoundary (value : Producer) : Producer := do
   let outer := (← get).exposed
   let k ← value
   drain
+  -- Replayed workers prepend fresh keys. Once the prefix is fixed,
+  -- do not scan its accumulated typed operands at every operator.
+  if (← get).exposed.head? == outer.head? then return k
   if let .ok (some ty) := choose (← node (← root k)) then
     if ty.head.isScalar then modify fun g => {g with exposed := outer}
   return k
@@ -467,17 +477,34 @@ def summarize (value : Producer) : Option Producer := do
   let (i,net) ← (retain value).run {}
   replay net.nodes i
 
+/-- A numeric `.(x)` can supply a width to `x`, unlike the ordinary
+    constructor equations, which only infer the enclosing type. Replay
+    outside in so nested conversions receive the same context as lowering.
+    Nominal and array fields are supplied by their layout instead. -/
+private def workerTypes (g : Graph) : Option (List Ty) := do
+  let pass : Build Unit := do
+    for (out,payload) in g.conversions do
+      let .ok t := close (← node (← root out)) | continue
+      if t.head.isScalar then
+        numericDestination payload t.head true
+        -- The payload can itself be the next anonymous conversion.
+        drain
+  let (_,result) ← pass.run g
+  (assemble result.nodes result.exposed).toOption
+
 /-- A sibling can determine a default in the independent expression
     without fixing the worker when the product is given a destination.
     Compare exactly those applications, not the whole storage type. -/
 def workerGuard? (value : Producer) : Option (Ty → Bool) := Id.run do
   let some (out,g) := resolve value | return some (fun _ => false)
   if g.exposed.isEmpty then return none
-  let .ok before := assemble g.nodes g.exposed | return some (fun _ => false)
+  let some before := workerTypes g | return some (fun _ => false)
   return some fun dst => Id.run do
-    let receive : Build Unit := do link out (← known dst)
+    -- The worker projection exposes the referent even when every
+    -- yielding arm lends its result and storage holds the reference.
+    let receive : Build Unit := do link out (← known dst.referent)
     let some (_,received) := (receive <* drain).run g | return false
-    let .ok after := assemble received.nodes g.exposed | return false
+    let some after := workerTypes received | return false
     return before == after
 
 /-- All outputs of a forwarded worker start from the same inputs.

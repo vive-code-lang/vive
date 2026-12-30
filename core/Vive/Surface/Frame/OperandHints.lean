@@ -515,14 +515,16 @@ def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List 
 
 private abbrev Producer := TypeNet.Build TypeNet.Key
 
-private def OperandContext.netFields (arm : String) (args : List (Expr × Option TypeNet.Key)) :
+private def OperandContext.netFields (arm : String) (args : List (Expr × Option TypeNet.Key)) (discarded : Bool) :
     TypeNet.FieldMap := fun name => do
   let shape ← h.shapes.lookup? name
   let tag := if arm.isEmpty then none else some arm
   let fields ← (shape.fields name tag).toOption
   let proc := NamedConstructor.signature ⟨name,none,shape,[],tag⟩ h.calls fields
   let slots ← operandRows? h.groups proc.frame.logical proc.inputs (·.name) args
-  let relevant := slots.filter fun (f,_,_) => f.type.any (needsTypeArgument proc.typeParams)
+  -- An anonymous constructor can receive its entire nominal identity
+  -- from another arm, including the widths of non-generic fields.
+  let relevant := if discarded then slots else slots.filter fun (f,_,_) => f.type.any (needsTypeArgument proc.typeParams)
   let row : List (Core.Ty × TypeNet.FieldValue) ← relevant.mapM fun (f,value,src) => do
     let formal ← f.type.bind (h.calls.formalType? proc)
     if let .unary {text := "..", ..} arg := value then
@@ -674,7 +676,11 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
       if fp then return item
       return ← TypeNet.term (Std.HashMap.ofList [("",item)]) (.array args.length (.var ""))
     let arm := if t.text.front == '.' then t.text.drop 1 else t.operandName.text
-    TypeNet.construct arm ids (fun inputs => h.netFields arm (args.zip inputs))
+    let discarded := read matches .discard
+    let out ← TypeNet.construct arm ids (fun inputs => h.netFields arm (args.zip inputs) discarded)
+    if discarded && arm.isEmpty then
+      if let [some payload] := ids then TypeNet.observeConversion out payload
+    return out
 
 private def OperandContext.contextualOperand (h : OperandContext m) : Expr → m Bool
   | e@(.call t args) => h.reuse .contextual e <| do
@@ -772,6 +778,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
   | e@(.unary _ x) => do
     unless arithmeticInput e do return ← h.netOrdinary read e
     if read matches .discard then
+      if negativeAtom e then return some (TypeNet.number true)
       return (← h.network read x).map fun a => TypeNet.scalarBoundary (a >>= TypeNet.numericOperand)
     unless ← h.contextualOperand e do
       let t ← h.inspect none e

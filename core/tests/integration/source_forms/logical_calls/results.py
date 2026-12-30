@@ -822,6 +822,49 @@ pub fn caller(k:word):word
                     assert [observe(fn, k) for k in (0, 3)] == [(fee,), (0,)]
                     self.check_framed("sourceProgram")
 
+    def test_discarded_contextual_payloads_and_independent_defaults(self):
+        source = """record Small value:u8 derive copy forget
+record Large value:word derive copy forget
+record Cell<T> value:T derive copy forget
+record Twin<T> a:T b:T derive copy forget
+fn hold<T>(x:&T):&T@x => &x
+fn rate<T:integer>(edit paid:word):T
+  paid += T.bit_width
+  return T(5)
+fn pass<T:integer>(edit paid:word, n:T):T
+  paid += T.bit_width
+  return n
+pub fn caller(k:word):word
+  paid := 0
+  other := {peer}
+  _ := match k == 0
+{arms}
+  return paid
+"""
+        for expr, peer, fee in (
+                (".(pass(edit paid,1))", "u8(7)", None),
+                (".(pass(edit paid,1))", "word(7)", 64),
+                (".(pass(edit paid,u8(1)))", "word(7)", 8),
+                (".(.(rate(edit paid) +% 1))", "u8(7)", None),
+                ("Cell(.(rate(edit paid) +% 1))", "Cell(u8(7))", None),
+                (".(rate(edit paid) +% 1)", "Small(u8(7))", None),
+                (".(rate(edit paid) +% 1)", "Large(word(7))", 64),
+                (".(rate(edit paid) +% u8(1))", "word(7)", 8),
+                ("rate(edit paid) +% (-1)", "i64(7)", 64),
+                ("[rate(edit paid),-1]", "[i64(7),i64(8)]", 64),
+                ("Twin(rate(edit paid),-1)", "Twin(i64(7),i64(8))", 64),
+                ("hold(1 +% 2)", "&k", 0)):
+            arms = [f"    true => {expr}", "    false => other"]
+            for order in (1, -1):
+                body = source.format(peer=peer, arms="\n".join(arms[::order]))
+                if fee is None:
+                    self.source.write_text(body)
+                    self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                    continue
+                fn = self.export(body, [WORD], outputs=1)
+                assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
+                self.check_framed("sourceProgram")
+
     def test_discarded_product_keeps_supplied_fields_and_call_receivers(self):
         source = """record Cell<A,B> first:A second:B derive copy forget
 fn tag<T:integer>(n:word,edit paid:word) -> x:T y:Cell<word,T>
