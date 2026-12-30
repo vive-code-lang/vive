@@ -64,12 +64,24 @@ call. Replacing the policy with a nonfaulting implementation can make
 that path valid. The preview therefore checks storage on that path
 even if the supplier's original policy faults. A value explicitly
 dropped by the caller still needs a disposer.
+An implicit cleanup hook counts as a dependency, but its exit status
+is discarded. Calling the same worker explicitly can propagate a fault.
+Two calls to the same policy with the same type arguments use the same
+implementation, even when a helper makes the second call.
+
+Check literal ranges as well as the `integer` bound. For example,
+`x == 128` excludes `i8`. A value in `range<1,99,u8>` can be compared
+to `128` but cannot store it. When selection fixes the type arguments,
+the preview also checks whether a byte window would expose padding
+and whether a worker meets the required call permissions.
 
 If the same receiver uses `Store<Item>` twice, the associated `Item`
 must agree across both calls, even for different methods. Using
 `Store<Grain>` in one call can therefore fix storage in another.
-Review does not predict the client's code.
-These are checked dependencies, not evidence that an empty store ran a disposer.
+Review does not predict the client's code. A reported dependency on
+open arguments is a reason to inspect the original clients, not a
+guarantee that every remaining combination is admissible or that an
+empty store ran a disposer.
 
 A recursive implementation can require a different associated type
 at each level of an unknown receiver. Even a single call can double a

@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "801c1fc686bf750ff78909369d1c041376e7ec7a",
+  "reviewed_commit": "75dd852e04105f4bb36c465fab6b92153e1b4b29",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Keep caller-local requirements independent of forwarded witnesses. Check held residents against the selected fault path using the same frame reader on both migration images. Share repeated policy inputs and honor receiver bounds. No source, ABI or package format change.",
+  "review_reason": "Separate executable fault edges from implicit storage dependencies. Keep each resident and policy tuple consistent through nested calls. Enforce integer limits, byte representations and worker permissions for selected applications in migration and review. No change to source syntax, ABI or package format.",
   "paths": [
     ".github/workflows/",
     "Makefile",

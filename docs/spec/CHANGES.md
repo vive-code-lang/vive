@@ -76,6 +76,10 @@ slice methods and policies. An inferred requirement such as `key`
 restricts the body that uses it, not an override that skips it.
 A caller's own requirement still applies. Disposal of a value held
 across a call depends on whether the selected implementation can fault.
+A disposer is a dependency but its implicit invocation does not propagate
+a fault. Repeated calls to one policy tuple cannot disagree on the selected
+body. Check the selected body's integer limits and, for fixed type
+arguments, its byte projections and worker permissions.
 Calls to the same interface on that receiver must agree on its
 associated types. Recursive calls keep each public provider operation
 without duplicating the entire report at every step.
@@ -12757,3 +12761,5 @@ Interface review at `30c73df4dfdd586f56b4df358627079bb28063da`: Follow public po
 Interface review at `d1e89f226b5e63d93a3583d1f61df2fe49efdb2b`: Follow authored slice methods through facade dispatch. Apply inferred structural properties in their selected bodies and project forced policy defaults through recursive calls. Preserve provider operations with a per-entry traversal. No source, ABI or package format change.
 
 Interface review at `801c1fc686bf750ff78909369d1c041376e7ec7a`: Keep caller-local requirements independent of forwarded witnesses. Check held residents against the selected fault path using the same frame reader on both migration images. Share repeated policy inputs and honor receiver bounds. No source, ABI or package format change.
+
+Interface review at `75dd852e04105f4bb36c465fab6b92153e1b4b29`: Separate executable fault edges from implicit storage dependencies. Keep each resident and policy tuple consistent through nested calls. Enforce integer limits, byte representations and worker permissions for selected applications in migration and review. No change to source syntax, ABI or package format.
