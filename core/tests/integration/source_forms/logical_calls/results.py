@@ -993,6 +993,42 @@ pub fn caller(k:word):word
                 assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
                 self.check_framed("sourceProgram")
 
+    def test_discarded_scalar_sibling_cannot_hide_a_supplied_worker(self):
+        source = """record Row n:word derive copy forget
+record Twin<T> a:T b:T derive copy forget
+record Wrap<A,B> {fields} derive copy forget
+fn Row_rate<T:integer>(self:&Row,edit fee:word):T
+  fee += T.bit_width +% self.n
+  return T(0)
+fragment Pick(place k, syntax b, place other)
+  _ := match k == 0
+{arms}
+pub fn caller(k:word):word
+  fee := 0
+  rows := [Row(3)]
+  other := {peer}
+  expand Pick(k,rows[0].{method}(edit fee),other)
+  return fee
+"""
+        for field_order in (1, -1):
+            def wrap(number, pair):
+                return "Wrap(" + ", ".join([number, pair][::field_order]) + ")"
+
+            fields = " ".join(["n:A", "pair:Twin<B>"][::field_order])
+            arms = ["    true => " + wrap("k +% 1", ".(1, ..)"), "    false => other"]
+            for order in (1, -1):
+                for method, width, fee in (("rate", "u8", None), ("rate", "word", 67),
+                                           ("rate<u8>", "u8", 11), ("rate<u8>", "word", 11)):
+                    peer = wrap("word(4)", f"Twin({width}(2),{width}(3))")
+                    body = source.format(fields=fields, arms="\n".join(arms[::order]), peer=peer, method=method)
+                    if fee is None:
+                        self.source.write_text(body)
+                        self.assert_rejected([VIVE, "check", self.source], "Discarded result 1", "Specify type arguments")
+                    else:
+                        fn = self.export(body, [WORD], outputs=1)
+                        assert [observe(fn, k) for k in (0, 1)] == [(fee,), (0,)]
+                        self.check_framed("sourceProgram")
+
     def test_discarded_supplied_calls_keep_their_local_receiver(self):
         source = """record Row n:word derive copy forget
 record Twin<T> a:T b:T derive copy forget

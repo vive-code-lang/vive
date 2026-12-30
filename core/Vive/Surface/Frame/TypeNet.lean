@@ -347,9 +347,12 @@ def observeConversion (out payload : Key) (takesFloat : Bool) : Build Unit := do
     convert the result later. A constructor cannot: its fields receive
     the final element types directly. Preserve each inner boundary. -/
 def scalarBoundary (value : Producer) : Producer := do
-  let outer := (← get).exposed
+  -- A pending sibling can splice a supplied worker while draining.
+  -- Solve only this expression's links before hiding its local workers.
+  let (outer,prior) ← modifyGet fun g : Graph => ((g.exposed,g.pending), {g with pending := []})
   let k ← value
   drain
+  unless prior.isEmpty do modify fun g => {g with pending := prior}
   let i ← root k
   let n ← node i
   let compact := n.ty.isNone && (n.typed matches _ :: _ :: _)
