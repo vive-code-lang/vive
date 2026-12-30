@@ -49,8 +49,10 @@ also covers conditional arrays and calls through captured places and
 exposed child fields. It follows anonymous conversion targets, preserves
 signed defaults and compares the referents of shared loans. A forwarded
 method result uses its receiver for both execution and source-frame
-checking. A primitive can read an imported word
-without passing it to another procedure. The signed-list ambiguity check
+checking. A forwarded argument gets its type from the actual supplier,
+including an indexed byte, an opened field or a fragment input. Case
+defaults are local to the selected constructor. A primitive can read an
+imported word without passing it to another procedure. The signed-list ambiguity check
 does not apply to a prefix expression such as `~ -2`. Repair discovery
 keeps separate declaration sites, including a type and a code family
 with the same name. `vive show` with `FILE#NAME` selects the declared
@@ -59,8 +61,9 @@ lookup includes ambient operations. Packing dependencies does not
 add their unrelated workers to the package's callers, specializations
 or local names. A local receiver's registration remains visible even
 when the method and its implementation both come from a dependency.
-Migration follows reexports, checked record layouts
-and private dispatch targets by type tuple, not just worker bodies.
+Migration follows reexports, checked record layouts and private
+dispatch targets by type tuple. It compares a private disposer selected
+through generic storage even if another type argument remains open.
 
 ## Draft 522 / contract 534 — Check frame ownership before a call copies or lends a place
 
@@ -12723,3 +12726,5 @@ Interface review at `53aa4a8a92f1237ad79b3e4875a145276b0a4d04`: Review 34f2f7b76
 Interface review at `c517144bc5bd72597f0e49d6e4ed5242923efa2b`: Review worker selection across shared fields, nested numeric conversions, signed defaults, loan referents and bounded receivers. Review ambient lookup and package-owned dispatch, callers and applications in packed dependencies. No Core language, ABI or package format change.
 
 Interface review at `909aaca60751e2e84d7eee92f934302ccf53b8c3`: Check discarded workers before conditional array storage, aggregate loan comparison and bounded arithmetic. Review captured indices, shared formals, exposed children and delayed arm projection scope in both readers. No Core language, ABI or package format change.
+
+Interface review at `40e70e4d2aaa80056e3cd84a6d2cc9628c5775eb`: Review the selected roles, labels and paths of forwarded operands in both readers, including private fragment suppliers and exposed fields. Compare the bodies of selected generic storage disposers across reexports. No Core language, ABI or package format change.

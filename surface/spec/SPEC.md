@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `909aaca60751e2e84d7eee92f934302ccf53b8c3`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `40e70e4d2aaa80056e3cd84a6d2cc9628c5775eb`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -2413,6 +2413,12 @@ declares `row`. A `yield` inside the opening retains those bindings
 and field selections even when a later arm supplies the result type.
 A receiver passed to a shared formal supplies the referent type, just
 as in the corresponding explicit function call.
+Forwarded inputs supply evidence from the same places as the call.
+For `..price`, an exposed field uses its stored parent. A bare `..`
+inside a fragment uses that fragment's supplied roles, never a caller
+local that happens to share a formal name. Declared defaults belong
+to the selected case. Checking the type of a captured element never
+reads its index again.
 In `_:T := match ...`, each arm receives `T` directly: no other arm
 can supply a narrower computing width. The same applies if every name
 sharing the annotation is `_`. An explicit worker type still wins.

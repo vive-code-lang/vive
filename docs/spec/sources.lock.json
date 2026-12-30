@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "909aaca60751e2e84d7eee92f934302ccf53b8c3",
+  "reviewed_commit": "40e70e4d2aaa80056e3cd84a6d2cc9628c5775eb",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Check discarded workers before conditional array storage, aggregate loan comparison and bounded arithmetic. Review captured indices, shared formals, exposed children and delayed arm projection scope in both readers. No Core language, ABI or package format change.",
+  "review_reason": "Review the selected roles, labels and paths of forwarded operands in both readers, including private fragment suppliers and exposed fields. Compare the bodies of selected generic storage disposers across reexports. No Core language, ABI or package format change.",
   "paths": [
     ".github/workflows/",
     "Makefile",

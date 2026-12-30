@@ -32,6 +32,11 @@ even if both worker bodies stay the same. If `width<T>()` returns
 `sizeof<T>()`, changing the only field of a private `Cell` from `u16`
 to `u32` also changes a caller of `width<Cell>()`. Inspect
 `changed_workers` even when `changed_steps` is empty.
+A reexport can also depend on a private disposer. If `forward<T>`
+calls `reserve<Grain,T>` and that worker owns `slots<Grain>`, review
+changes to the disposer of `Grain` even while `T` is open. This is a
+checked dependency, not evidence that an empty store ran the disposer.
+
 A difference returns status 1
 and blocks application; rejection or stale inputs return
 2. A successful comparison does not qualify a new SDK, prove native
@@ -458,6 +463,12 @@ Check calls through `place item = rows[index]` too. If only another
 match arm selects the width of `item.rate(edit paid)`, write the
 intended width, for example `item.rate<u16>(edit paid)`. Keep the
 alias: replacing it with `rows[index]` could read a later index.
+
+For `Twin<T>` with fields `a:T` and `b:T`, check what supplies `b`
+in `Twin(rate(edit paid), ..)`. A fragment passed `seed:u8` as `b`
+uses that byte, not a caller's unrelated `b:word`. If the other arm
+contains a stored `Twin<word>`, write `rate<u8>(edit paid)` to keep
+the eight-bit charge. Changing the caller's local cannot fix the call.
 
 With `_:word := match ...`, the same unpinned call now selects the
 64-bit worker even beside a byte. Pin `rate<u8>(edit paid)` if the
