@@ -2189,13 +2189,20 @@ fn inner<P>():word => levy<P,P,word,u8,u8>()
 bind inner<Plain> exact""")
     discharged = only_relay.replace("relay<Plain,R,A,B,B>", "relay<Plain,Plain,A,u8,word>").replace(
         "bind leaf<Plain,word,u8> exact\n", "")
-    covered = [(shared, 14), (outer_exact, 7), (worker_exact, 7), (guarded, 14), (discharged, 14)]
+    # Matching R against Plain informs dispatch, but the expression in
+    # the public caller's tuple is still R, including on a second path.
+    refined = shared.replace("relay<Plain,R,A,B,A>", "relay<R,R,A,B,A>")
+    refined_only = unguarded.replace("relay<Plain,R,A,B,B>", "relay<R,R,A,B,A>")
+    refined_exact = discharged.replace("relay<Plain,Plain,A,u8,word>", "relay<R,R,A,u8,word>")
+    covered = [(shared, 14), (outer_exact, 7), (worker_exact, 7), (guarded, 14), (discharged, 14),
+               (refined, 14), (refined_exact, 14)]
     cases = [
         (source, "return rotate<R,A,B>", "return rotate<R,B,A>", 7),
         (receiver, "return pick<R,A,B>", "return pick<R,B,A>", 7),
         (routes, leaf, requires_pick, 14),
         (only_relay, leaf, requires_pick, 14),
         (unguarded, "=> leaf<R,A,B>()", "=> leaf<R,X,B>()", 14),
+        (refined_only, "=> leaf<R,A,B>()", "=> leaf<R,B,A>()", 14),
         (open_relay, leaf, requires_pick, 14),
         *((text, leaf, "leaf<R,A,B>():word => pick<R,B,A>()", value) for text, value in covered),
         (direct, "if n == 0 return pick<R,A,B>", "if n == 0 return pick<R,B,A>", 21),
@@ -2235,6 +2242,8 @@ bind inner<Plain> exact""")
             # Moving the base case into the helper (not just copying
             # it) leaves a single call in the same entry coordinates.
             replacements.append((nested, 7))
+        if initial == refined_only:
+            replacements.append((refined_only.replace("=> leaf<R,A,B>()", "=> leaf<R,X,B>()"), 14))
         if (initial, answer) in covered:
             replacements.append((initial.replace(leaf, requires_pick), answer))
         if initial == receiver:
