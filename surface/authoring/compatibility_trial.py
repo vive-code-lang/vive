@@ -205,6 +205,20 @@ fn bill<P:integer>(k:word, p:P):word
 pub fn main(k:word):word => bill(k,u8(7))
 ''', ['0'], fee, revised
 
+    for kind, peer, fee, revised in [('parameter', 'p', 64, None), ('integer', 'u8(7)', 64, None),
+                                     ('single', 'f32(7)', 32, refused), ('double', 'f64(7)', 64, None)]:
+        yield f'precision:{kind}', f'''fn price<F:float>(edit fee:word, n:F):F
+  fee += F.bit_width
+  return n
+fn bill<P:integer>(k:word, p:P):word
+  fee := 0
+  _ := match k == 0
+    true => .(price(edit fee,1.0) + 1.0)
+    false => {peer}
+  return fee
+pub fn main(k:word):word => bill(k,u8(7))
+''', ['0'], fee, revised
+
     for name, cells, mask in [('compact', '15 -4', 3), ('separated', '15, -4, 19', 11),
                               ('difference', '(15 -4), 19', 12)]:
         yield 'members:' + name, MEMBERS.format(cells=cells), [], mask, None
