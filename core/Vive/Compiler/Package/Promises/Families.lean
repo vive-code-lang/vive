@@ -159,7 +159,7 @@ private def nodes (t : Ty) : Nat := t.foldTerms (fun n _ => n + 1) 0
     Track the size before serializing: never turn shared evidence
     into a larger tree than the written terms being combined. -/
 private def commonTerm (first : Std.HashMap (Ty × Ty) Ty) (budget : Nat)
-    (lhs rhs : Ty) : Option Ty := do
+    (lhs rhs : Ty) (requireShape := false) : Option Ty := do
   let mut pending := [(lhs,rhs)]
   let mut known : Std.HashMap (Ty × Ty) (Ty × Nat) := {}
   repeat
@@ -167,7 +167,10 @@ private def commonTerm (first : Std.HashMap (Ty × Ty) Ty) (budget : Nat)
     if known.contains (x,y) then
       pending := rest
       continue
-    if let some t := first[(x,y)]? then
+    -- The root stays at the bottom of the worklist. When establishing
+    -- a variable's equation, use its name only below the root.
+    let written := if requireShape && rest.isEmpty then none else first[(x,y)]?
+    if let some t := written then
       known := known.insert (x,y) (t,nodes t)
     else
       let args ← match x,y with
@@ -210,20 +213,29 @@ def Arguments.common (a b : Arguments) : Arguments := Id.run do
     b.equations.flatMap fun (x,y) => [x,y]
   let l := project left roots
   let r := project right roots
+  -- A class has names and can also have a shape. Intersect both,
+  -- even when every route calls the argument A. A=B[2], B=C and
+  -- A=F[2], F=C share A=C[2] without sharing either written equation.
+  let names := roots.foldl (init := ({} : Std.HashSet String)) fun names root =>
+    root.foldTerms (fun ns t => match t with | .var n => ns.insert n | _ => ns) names
   let mut first : Std.HashMap (Ty × Ty) Ty := {}
-  let mut seen : Std.HashSet Ty := {}
+  let mut shapes := []
   let mut pairs := []
-  -- Only split existing classes. Importing new equations around a
-  -- recursive edge could grow an unbounded family of derived terms.
-  for t in keys do
-    if seen.contains t then continue
-    seen := seen.insert t
+  for name in names.toList.mergeSort do
+    let t := Ty.var name
     let value := (l[t]!,r[t]!)
-    if let some p := first[value]? then pairs := (p,t) :: pairs
-    else first := first.insert value t
+    if let some p := first[value]? then
+      pairs := (p,t) :: pairs
+    else
+      first := first.insert value t
+      unless (value.1 matches .var _) || (value.2 matches .var _) do
+        shapes := (t,value) :: shapes
   for t in roots do
     first := first.insertIfNew (l[t]!,r[t]!) t
   let budget := Thunk.mk fun _ => roots.foldl (fun n t => n + nodes t) 0
+  for (t,x,y) in shapes do
+    if let some shape := commonTerm first budget.get x y true then
+      pairs := (t,shape) :: pairs
   let entry := a.entry.zipWith (fun x y => do
     let lhs ← x
     let rhs ← y
