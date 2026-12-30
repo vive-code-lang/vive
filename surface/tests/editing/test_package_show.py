@@ -84,6 +84,23 @@ pub fn price(base fee:word):word => charge(.., fee: base, scale: 3)
         self.assertEqual(local, dict(public, entry="lib.vive#quantity",
                                      signature=dict(signature, name="lib.vive#quantity", scope="local")))
 
+    def test_ambient_leaf_is_local_even_without_a_procedure_header(self):
+        self.source.write_text("""ambient fn convert_unsigned = f32.from_u32
+pub fn unsigned_sample(raw:word) -> result:f32
+  invoke convert_unsigned raw result ?
+""")
+        local = self.show("lib.vive#convert_unsigned", "--callers", "--json")
+        caller, = local["callers"]
+        self.assertEqual(caller["procedure"], "prices@1/lib.vive::unsigned_sample")
+        self.assertEqual(local["procedure"], "prices@1/lib.vive::convert_unsigned")
+        self.assertIsNone(local["signature"])
+        with (self.root / "vive.toml").open("a") as manifest:
+            manifest.write('sources=["lib.vive", "other.vive"]\n')
+        (self.root / "other.vive").write_text("fn convert_unsigned(n:word):word => n\n")
+        error = json.loads(self.show("convert_unsigned", "--json", status=2))
+        self.assertEqual(error["message"], "ambiguous procedure 'convert_unsigned': "
+                         "lib.vive#convert_unsigned, other.vive#convert_unsigned")
+
     def test_local_edit_handler_never_selects_a_resident_adapter(self):
         for visibility in ("pub ", ""):
             self.source.write_text(f"""pub record Row repr C items:array<word,2> derive copy forget

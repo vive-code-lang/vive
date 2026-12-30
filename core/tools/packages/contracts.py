@@ -39,7 +39,9 @@ def local_signatures(image, label, file=None):
             continue
         # ProcedureScope.assignName qualifies private package symbols by origin.
         symbol = sig["name"].removesuffix("@" + sig["origin"]) if sig["isPrivate"] else sig["name"]
-        if (issuer, symbol) in declarations:
+        # Ambient operations have a checked native signature but no
+        # procedure header in the retained package vocabulary.
+        if (issuer, symbol) in declarations or "ambient" in (sig["nativeLeaf"] or {}):
             yield sig
         elif (sig["name"] not in adapters and sig["childWindows"] and
               any(slot == sig["args"][1]["name"] for slot, _ in sig["sourceSlots"])):
