@@ -1046,6 +1046,50 @@ bind unrelated<word> idle
                 self.source.write_text(source.format(worker=stored, guard=guard, extra=extra))
                 self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
 
+    def test_worker_permission_for_partly_fixed_calls(self):
+        main = """opaque record Marker dispose via cleanup item:word
+fn cleanup(x:word)
+  return
+fn pair<P,Q>():word
+{body}
+  return 7
+fn relay<T>():word => pair<Marker,T>()
+fn apply<T>():word
+  {guard} invoke {call}(x)?
+  return x
+pub fn caller():word => apply<word>()
+"""
+        for guard in ("isolated", "permit[]"):
+            for call in ("pair<Marker,T>", "relay<T>"):
+                for param in ("Q", "P"):
+                    with self.subTest(guard=guard, call=call, param=param):
+                        self.source.write_text(main.format(guard=guard, call=call,
+                                                           body=f"  using cells := slots.init<{param}>(1)"))
+                        if param == "P":
+                            self.assert_rejected([VIVE, "check", self.source], "storage with an implicit native provider")
+                        else:
+                            result = subprocess.check_output([VIVE, "run", self.source, "caller"])
+                            self.assertEqual(json.loads(result), {"status": "ok", "result": 7})
+
+    def test_worker_permission_does_not_expand_unrelated_requests(self):
+        # Two transfers generate every permutation, but never reach a native slot.
+        self.source.write_text("""opaque record Marker dispose via cleanup item:word
+fn cleanup(x:word)
+  return
+fn step<A,B,C,D,E,F,G,H,I,J,K,L>(n:word):word
+  if n == 0 return 1
+  a := step<B,C,D,E,F,G,H,I,J,K,L,A>(n - 1)
+  b := step<B,A,C,D,E,F,G,H,I,J,K,L>(n - 1)
+  return a +% b
+pub fn main(n:word):word => step<word,i8,u8,i16,u16,i32,u32,i64,bool,f32,f64,range<0,9>>(n)
+fn phantom<T>():word => 1
+fn safe():word => 2
+pub fn guarded():word
+  isolated invoke safe(x)?
+  return x +% phantom<Marker>()
+""")
+        subprocess.run([VIVE, "check", self.source], check=True, timeout=5)
+
     def test_typed_exits(self):
         fn = self.export("""fn byte_limits n:word -> first last:u8 count:word ! count code:u8 limit:word
   if n > 255 fail n, 2, 255

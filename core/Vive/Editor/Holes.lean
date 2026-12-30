@@ -104,7 +104,7 @@ private def unfinishedWorkers (ctx : Requirements.Context)
 private def callerLimits (ctx : Requirements.Context) (applications : Thunk Applications)
     (affected : Std.HashSet String) : Result Limits := do
   let isolation ← ctx.isolation.get
-  if isolation.blocked.isEmpty && isolation.nativeTypes.isEmpty then return {}
+  if isolation.blocked.isEmpty && isolation.nativeTypes.providers.isEmpty then return {}
   let p := ctx.program
   let methods := p.methodReader affected.size
   let selected : ProcInstance → Option ProcInstance := fun site => do

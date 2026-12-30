@@ -19,7 +19,7 @@ theorem Path.needed {root : ProcInstance} (route : Path p r policy root req name
 
 theorem Located.violation (hit : Located p r policy root d ps why)
     (issued : p.callRestrictions pool policy = .ok r) (closed : Covers p [destination p root] pool) :
-    ∃ j, Needed p [destination p root] j ∧ Violation p.records p.procs policy j.name := by
+    ∃ j, Needed p [destination p root] j ∧ Violation p p.procs policy j.name := by
   obtain ⟨_,_,q,path,read,_,_,issue,_⟩ := hit
   obtain ⟨member,name⟩ := findDecl?_member read
   refine ⟨_,path.needed closed,q,member,name,?_⟩

@@ -95,8 +95,9 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     let some workers := ctx.workers | throw "missing worker effects"
     let name := if policy == .deadlockFree then "deadlock_free" else "restricted call"
     let explain := fun reason => s!"{use.location}: {name} '{ctx.sourceName app.name}': {reason}"
-    unless workers.callEffect app.name app.types == .safe && !workers.external app.types do
-      let detail ← workers.explain program .concurrent app
+    unless workers.callEffect app.name app.types == .safe && !workers.external app.name app.types do
+      let detail ← if workers.external app.name app.types then pure " (storage with an implicit native provider)"
+        else workers.explain program .concurrent app
       throw (explain ("requires a worker-safe target" ++ detail))
     let analysis : Effects.Context := ⟨program,ctx.procs,← ctx.isolation.get⟩
     (Effects.check analysis app policy).mapError explain
@@ -108,7 +109,7 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
       ctx.workers.elim (throw "missing worker effects") pure
     match effects.callEffect app.name app.types with
     | .safe =>
-      if effects.external app.types then
+      if effects.external app.name app.types then
         throw s!"{use.location}: {kind} '{ctx.sourceName app.name}' uses storage with an implicit native provider"
       -- Open type arguments can acquire an allocator or an opaque host
       -- representation even if the selected procedure never changes.

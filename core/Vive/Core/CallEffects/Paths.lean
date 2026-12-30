@@ -11,14 +11,14 @@ namespace Vive.Core
     isolated calls. Its separate fault check ignores representation. -/
 theorem CallPolicy.local_iff (native : CallPolicy.native policy p = index)
     (read : CheckedProc.violation? q policy index = .ok issue) :
-    Satisfies q policy (Storage.External p.records) ↔ issue = none := by
-  rw [← satisfies_iff read]
+    Satisfies q policy (policy.native p) (Storage.External p.records) ↔ issue = none := by
+  rw [← satisfies_iff read,native]
   by_cases requested : (policy != .noFault) = true
   · have exact_ : Storage.External p.records = (fun t => nativeInput index t = true) :=
       funext fun _ => propext (Storage.native_iff requested native).symm
     rw [exact_]
-  have args (ins) : arguments policy (Storage.External p.records) ins ↔
-      arguments policy (fun t => nativeInput index t) ins := by
+  have args (ins) : arguments policy index (Storage.External p.records) ins ↔
+      arguments policy index (fun t => nativeInput index t) ins := by
     unfold arguments
     split <;> simp [requested]
   simp [Satisfies,Header,requested,args]
@@ -27,7 +27,8 @@ theorem CallPolicy.local_iff (native : CallPolicy.native policy p = index)
     call site, callback or registered implementation. A path ends
     on a local violation or a method missing all implementations. -/
 inductive CallPolicy.Excludes (policy : CallPolicy) (p : Checked) : String → Prop where
-  | violation (member : q ∈ p.procs) (reason : ¬ CallPolicy.Satisfies q policy (CallPolicy.Storage.External p.records)) :
+  | violation (member : q ∈ p.procs)
+      (reason : ¬ CallPolicy.Satisfies q policy (policy.native p) (CallPolicy.Storage.External p.records)) :
       Excludes policy p q.decl.name
   | caller (member : q ∈ p.procs) (site : q.Invokes callee types)
       (excluded : Excludes policy p callee) : Excludes policy p q.decl.name

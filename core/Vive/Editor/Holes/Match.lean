@@ -202,7 +202,7 @@ private def selectedSafe (ctx : Context) (app : ProcInstance) (policy : CallPoli
   let .ok reached := p.indexedInstances ctx.effects.targets methods [root] | return false
   let natives := ctx.effects.workers
   return reached.all fun i =>
-    (policy == .noFault || !natives.external i.types) &&
+    (policy == .noFault || !natives.external i.name i.types) &&
     (ctx.effects.targets[i.name]!.violation? policy natives.nativeTypes matches .ok none)
 
 private def settlesFault (ctx : Context) (app : ProcInstance) (held : List Ty) :=
@@ -230,7 +230,7 @@ private def respectsCallers (ctx : Context) (f : Frame) (op : Op) : Bool := Id.r
   for ⟨goal,bs,mask⟩ in limits.getD f.body.name [] do
     let types := TypeBindings.substTuple ts bs
     let permit := fun (policy : CallPolicy) (r : CallRestrictions) =>
-      !r.external types && match r.callEffect name types with
+      !r.external name types && match r.callEffect name types with
         | .safe => true
         | .excluded => false
         | .conditional => !types.all TypeGrowth.isGround || selectedSafe ctx ⟨name,types⟩ policy

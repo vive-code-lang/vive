@@ -11,7 +11,7 @@ structure CallPolicies (α : Type := CallRestrictions) where
   workers : α
   isolation : α
 
-def CallPolicies.add (native : Std.HashSet String) (q : CheckedProc)
+def CallPolicies.add (native : CallPolicy.Storage.Index) (q : CheckedProc)
     (direct : CallPolicies (List String)) : Result (CallPolicies (List String)) := do
   if (← q.violation? .isolated native).isNone then return direct
   let direct := {direct with isolation := q.decl.name :: direct.isolation}
@@ -24,7 +24,7 @@ def CallPolicies.add (native : Std.HashSet String) (q : CheckedProc)
     Inference may never request the isolation result. -/
 @[specialize finish] def Checked.withCallPolicies (p : Checked) (instances : List ProcInstance)
     (finish : CallRestrictions → CallRestrictions → Thunk (Result CallRestrictions) → Result α) : Result α := do
-  let native := CallPolicy.Storage.resolve p.records
+  let native := CallPolicy.Storage.index p.records p.procs p.methods
   let (missing,edges) := CallPolicy.Methods.collect p.methods
   let (direct,edges) ← CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ edges
   let faults ← CallPolicy.propagate p instances ⟨{},missing,direct.faults,edges⟩

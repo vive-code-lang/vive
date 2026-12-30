@@ -197,7 +197,7 @@ theorem callEffect_selected {p : Checked} (unique : p.methods.Unique)
       exact unindexed issued routes dependent first second
 
 def Permits (p : Checked) (policy : CallPolicy) (i : ProcInstance) : Prop :=
-  ∀ j, Needed p [i] j → ¬ Violation p.records p.procs policy j.name
+  ∀ j, Needed p [i] j → ¬ Violation p p.procs policy j.name
 
 theorem callEffect_safe_iff {p : Checked} (unique : p.methods.Unique)
     (chosen : p.instancesFrom roots = .ok instances) (issued : p.callRestrictions instances policy = .ok r)
@@ -210,10 +210,12 @@ theorem callEffect_safe_iff {p : Checked} (unique : p.methods.Unique)
   all_goals exact denied
 
 theorem external_iff {p : Checked} (issued : p.callRestrictions instances policy = .ok r)
-    (active : policy != .noFault) (types : List Ty) :
-    r.external types = false ↔ ∀ t ∈ types, ¬ CallPolicy.Storage.External p.records t := by
+    (active : policy != .noFault) (name : String) (types : List Ty) :
+    r.external name types = false ↔
+      ∀ t ∈ (policy.native p).arguments name types, ¬ CallPolicy.Storage.External p.records t := by
   have storage := (Checked.restrictions_graph issued).1
-  change types.any (CallPolicy.nativeInput r.nativeTypes) = false ↔ _
+  change (r.nativeTypes.arguments name types).any (CallPolicy.nativeInput r.nativeTypes) = false ↔ _
+  rw [storage]
   simp [←CallPolicy.Storage.native_iff active storage]
 
 private theorem gate (verdict : EffectVerdict) (provider : Bool) :
@@ -227,8 +229,8 @@ theorem request_iff {p : Checked} (unique : p.methods.Unique) (chosen : p.instan
     (issued : p.callRestrictions instances policy = .ok r) (active : policy != .noFault)
     (caller : Needed p roots src) (request : Requested p src req) (ground : Ground req.types) :
     ∃ i, p.selectMethod req = .ok i ∧
-      ((r.callEffect req.name req.types == .safe && !r.external req.types) = true ↔
-        Permits p policy i ∧ ∀ t ∈ req.types, ¬ CallPolicy.Storage.External p.records t) := by
+      ((r.callEffect req.name req.types == .safe && !r.external req.name req.types) = true ↔
+        Permits p policy i ∧ ∀ t ∈ (policy.native p).arguments req.name req.types, ¬ CallPolicy.Storage.External p.records t) := by
   have ready := covers chosen
   obtain ⟨i,sel⟩ := (ready.resolved _ (ready.needed caller)).2 req request
   have next := Needed.call caller ⟨req,request,sel⟩
@@ -250,8 +252,8 @@ theorem checked_request_iff (accepted : check program = .ok p) (discovered : p.m
     (issued : p.callRestrictions instances policy = .ok r) (active : policy != .noFault)
     (member : src ∈ instances) (request : Requested p src req) (ground : Ground req.types) :
     ∃ i, p.selectMethod req = .ok i ∧
-      ((r.callEffect req.name req.types == .safe && !r.external req.types) = true ↔
-        Permits p policy i ∧ ∀ t ∈ req.types, ¬ CallPolicy.Storage.External p.records t) := by
+      ((r.callEffect req.name req.types == .safe && !r.external req.name req.types) = true ↔
+        Permits p policy i ∧ ∀ t ∈ (policy.native p).arguments req.name req.types, ¬ CallPolicy.Storage.External p.records t) := by
   obtain ⟨_,chosen,at_⟩ := from_methods discovered member
   exact request_iff (check_methodNames accepted) chosen issued active at_ request ground
 

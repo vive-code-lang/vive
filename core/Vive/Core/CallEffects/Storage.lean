@@ -27,4 +27,16 @@ def edges (records : List Record) :=
   records.foldl (fun acc r =>
     r.fields.foldl (fun es f => collect r.name es f.ty) acc) []
 
+/-- The same nominal set governs slots and those arguments which reach
+    slots. The parameter graph is needed only for a native-bearing tuple. -/
+structure Index where
+  providers : Std.HashSet String := {}
+  inputs : String → List Ty → List Ty := fun _ _ => []
+
+def Index.arguments (s : Index) (name : String) (types : List Ty) : List Ty :=
+  if types.any (uses s.providers.contains) then s.inputs name types else []
+
+def Index.external (s : Index) (name : String) (types : List Ty) : Bool :=
+  (s.arguments name types).any (uses s.providers.contains)
+
 end Vive.Core.CallPolicy.Storage

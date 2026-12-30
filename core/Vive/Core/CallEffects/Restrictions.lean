@@ -16,15 +16,14 @@ structure CallRestrictions where
   blocked : Std.HashSet String
   instances : List (ProcInstance × Bool) := []
   selected : Std.HashMap ProcInstance Bool := .ofList instances
-  nativeTypes : Std.HashSet String := {}
+  nativeTypes : CallPolicy.Storage.Index := {}
   /-- Distinguish intrinsic restrictions from those depending on a selected method. -/
   openEffects : Option OpenCallEffects := none
 
 def CallRestrictions.contains (r : CallRestrictions) (name : String) (types : List Ty) : Bool :=
   r.selected.getD ⟨name, types⟩ (r.blocked.contains name)
 
-def CallRestrictions.external (effects : CallRestrictions) (types : List Ty) :=
-  types.any (CallPolicy.Storage.uses effects.nativeTypes.contains)
+abbrev CallRestrictions.external (effects : CallRestrictions) := effects.nativeTypes.external
 
 /-- Conditional permission is an obligation on the selected implementation. -/
 inductive EffectVerdict where

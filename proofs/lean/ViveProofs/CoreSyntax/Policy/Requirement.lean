@@ -15,7 +15,7 @@ def pending (ctx : Context) (name : String) (application : ProcInstance) :=
   ctx.isConcrete name = false ∧ application.types ≠ []
 
 def worker (w : CallRestrictions) (a : ProcInstance) :=
-  w.callEffect a.name a.types = .safe ∧ w.external a.types = false
+  w.callEffect a.name a.types = .safe ∧ w.external a.name a.types = false
 
 def analysis (ctx : Context) (iso : CallRestrictions) : Vive.Core.Effects.Context :=
   ⟨ctx.program,ctx.procs,iso⟩
@@ -32,7 +32,7 @@ private theorem pending_iff {ctx : Context} {a : ProcInstance} :
     (!ctx.isConcrete proc && !a.types.isEmpty) ↔ pending ctx proc a := by simp [pending]
 
 private theorem worker_iff {r : CallRestrictions} {a : ProcInstance} :
-    (r.callEffect a.name a.types == .safe && !r.external a.types) ↔ worker r a := by
+    (r.callEffect a.name a.types == .safe && !r.external a.name a.types) ↔ worker r a := by
   simp [worker,safe_iff]
 
 private theorem map_iff (r : Result α) : r.mapError f = .ok x ↔ r = .ok x := by cases r <;> simp [Except.mapError]
@@ -59,8 +59,9 @@ theorem reduce_iff (form : (u : Use).goal = .restricted app (.allows ps)) :
       · rintro ⟨iso,read,_,check,rfl⟩; exact ⟨⟨iso,read,check_iff.mp check⟩,rfl⟩
       · rintro ⟨⟨iso,read,check⟩,rfl⟩; exact ⟨iso,read,(),check_iff.mpr check,rfl⟩
     · rw [if_neg (fun h => safe (worker_iff.mp h))]
-      simp only [safe,false_and,bind_iff,iff_false]
-      rintro ⟨_,_,_,bad,_⟩; cases bad
+      cases stored : r.external app.name app.types <;>
+        cases r.explain ctx.program Vive.Core.CallPolicy.concurrent app <;>
+        simp [safe,stored,bind,Except.bind,throw,MonadExceptOf.throw]
 
 theorem discharge_iff (form : (u : Use).goal = .restricted app (.allows ps)) :
     reduce ctx proc u = .ok [] ↔ ¬pending ctx proc app ∧ Discharged ctx app ps := by

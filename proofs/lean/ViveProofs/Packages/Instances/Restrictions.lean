@@ -7,13 +7,13 @@ import Vive.Core.CallEffects.Paths
 namespace ViveProofs.Packages.Instances
 open Vive.Core
 
-def Violation (rs : List Record) (qs : List CheckedProc) (policy : CallPolicy) (name : String) : Prop :=
-  ∃ q ∈ qs, q.decl.name = name ∧ ¬ CallPolicy.Satisfies q policy (CallPolicy.Storage.External rs)
+def Violation (p : Checked) (qs : List CheckedProc) (policy : CallPolicy) (name : String) : Prop :=
+  ∃ q ∈ qs, q.decl.name = name ∧ ¬ CallPolicy.Satisfies q policy (policy.native p) (CallPolicy.Storage.External p.records)
 
 /-- A path to a locally violating body through the supplied tuples.
     `Edge` substitutes type arguments and chooses the actual implementation. -/
 inductive Denied (p : Checked) (policy : CallPolicy) (instances : List ProcInstance) : ProcInstance → Prop where
-  | violation (member : i ∈ instances) (bad : Violation p.records p.procs policy i.name) :
+  | violation (member : i ∈ instances) (bad : Violation p p.procs policy i.name) :
       Denied p policy instances i
   | caller (member : i ∈ instances) (selected : Edge p i j) (bad : Denied p policy instances j) :
       Denied p policy instances i
@@ -23,7 +23,7 @@ theorem Denied.member (h : Denied p policy instances i) : i ∈ instances := by
 
 private theorem local_seeds {p : Checked} (stored : CallPolicy.native policy p = native)
     (run : CallPolicy.collectBodies policy native qs roots edges = .ok (seeds,graph)) :
-    name ∈ seeds ↔ name ∈ roots ∨ Violation p.records qs policy name := by
+    name ∈ seeds ↔ name ∈ roots ∨ Violation p qs policy name := by
   induction qs generalizing roots edges with
   | nil => cases run; simp [Violation]
   | cons q rest ih =>
@@ -58,12 +58,12 @@ theorem instanceEdges_iff (run : CallPolicy.instanceEdges p instances = .ok edge
   simpa using expanded (instances := instances) (init := []) (p := p) run
 
 private theorem reachable (got : CallPolicy.instanceEdges p instances = .ok edges)
-    (direct : ∀ name, name ∈ seeds ↔ Violation p.records p.procs policy name)
+    (direct : ∀ name, name ∈ seeds ↔ Violation p p.procs policy name)
     (solved : dependents edges (instances.filter fun i => (Std.HashSet.ofList seeds).contains i.name) = .ok blocked) :
     i ∈ blocked ↔ Denied p policy instances i := by
   have roots (i : ProcInstance) :
       i ∈ (instances.filter fun i => (Std.HashSet.ofList seeds).contains i.name) ↔
-        i ∈ instances ∧ Violation p.records p.procs policy i.name := by
+        i ∈ instances ∧ Violation p p.procs policy i.name := by
     simp [Std.HashSet.contains_ofList,direct]
   constructor
   · apply dependents_generated solved (Denied p policy instances)
@@ -85,7 +85,7 @@ theorem decisions {p : Checked} (issued : p.callRestrictions instances policy = 
     ∃ answer : ProcInstance → Bool, (∀ i, answer i ↔ Denied p policy instances i) ∧
       r.instances = instances.map (fun i => (i,answer i)) ∧ r.selected = .ofList r.instances := by
   obtain ⟨stored,roots,graph,collected,_,run,index,_⟩ := Checked.restrictions_graph issued
-  have direct (name) : name ∈ roots ↔ Violation p.records p.procs policy name := by
+  have direct (name) : name ∈ roots ↔ Violation p p.procs policy name := by
     simpa using local_seeds (name := name) stored collected
   unfold CallPolicy.decisions at run
   split at run
@@ -144,7 +144,7 @@ theorem contains_iff {p : Checked} (issued : p.callRestrictions instances policy
   · simpa [Std.HashSet.mem_iff_contains] using Checked.restrictions_exact (name := i.name) issued
 
 theorem Denied.path (h : Denied p policy instances i) :
-    ∃ j, Needed p [i] j ∧ Violation p.records p.procs policy j.name := by
+    ∃ j, Needed p [i] j ∧ Violation p p.procs policy j.name := by
   induction h with
   | violation _ issue => exact ⟨_,.root (by simp),issue⟩
   | caller _ edge _ ih =>
@@ -162,7 +162,7 @@ private theorem back (available : Covers p [i] instances) (path : Needed p [i] j
     the implementations chosen for its own type arguments. -/
 theorem contains_needed_iff {p : Checked} (chosen : p.instancesFrom roots = .ok instances)
     (needed : Needed p roots i) (issued : p.callRestrictions instances policy = .ok r) :
-    r.contains i.name i.types ↔ ∃ j, Needed p [i] j ∧ Violation p.records p.procs policy j.name := by
+    r.contains i.name i.types ↔ ∃ j, Needed p [i] j ∧ Violation p p.procs policy j.name := by
   have available := covers chosen
   have member := available.needed needed
   rw [contains_iff issued,if_pos member]

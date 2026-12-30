@@ -9,7 +9,7 @@ namespace Vive.Core
 
 namespace CallPolicy
 
-theorem Satisfies.concurrent (h : Satisfies q .isolated external) : Satisfies q .concurrent external := by
+theorem Satisfies.concurrent (h : Satisfies q .isolated index external) : Satisfies q .concurrent index external := by
   obtain ⟨⟨⟨fault,leaf⟩,_,storage⟩,sites⟩ := h
   refine ⟨⟨⟨fault,?_⟩,by simp +decide,fun _ => storage rfl⟩,?_⟩
   · cases eq : q.decl.nativeLeaf with
@@ -23,7 +23,7 @@ theorem Satisfies.concurrent (h : Satisfies q .isolated external) : Satisfies q 
   unfold arguments at args ⊢
   split <;> simp_all +decide
 
-theorem Satisfies.noFault (h : Satisfies q .concurrent external) : Satisfies q .noFault other := by
+theorem Satisfies.noFault (h : Satisfies q .concurrent index external) : Satisfies q .noFault otherIndex other := by
   obtain ⟨⟨⟨fault,leaf⟩,_,_⟩,sites⟩ := h
   refine ⟨⟨⟨fault,?_⟩,by simp +decide,by simp +decide⟩,?_⟩
   · cases eq : q.decl.nativeLeaf with
@@ -44,11 +44,11 @@ private def CallPolicies.get (r : CallPolicies α) : CallPolicy → α
   | .concurrent => r.workers
   | .isolated => r.isolation
 
-private def providers (native : Std.HashSet String) (policy : CallPolicy) :=
+private def providers (native : CallPolicy.Storage.Index) (policy : CallPolicy) : CallPolicy.Storage.Index :=
   if policy == .noFault then {} else native
 
 private theorem local_projection {q : CheckedProc} (valid : q.callSites.isOk)
-    (native : Std.HashSet String) (seeds : CallPolicies (List String)) (policy : CallPolicy) :
+    (native : CallPolicy.Storage.Index) (seeds : CallPolicies (List String)) (policy : CallPolicy) :
     ∃ next issue, CallPolicies.add native q seeds = .ok next ∧
       q.violation? policy (providers native policy) = .ok issue ∧
       next.get policy = if issue.isSome then q.decl.name :: seeds.get policy else seeds.get policy := by
@@ -69,7 +69,7 @@ private theorem local_projection {q : CheckedProc} (valid : q.callSites.isOk)
   · cases policy <;> rfl
 
 private theorem collect_projection (qs : List CheckedProc) (prior : CallPolicies (List String))
-    (edges : List (String × String)) (native : Std.HashSet String) (policy : CallPolicy) :
+    (edges : List (String × String)) (native : CallPolicy.Storage.Index) (policy : CallPolicy) :
     policy.collectBodies (providers native policy) qs (prior.get policy) edges =
       (CallPolicy.collect (CallPolicies.add native) qs prior edges).map (fun (seeds,g) => (seeds.get policy,g)) := by
   induction qs generalizing prior edges with
@@ -92,7 +92,7 @@ private theorem collect_projection (qs : List CheckedProc) (prior : CallPolicies
       rw [←update]
       exact ih next _
 
-private theorem propagate_native {native other : Std.HashSet String}
+private theorem propagate_native {native other : CallPolicy.Storage.Index}
     (run : CallPolicy.propagate p insts ⟨native,missing,direct,edges⟩ = .ok r) :
     CallPolicy.propagate p insts ⟨other,missing,direct,edges⟩ = .ok {r with nativeTypes := other} := by
   unfold CallPolicy.propagate CallPolicy.Sources.blocked at run ⊢
@@ -106,7 +106,7 @@ theorem Checked.withCallPolicies_eq (p : Checked) (insts : List ProcInstance)
       let faults ← p.callRestrictions insts .noFault
       let workers ← p.callRestrictions insts .concurrent
       finish faults workers (Thunk.mk fun _ => p.callRestrictions insts .isolated)) := by
-  let native := CallPolicy.Storage.resolve p.records
+  let native := CallPolicy.Storage.index p.records p.procs p.methods
   let methods := CallPolicy.Methods.collect p.methods
   let scanned := CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ methods.2
   have derive (policy : CallPolicy) : p.callRestrictions insts policy = (do

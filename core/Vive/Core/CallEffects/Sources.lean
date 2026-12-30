@@ -4,6 +4,9 @@ import Vive.Core.CallEffects.Methods
 import Vive.Core.CallEffects.Storage
 import Vive.Core.Dependents
 import Vive.Core.IR.BodyFlow
+import Vive.Core.Instantiation.MethodIndex
+import Vive.Core.TypeBindings
+import Vive.Core.TypeGrowth.Variables
 
 /-! Direct policy exclusions and the names of their transitive callers. -/
 namespace Vive.Core
@@ -13,6 +16,55 @@ namespace Vive.Core
 def CallPolicy.Storage.resolve (records : List Record) : Std.HashSet String :=
   let roots := seeds records
   if roots.isEmpty then {} else Dependents.members (edges records) roots
+
+namespace CallPolicy.Storage
+
+/-- Only fixed calls contribute unconditional storage dependencies. An
+    exact binding has no remaining type parameters. A competing override
+    must first be settled by the caller's existing selection obligation. -/
+private def application (methods : MethodLookup) (i : ProcInstance) : Option ProcInstance := do
+  guard (!i.types.isEmpty)
+  let row := methods.lookup i.name
+  let some b := row | return i
+  guard (!b.mayOverride i.types)
+  match b.choose i.types ProcedureBindings.receiverTarget? with
+  | .original => return i
+  | .forward w => w.fixedWorker? (methods.lookup w.name)
+  | .exact _ | .missing => none
+
+private abbrev Parameter := String × String
+
+/-- A parameter matters if it occurs in a frame, or flows to such a
+    parameter at a feasible call (including a driver callback). Recursive
+    permutations visit formals, never the product of their actual types. -/
+private def project (workers : List CheckedProc) (bindings : MethodTable) :
+    String → List Ty → List Ty := Id.run do
+  let methods := (bindings.index workers.length).read
+  let params := Std.HashMap.ofList (workers.map fun q => (q.decl.name,q.decl.params))
+  let mut slots : List Parameter := []
+  let mut calls : List (Parameter × Parameter) := []
+  for q in workers do
+    if q.decl.params.isEmpty then continue
+    for slot in q.decl.slots do
+      for (n,_) in TypeGrowth.variables slot.ty do
+        slots := (q.decl.name,n) :: slots
+    -- Collection itself propagates a body-flow failure to the caller.
+    for (name,ts) in q.callSites.toOption.getD [] do
+      let some w := application methods ⟨name,ts⟩ | continue
+      for arg in w.types, formal in params.getD w.name [] do
+        for (n,_) in TypeGrowth.variables arg do
+          calls := ((q.decl.name,n),(w.name,formal)) :: calls
+  let needed := Dependents.members calls slots
+  return fun name ts => Id.run do
+    let some w := application methods ⟨name,ts⟩ | return []
+    return ((params.getD w.name []).zip w.types).filterMap fun (n,t) =>
+      if needed.contains (w.name,n) then some t else none
+
+def index (records : List Record) (workers : List CheckedProc) (methods : MethodTable) : Index :=
+  let inputs := deferredIndex fun _ => project workers methods
+  ⟨resolve records, fun n ts => inputs.get n ts⟩
+
+end CallPolicy.Storage
 
 /-- Stronger policies include every exclusion of the weaker ones. -/
 inductive CallPolicy where
@@ -30,9 +82,9 @@ def Instr.nonblockingEffect? : Instr → Option (String × Nat)
   | .step (.destination (.cancel view _)) .. => some ("slots.cancel", view)
   | _ => none
 
-abbrev CallPolicy.nativeInput (native : Std.HashSet String) (t : Ty) := CallPolicy.Storage.uses native.contains t
+abbrev CallPolicy.nativeInput (native : Storage.Index) (t : Ty) := Storage.uses native.providers.contains t
 
-def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet String)
+def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Storage.Index)
     (d : Proc) : Option PolicyViolation := Id.run do
   if d.nativeFault then
     let reason := if !d.lendsStore then "imported worker can fault" else
@@ -48,16 +100,17 @@ def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet Str
     if policy == .concurrent && !d.threadSafeForeign then return some {reason := "provider lacks threadsafe permission"}
   if policy == .isolated && d.capabilities.used then return some {reason := "protocol authority"}
   let externalSlot := fun s : Slot => CallPolicy.nativeInput native s.ty
-  if policy != .noFault && (d.args.any externalSlot || d.locals.any externalSlot) then
+  if policy != .noFault && (d.args.any externalSlot || d.locals.any externalSlot ||
+      d.callback.any fun (n,ts) => native.external n ts) then
     return some {reason := "storage with an implicit native provider"}
   return none
 
-@[inline] def CallPolicy.instructionIssue? (policy : CallPolicy) (native : Std.HashSet String)
+@[inline] def CallPolicy.instructionIssue? (policy : CallPolicy) (native : Storage.Index)
     (ins : Instr) (pc : Nat) : Option PolicyViolation :=
   let issue := fun reason => some (PolicyViolation.mk reason (some pc))
   match ins with
-  | .step (.call _ ts ..) .. =>
-    if policy != .noFault && ts.any (CallPolicy.nativeInput native) then issue "native type argument" else none
+  | .step (.call name ts ..) .. =>
+    if policy != .noFault && native.external name ts then issue "storage with an implicit native provider" else none
   | .step (.destination _) .. =>
     if policy == .isolated && ins.nonblockingEffect?.isSome then issue "shared destination" else none
   | .step (.protocol _) .. | .step .choice .. =>
@@ -66,7 +119,7 @@ def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet Str
   | _ => if (ins.faultArgs {}).isSome then issue "faulting operation" else none
 
 def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
-    (native : Std.HashSet String) : Result (Option PolicyViolation) := do
+    (native : CallPolicy.Storage.Index) : Result (Option PolicyViolation) := do
   if let some issue := policy.declarationIssue? native q.decl then return some issue
   q.firstReachable? (policy.instructionIssue? native)
 
@@ -82,19 +135,19 @@ private abbrev Edges := List (String × String)
     let calls ← q.callSites
     CallPolicy.collect inspect rest seeds (calls.map (fun c => (q.decl.name,c.1)) ++ edges)
 
-def CallPolicy.collectBodies (policy : CallPolicy) (native : Std.HashSet String) :
+def CallPolicy.collectBodies (policy : CallPolicy) (native : Storage.Index) :
     List CheckedProc → List String → Edges → Result (List String × Edges) :=
   CallPolicy.collect fun q direct => do
     let issue ← q.violation? policy native
     return if issue.isSome then q.decl.name :: direct else direct
 
-def CallPolicy.native (policy : CallPolicy) (p : Checked) :=
-  if policy == .noFault then {} else CallPolicy.Storage.resolve p.records
+def CallPolicy.native (policy : CallPolicy) (p : Checked) : Storage.Index :=
+  if policy == .noFault then {} else Storage.index p.records p.procs p.methods
 
 /-- Local exclusions and the feasible edges that propagate them. An
     unbound method blocks its callers even without a concrete violation. -/
 structure CallPolicy.Sources where
-  native : Std.HashSet String
+  native : CallPolicy.Storage.Index
   missing : List String
   direct : List String
   edges : Edges

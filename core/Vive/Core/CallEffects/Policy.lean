@@ -10,25 +10,28 @@ def granted (policy : CallPolicy) (safe : Bool) : NativeLeaf → Prop
   | .linked w => w.mayFault = false ∧ (policy != .noFault → w.workerSafe) ∧ (policy == .isolated → w.isolated)
   | _ => (policy == .isolated) = false ∧ (policy == .concurrent → safe)
 
-def Header (d : Proc) (policy : CallPolicy) (external : Ty → Prop) : Prop :=
+def Header (d : Proc) (policy : CallPolicy) (storage : Storage.Index) (external : Ty → Prop) : Prop :=
   (d.nativeFault = false ∧ d.nativeLeaf.elim True (granted policy d.threadSafeForeign)) ∧
     (policy == .isolated → d.capabilities.used = false) ∧
-    (policy != .noFault → ∀ slot ∈ d.slots, ¬ external slot.ty)
+    (policy != .noFault → (∀ slot ∈ d.slots, ¬ external slot.ty) ∧
+      ∀ cb ∈ d.callback, ∀ t ∈ storage.arguments cb.1 cb.2, ¬ external t)
 
-variable {native : Std.HashSet String}
+variable {native : Storage.Index}
 
 private theorem when_none (P : Prop) [Decidable P] (a : α) (rest : Option α) :
     (if P then some a else rest) = none ↔ ¬P ∧ rest = none := by
   split <;> simp_all
 
 theorem declarationIssue_none (policy : CallPolicy) (d : Proc) :
-    policy.declarationIssue? native d = none ↔ Header d policy (fun t => nativeInput native t) := by
+    policy.declarationIssue? native d = none ↔ Header d policy native (fun t => nativeInput native t) := by
   unfold declarationIssue? Header Proc.nativeFault Proc.lendsStore
-  simp only [Proc.slots,List.forall_mem_append]
-  cases h : d.nativeLeaf with
-  | none => simp [Id.run,Id,pure,bind,when_none,not_and,not_exists]
-  | some leaf =>
-    cases leaf <;> simp [Id.run,Id,pure,bind,granted,when_none,not_and,not_exists,and_assoc]
+  simp only [Proc.slots,List.forall_mem_append,nativeInput]
+  cases cb : d.callback <;> simp only [Option.any,Option.mem_def,Storage.Index.external]
+  all_goals
+    cases h : d.nativeLeaf with
+    | none => simp [Id.run,Id,pure,bind,when_none,not_and,not_exists,and_assoc,Storage.Index.external]
+    | some leaf =>
+      cases leaf <;> simp [Id.run,Id,pure,bind,granted,when_none,not_and,not_exists,and_assoc,Storage.Index.external]
 
 def allowed (kind : CallPolicy) (ins : Instr) : Prop :=
   match ins with
@@ -38,16 +41,17 @@ def allowed (kind : CallPolicy) (ins : Instr) : Prop :=
   | .step (.protocol _) .. | .step .choice .. => (kind == .isolated) = false
   | _ => (ins.faultArgs {}).isNone
 
-def arguments (kind : CallPolicy) (external : Ty → Prop) : Instr → Prop
-  | .step (.call _ types ..) .. => kind != .noFault → ∀ t ∈ types, ¬ external t
+def arguments (kind : CallPolicy) (storage : Storage.Index) (external : Ty → Prop) : Instr → Prop
+  | .step (.call name types ..) .. => kind != .noFault → ∀ t ∈ storage.arguments name types, ¬ external t
   | _ => True
 
 theorem instructionIssue_none (policy : CallPolicy) :
-    policy.instructionIssue? native ins pc = none ↔ allowed policy ins ∧ arguments policy (fun t => nativeInput native t) ins := by
+    policy.instructionIssue? native ins pc = none ↔
+      allowed policy ins ∧ arguments policy native (fun t => nativeInput native t) ins := by
   cases ins
   case' step op _ _ => cases op
   all_goals dsimp only [instructionIssue?,allowed,arguments]
-  all_goals simp [when_none,not_and,not_exists]
+  all_goals simp [when_none,not_and,not_exists,nativeInput,Storage.Index.external]
 
 private theorem members (q : CheckedProc) (read : q.filterMapReachable f = .ok rows) :
     x ∈ rows ↔ ∃ pc ins, q.LocalBody ∧ ProcFlow.Visited q.code pc ∧ q.code[pc]? = some ins ∧ f ins pc = some x := by
@@ -62,13 +66,13 @@ private theorem members (q : CheckedProc) (read : q.filterMapReachable f = .ok r
     cases read
     simp [ProcFlow.selectLive_eq,h]
 
-def Satisfies (q : CheckedProc) (policy : CallPolicy) (external : Ty → Prop) : Prop :=
-  Header q.decl policy external ∧
+def Satisfies (q : CheckedProc) (policy : CallPolicy) (storage : Storage.Index) (external : Ty → Prop) : Prop :=
+  Header q.decl policy storage external ∧
     ∀ pc ins, q.LocalBody → ProcFlow.Visited q.code pc → q.code[pc]? = some ins →
-      allowed policy ins ∧ arguments policy external ins
+      allowed policy ins ∧ arguments policy storage external ins
 
 theorem satisfies_iff {q : CheckedProc} (read : q.violation? policy native = .ok issue) :
-    Satisfies q policy (fun t => nativeInput native t) ↔ issue = none := by
+    Satisfies q policy native (fun t => nativeInput native t) ↔ issue = none := by
   unfold CheckedProc.violation? at read
   unfold Satisfies
   rw [← declarationIssue_none]
@@ -143,7 +147,7 @@ private theorem instruction_pc (hit : instructionIssue? policy native ins pc = s
 
 /-- A local refusal identifies a declaration issue or a feasible
     instruction of the body, including the original policy reason. -/
-inductive Issue (policy : CallPolicy) (native : Std.HashSet String) (q : CheckedProc) (issue : PolicyViolation) : Prop where
+inductive Issue (policy : CallPolicy) (native : Storage.Index) (q : CheckedProc) (issue : PolicyViolation) : Prop where
   | header (decl : policy.declarationIssue? native q.decl = some issue) (position : issue.pc = none)
   | instruction (decl : policy.declarationIssue? native q.decl = none) (local_ : q.LocalBody)
       (seen : ProcFlow.Visited q.code pc) (lookup : q.code[pc]? = some ins)

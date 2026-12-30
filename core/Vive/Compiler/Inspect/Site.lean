@@ -40,7 +40,7 @@ def Effects.ofChecked (p : Checked) : Result (Effects p) := do
 def Effects.permissions (e : Effects p) (q : CheckedProc) (types : List Ty) :
     List (String × Option Bool) :=
   let permission := fun (r : CallRestrictions) =>
-    if r.external types then some false else match r.callEffect q.decl.name types with
+    if r.external q.decl.name types then some false else match r.callEffect q.decl.name types with
     | .safe => if types.all TypeGrowth.isGround then some true else none
     | .excluded => some false
     | .conditional => none

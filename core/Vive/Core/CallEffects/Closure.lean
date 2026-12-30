@@ -15,7 +15,7 @@ def CallRestrictions.Closed (r : CallRestrictions) (policy : CallPolicy)
 private def Allowed (r : CallRestrictions) (direct : List String) (edges : List (String × String)) :=
   ∀ n, n ∉ r.blocked → n ∉ direct ∧ ∀ m, (n,m) ∈ edges → m ∉ r.blocked
 
-theorem CallPolicy.collectBodies_cons (policy : CallPolicy) (native : Std.HashSet String) :
+theorem CallPolicy.collectBodies_cons (policy : CallPolicy) (native : CallPolicy.Storage.Index) :
     policy.collectBodies native (q :: qs) direct edges = (do
       let reason ← q.violation? policy native
       let calls ← q.callSites
