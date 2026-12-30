@@ -776,6 +776,36 @@ end
                             self.assertEqual(outcome.returncode, 1, outcome.stderr)
                             self.assertIn('has no implicit disposer', outcome.stderr)
 
+    def test_implicit_hook_does_not_propagate_a_call_fault(self):
+        # Both workers depend on release_marker. Only the explicit
+        # invocation can propagate its fault to a caller holding Ticket.
+        self.check_open_storage('''pub resource Ticket id:word
+opaque record Marker dispose via release_marker item:word
+fn release_marker(x:word)
+  note(x)
+  fault()
+fn implicit():word
+  using cells := slots.init<Marker>(1)
+  return 1
+fn explicit():word
+  release_marker(1)
+  return 1
+method choose<P,S,T>(out?:word) ok = out err =
+bind choose<Ticket,_,_> reserve
+pub proc allowed<P>(item:P,value?:word) ok = value err =
+  call implicit value ?
+  drop value
+  call choose<P,Grain,word> value ?
+  return ok
+end
+pub proc blocked<P>(item:P,value?:word) ok = value err =
+  call explicit value ?
+  drop value
+  call choose<P,Spare,word> value ?
+  return ok
+end
+''', 'Ticket, allowed, blocked', ['reserve', 'choose', 'allowed'])
+
     def test_open_receiver_cannot_escape_both_float_overrides(self):
         # No floating receiver can reach the default's Grain storage.
         # The Spare default still has a legal double-precision caller.

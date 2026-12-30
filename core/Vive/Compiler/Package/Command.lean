@@ -260,12 +260,16 @@ private def cleanupFacts (units : List Unit) : Result Json := do
   let program <- link units
   let localOnly : CallRestrictions := {blocked := {}}
   let ctx := Requirements.Context.ofProgram program localOnly none
-  let mut faults := #[]
+  let sources ← CallPolicy.sources .noFault program
+  let risky := sources.blocked
+  let mut calls := #[]
   let mut properties := #[]
   let mut held := #[]
   for q in program.procs do
     let name := q.decl.name
-    if (← q.violation? .noFault {}).isSome then faults := faults.push name
+    -- Package dependencies also include implicit storage hooks. Only
+    -- executable calls (including callbacks) propagate fault status.
+    if risky.contains name then calls := calls.push (name,(← q.callSites).length)
     if q.decl.params.isEmpty then continue
     let sites ← q.filterMapReachable (Requirements.select ctx.procs localOnly)
     let uses := Requirements.initialUses ctx q ++ (← Parallel.requirements program q) ++
@@ -279,12 +283,14 @@ private def cleanupFacts (units : List Unit) : Result Json := do
     -- Site order is the order of the published reachable call operands.
     let mut index := 0
     for s in sites do
-      let .step (.call _ _ args _) .. := s.instruction | continue
-      let residents := (s.held q args).flatMap (Requirements.guardedResidents program.records)
-      if !residents.isEmpty then
-        held := held.push (Json.arr #[toJson name,toJson index,toJson residents.eraseDups])
+      let .step (.call target _ args _) .. := s.instruction | continue
+      if risky.contains target then
+        let residents := (s.held q args).flatMap (Requirements.guardedResidents program.records)
+        if !residents.isEmpty then
+          held := held.push (Json.arr #[toJson name,toJson index,toJson residents.eraseDups])
       index := index + 1
-  return Json.mkObj [("properties",toJson properties),("faults",toJson faults),("held",toJson held)]
+  return Json.mkObj [("properties",toJson properties),("faults",toJson sources.direct),
+    ("risky",toJson calls),("held",toJson held)]
 
 private def run (mode input output : String) (previous : Option SelectedPlan := none) : IO PUnit := do
   let data ← match mode with

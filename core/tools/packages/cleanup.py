@@ -122,8 +122,8 @@ class _Search:
         # from a replaceable callee even when the caller needs it too.
         self.properties = dict(facts['properties'])
         self.faults = set(facts['faults'])
-        self.risky = selected_workers(reverse, self.faults) if facts['held'] else set()
-        self.held = {(name, i): ts for name, i, ts in facts['held'] if members[name]['calls'][i] in self.risky}
+        self.risky = dict(facts['risky']) if facts['held'] else {}
+        self.held = {(name, i): ts for name, i, ts in facts['held']}
         self.dispatch = selected_workers(reverse, self.methods)
         self.active = self.needed | self.dispatch | selected_workers(reverse, self.properties)
         if self.held:
@@ -218,6 +218,12 @@ class _Search:
             sites = member.get('callTypes', ())
             for i, child in enumerate(member['calls']):
                 if child not in self.active:
+                    continue
+                if child in self.risky and i >= self.risky.get(name, 0):
+                    # An implicit disposer is a dependency, but its exit
+                    # status is discarded. Follow its storage in isolation.
+                    if child in self.needed:
+                        add(key, child, 'dependency', self.budget.operands(sites[i]) if i < len(sites) else ())
                     continue
                 args = self.budget.operands(sites[i], scope) if i < len(sites) else ()
                 held = self.budget.operands(self.held.get((name, i), ()), scope)
@@ -354,6 +360,9 @@ class _Search:
                 steps = self.bodies[name, mode.fixed][mode]
                 self.budget.reserve(len(steps))
                 for child, action, args in steps:
+                    if action == 'dependency':
+                        state.branches.append({self.enter([((child, 'call', args), site)])})
+                        continue
                     if action == 'fault':
                         bounds.update(('dispose', ty) for ty in held)
                         continue
