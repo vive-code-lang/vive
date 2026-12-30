@@ -2360,6 +2360,33 @@ pub fn main():word
                 verify(after, "quote.requires now needs")
                 invoke(client, error="no implementation for")
 
+    # T is a constructor containing P. Either associated position can
+    # fix P later. Neither position fixes the unrelated receiver tag.
+    for shape, value, argument, target in [
+            ("P[2]", "[n,n]", "word", "pick"),
+            ("Box<P>", "Box(n)", "word", "leaf"),
+            ("Cell<P,bool>", "Cell(b,true)", "u8", "leaf")]:
+        exact = shape.replace("P", argument)
+        body = ("pub record Box<T> payload:T derive copy forget\n" + pair).replace(
+            "quote<R>", "quote<R,P>").replace("p:&Cell<U,K>):word => 7", f"p:&Cell<U,K>):word => {target}<U>()")
+        body += f"bind {target}<{exact}> fixed\n"
+        concrete = original.replace("(Cell, quote)", "(Box, Cell, quote)").replace(
+            "return quote(&n)", f"b:u8 := 1\n  using x := Cell({value},true)\n"
+                                f"  return quote<Cell<{exact},bool>,{argument}>(&x)")
+        (client / "lib.vive").write_text(concrete)
+        for first, second in ((shape, exact), (exact, shape)):
+            variant = body.replace("item<R,word,u8>", f"item<R,{first},{second}>")
+            before = variant.replace("Version<T,u8>", f"Version<{exact},T>" if first == shape else f"Version<T,{exact}>")
+            (provider / "lib.vive").write_text(before)
+            assert invoke(client, "run", "--entry", "main")["result"] == 9
+            pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+            verify(before)
+            after = variant.replace("Version<T,u8>", "Version<T,T>")
+            verify(after)
+            assert invoke(client, "run", "--entry", "main")["result"] == 9
+            verify(after.replace(f"{target}<U>()", f"{target}<K>()"), "quote.requires now needs")
+            invoke(client, error="no implementation for")
+
 
 def private_fault(work):
     # Risk already makes the generic potentially faulty. Changing an opaque

@@ -224,10 +224,11 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
     -- A fresh variable belongs to this application only. Forget that
     -- position before entering another worker, not its fixed siblings.
     let refined := if openArgs.isEmpty then args else
-      args.map fun arg => arg.filter fun t => !t.anyTerm openArgs.contains
+      args.map fun arg => arg.filter fun t => !Families.mentions openArgs t
     (name,BindingRoute.mk expr refined,use) :: rest
   let fromFamily := fun n f (args : List (Option Core.Ty)) => original.bind fun requested => do
-    let fields ← if requested == call then some args else Families.arguments? methods n f requested.types []
+    let fields ← if requested == call then some args else
+      (Families.arguments? methods n f requested.types []).map (·.entry)
     fields.mapM id
   match methods.choice call Core.ProcedureBindings.receiverTarget? with
   | .exact _ => return pending
@@ -254,7 +255,7 @@ private def followBinding (methods : Core.MethodLookup) (entry : Option Core.Typ
       more := enter more selected.name (original.map (·.types.tail)) (selected.types.map some)
     for (name,family) in row.families do
       let some args := Families.arguments? methods name family call.types guards | continue
-      more := enter more family.target (fromFamily name family args) args
+      more := enter more family.target (fromFamily name family args.entry) args.refined
     return more
 
 /-- Keep stable local coordinates when a route disappears. A worker

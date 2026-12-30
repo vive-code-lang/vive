@@ -17,17 +17,23 @@ private def resolve (terms : Terms) (t : Ty) : Ty := Id.run do
     out := next
   return out
 
-/-- Do not form a cyclic assignment, even through an earlier equation. -/
-private def occurs (terms : Terms) (name : String) (t : Ty) : Bool := Id.run do
-  let mut pending := TypeGrowth.variables t
-  let mut seen : Std.HashSet String := {}
+private def children (terms : Terms) : Ty → List Ty
+  | .var n => terms[n]?.toList
+  | .named _ args => args
+  | t => t.inner?.toList
+
+/-- Follow sharing in both incoming types and the current equations.
+    In particular, a new assignment must not close a cycle. -/
+def mentions (names : List Ty) (t : Ty) (terms : Terms := {}) : Bool := Id.run do
+  let mut pending := [t]
+  let mut seen : Std.HashSet Ty := {}
   repeat
-    let (n,_) :: rest := pending | break
+    let arg :: rest := pending | break
     pending := rest
-    if n == name then return true
-    if seen.contains n then continue
-    seen := seen.insert n
-    if let some value := terms[n]? then pending := TypeGrowth.variables value ++ pending
+    if seen.contains arg then continue
+    if names.contains arg then return true
+    seen := seen.insert arg
+    pending := children terms arg ++ pending
   return false
 
 /-- Compare the terms as written. Eager substitution can expand repeated
@@ -47,7 +53,7 @@ private def solve (left right : List Ty) (known : Terms := {}) (assign := true) 
     seen := seen.insert (a,b)
     match a,b with
     | .var n,t | t,.var n =>
-      guard (assign && !occurs terms n t)
+      guard (assign && !mentions [.var n] t terms)
       terms := terms.insert n t
     | .named m xs,.named n ys =>
       guard (m == n && xs.length == ys.length)
@@ -63,15 +69,48 @@ private def overridden (methods : MethodLookup) (terms : Terms) (app : ProcInsta
   (methods.lookup app.name).any fun row => row.targets.any fun (ts,_) =>
     (solve app.types ts terms false).isSome
 
+/-- Resolve equations inside constructors, not just chains of aliases.
+    Cache each subterm once and reuse its value at every occurrence. The
+    resulting graph is for dispatch only, never for printing a contract. -/
+private def project (terms : Terms) (params : List Ty) : List (Option Ty) := Id.run do
+  let mut pending := params
+  let mut known : Std.HashMap Ty (Option Ty) := {}
+  repeat
+    let t :: rest := pending | break
+    if known.contains t then
+      pending := rest
+      continue
+    let args := children terms t
+    let missing := args.filter (!known.contains ·)
+    unless missing.isEmpty do
+      pending := missing ++ pending
+      continue
+    let value := do
+      let fields ← args.mapM (fun arg => known[arg]?.join)
+      match t,fields with
+      | .var _,[] => if params.contains t then none else some t
+      | .var _,[a] => some a
+      | .named name _,_ => some (.named name fields)
+      | _,[a] => some (t.withInner a)
+      | _,_ => some t
+    known := known.insert t value
+    pending := rest
+  return params.map (fun p => known[p]?.join)
+
+structure Arguments where
+  entry : List (Option Ty)
+  refined : List (Option Ty)
+
 /-- A match can fix some arguments without determining the entire
     receiver. Do not export a private family variable as a caller term. -/
 def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (types : List Ty)
-    (guards : List ProcInstance) : Option (List (Option Ty)) := do
+    (guards : List ProcInstance) : Option Arguments := do
   let params := (List.range f.params.length).map fun i => Ty.var s!"#family{i}"
   let terms ← solve (.named name params :: f.types params) types
   guard (!overridden methods terms ⟨f.target,params⟩ && !guards.any (overridden methods terms))
-  return params.map fun param =>
+  let entry := params.map fun param =>
     let arg := resolve terms param
-    if arg.anyTerm params.contains then none else some arg
+    if mentions params arg then none else some arg
+  return ⟨entry,project terms params⟩
 
 end Vive.Compiler.Package.Promises.Families
