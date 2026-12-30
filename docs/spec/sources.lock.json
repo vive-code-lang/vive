@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "91602bbf2976dbccd4c4b1dceec3402b37716b90",
+  "reviewed_commit": "30c73df4dfdd586f56b4df358627079bb28063da",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Preserve the producer graph of a forwarded argument, including evidence shared inside a conditional but not supplied by another match arm. Keep private storage across compatible client-owned method bindings. Bound correlated alternatives and project recursive observations. No change to Core language, ABI or package format.",
+  "review_reason": "Follow public policy overrides for client-owned records even without supplier registrations. Require associated types to agree across calls on the same interface and receiver. No change to Core language, ABI or package format.",
   "paths": [
     ".github/workflows/",
     "Makefile",

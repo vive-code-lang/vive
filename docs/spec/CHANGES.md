@@ -70,9 +70,11 @@ dispatch targets by type tuple. It compares a private disposer selected
 through generic storage even if another type argument remains open.
 The selected receiver can also fix storage in its caller. An override
 or numeric bound can exclude a storage path through a helper. An open
-method that a client can implement for its own record does not hide
-storage in another call. Review stops if the open family search exceeds
-its type budget, including combinations of related calls.
+method or public policy default that a client can implement for its
+own record does not hide storage in another call. Calls to the same
+interface on that receiver must agree on its associated types.
+Review stops if the open family search exceeds its type budget,
+including combinations of related calls.
 
 ## Draft 522 / contract 534 — Check frame ownership before a call copies or lends a place
 
@@ -12743,3 +12745,5 @@ Interface review at `4456910fe24c62de18144e7e942573c6fd9e22fc`: Resolve detached
 Interface review at `830e22c1b3597980c3274a3597279eacde8ee2d5`: Check workers and selector types supplied through omitted product fields. Apply receiver constraints to caller storage and exclude unreachable defaults before reporting cleanup changes. Bound substitution before type expansion. No Core language, ABI or package format change.
 
 Interface review at `91602bbf2976dbccd4c4b1dceec3402b37716b90`: Preserve the producer graph of a forwarded argument, including evidence shared inside a conditional but not supplied by another match arm. Keep private storage across compatible client-owned method bindings. Bound correlated alternatives and project recursive observations. No change to Core language, ABI or package format.
+
+Interface review at `30c73df4dfdd586f56b4df358627079bb28063da`: Follow public policy overrides for client-owned records even without supplier registrations. Require associated types to agree across calls on the same interface and receiver. No change to Core language, ABI or package format.

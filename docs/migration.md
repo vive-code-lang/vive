@@ -45,7 +45,13 @@ selected binding fixes `P` to `Grain`, the caller's own `slots<P>` can
 require `close` even when the selected worker has no storage.
 If `forward` also calls a public `permit<Q>` with no binding yet,
 a client can supply `permit` for its own record. The preview still
-reports the change to `close`. It does not predict the client's code.
+reports the change to `close`. A client can also override a public
+`policy fn` for that record, even before the first supplier binding.
+An ordinary generic function does not grant that permission.
+If the same receiver uses `Store<Item>` twice, the associated `Item`
+must agree across both calls, even for different methods. Using
+`Store<Grain>` in one call can therefore fix storage in another.
+Review does not predict the client's code.
 These are checked dependencies, not evidence that an empty store ran a disposer.
 
 A recursive implementation can require a different associated type
