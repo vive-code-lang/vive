@@ -81,7 +81,12 @@ class _State:
 
 
 def _client_policy(sig):
-    return not sig['isPrivate'] and (sig['isMethod'] or sig['policyDefault'])
+    if sig['isPrivate'] or not (sig['isMethod'] or sig['policyDefault']):
+        return False
+    # A declared receiver bound applies before dispatch, even to an
+    # override. A nominal owned by the client cannot be a number.
+    return not any(kind in ('integer', 'floating') and param == sig['params'][0]
+                   for kind, param in sig['bounds'])
 
 
 def _body_bounds(member):
@@ -119,11 +124,11 @@ class _Search:
 
         # A sibling or descendant can fix a stored parameter even if its
         # selected worker has no storage of its own.
-        reverse = defaultdict(list)
+        reverse = defaultdict(set)
         for edges in (index.calls, index.methods):
             for name, children in edges.items():
                 for child in children:
-                    reverse[child].append(name)
+                    reverse[child].add(name)
         self.needed = selected_workers(reverse, storage)
         self.properties = {}
         for name, member in members.items():
@@ -140,11 +145,18 @@ class _Search:
     def policy_inputs(self, reverse):
         """Only a bare parameter can forward a fresh client receiver."""
         inputs = defaultdict(set)
-        pending = [(name, 0) for name, rows in self.methods.items() if not rows]
+        pending = []
+
+        def require(name, pos):
+            if pos not in inputs[name]:
+                self.budget.reserve(1)
+                inputs[name].add(pos)
+                pending.append((name, pos))
+
+        for name, rows in self.methods.items():
+            if not rows:
+                require(name, 0)
         for child, pos in pending:
-            if pos in inputs[child]:
-                continue
-            inputs[child].add(pos)
             for parent in reverse[child]:
                 member = self.members[parent]
                 for target, types in zip(member['calls'], member.get('callTypes', ())):
@@ -152,8 +164,7 @@ class _Search:
                         continue
                     ty = types[pos]
                     if isinstance(ty, dict) and 'var' in ty:
-                        self.budget.reserve(1)
-                        pending.append((parent, member['signature']['params'].index(ty['var']['name'])))
+                        require(parent, member['signature']['params'].index(ty['var']['name']))
         return inputs
 
     def body(self, name, types, bounds):

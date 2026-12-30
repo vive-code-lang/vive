@@ -810,6 +810,39 @@ pub fn forward<T:integer,A,B,C,D,E,F,G,H>(n:word):word
   return forward<T,B,A,C,D,E,F,G,H>(n - 1)
 ''', 'forward', ['reserve', 'fee', 'relay', 'forward'])
 
+    def test_repeated_calls_share_one_receiver_obligation(self):
+        calls = '  _ := fee<Q>()\n' * 256
+        self.check_open_storage(f'''pub policy fn fee<Q>():word => 7
+pub fn forward<Q>():word
+{calls}  return reserve<Grain,Q>()
+''', 'forward', ['reserve', 'forward'])
+
+    def test_policy_receiver_bound_forces_its_own_default(self):
+        # The caller and relay are unbounded. The declaration of fee
+        # prevents any permutation from selecting a client-owned receiver.
+        _prices(self.new, '''opaque record Grain dispose via close item:word
+fn close(x:word)
+  return
+fn reserve<S,T>():word
+  let cells:slots<S>
+  slots.init cells 1 ?
+  drop cells
+  return 19
+pub policy fn fee<R:integer,A,B,C,D,E,F,G,H>():word => reserve<Grain,A>()
+fn relay<R,A,B,C,D,E,F,G,H>():word => fee<R,A,B,C,D,E,F,G,H>()
+pub fn forward<T,A,B,C,D,E,F,G,H>(n:word):word
+  if n == 0
+    return relay<T,A,B,C,D,E,F,G,H>()
+  if n == 1
+    return forward<T,B,C,D,E,F,G,H,A>(0)
+  return forward<T,B,A,C,D,E,F,G,H>(n - 1)
+''', 'pub import prices (forward)\n')
+        supplier = self.new / 'prices'
+        data = subprocess.check_output([
+            sys.executable, '-B', '-m', 'core.tools.packages.show', 'close', '--project', supplier,
+            '--callers', '--json'], cwd=ROOT)
+        self.assertIn('prices@1/lib.vive::reserve', [c['procedure'] for c in json.loads(data)['callers']])
+
     def test_open_storage_bounds_correlated_receiver_choices(self):
         # Each receiver chooses independently, but every sibling observes
         # the same tuple. At width 11 its 2**11 solutions have 34 nodes each.
