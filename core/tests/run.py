@@ -174,6 +174,7 @@ SUITES = {
         *package_clients('mixed_oracle.py', 'oracle_*.py'),
         python(ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packageCore'),
         lean('packages/Effects.lean'),
+        lean('packages/BindingFamilies.lean'),
     ],
     'core-differential': [
         *LINKED_CALLS, python('differential/check.py', 'nativeC', REFERENCE_CASES),

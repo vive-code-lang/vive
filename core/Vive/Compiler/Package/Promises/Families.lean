@@ -77,6 +77,7 @@ private def overridden (methods : MethodLookup) (terms : Terms) (app : ProcInsta
 private def project (terms : Terms) (roots : List Ty) : Std.HashMap Ty Ty := Id.run do
   let mut pending := roots
   let mut known : Std.HashMap Ty Ty := {}
+  let mut nodes : Std.HashMap Ty Ty := {}
   repeat
     let t :: rest := pending | break
     if known.contains t then
@@ -93,7 +94,14 @@ private def project (terms : Terms) (roots : List Ty) : Std.HashMap Ty Ty := Id.
       | .named name _,_ => Ty.named name fields
       | _,[a] => t.withInner a
       | _,_ => t
-    known := known.insert t value
+    -- Distinct inputs may resolve to identical repeated-child graphs.
+    -- Intern children before parents, so grouping the roots compares
+    -- the same children rather than unfolding both trees.
+    if let some node := nodes[value]? then
+      known := known.insert t node
+    else
+      nodes := nodes.insert value value
+      known := known.insert t value
     pending := rest
   return known
 
@@ -195,6 +203,26 @@ private def commonTerm (first : Std.HashMap (Ty × Ty) Ty) (budget : Nat)
     pending := rest
   return known[(lhs,rhs)]!.1
 
+/-- Two separate projections have separate intern tables. Compare the
+    paired nodes once, not once per path from a refined argument. -/
+private def sameGraph (a b : Ty) : Bool := Id.run do
+  if a.hashCode != b.hashCode then return false
+  let mut pending := [(a,b)]
+  let mut seen : Std.HashSet (Ty × Ty) := {}
+  repeat
+    let pair@(x,y) :: rest := pending | break
+    pending := rest
+    if seen.contains pair then continue
+    seen := seen.insert pair
+    match x,y with
+    | .named n xs,.named m ys =>
+      unless n == m && xs.length == ys.length do return false
+      pending := xs.zip ys ++ pending
+    | _,_ =>
+      unless x.withInner .word == y.withInner .word do return false
+      if let some t := x.inner? then pending := (t,y.inner?.get!) :: pending
+  return true
+
 /-- Each written term has two images, one on each incoming route.
     Equal image pairs give the common equations. For an argument
     supplied as X on the left and Y on the right, look up (L X, R Y)
@@ -202,7 +230,10 @@ private def commonTerm (first : Std.HashMap (Ty × Ty) Ty) (budget : Nat)
     on the other still establish B, even if neither equation is shared. -/
 def Arguments.common (a b : Arguments) : Arguments := Id.run do
   let same := fun (x y : Option Ty) => if x == y then x else none
-  let refined := a.refined.zipWith same b.refined
+  let refined := a.refined.zipWith (fun x y => do
+    let t ← x
+    guard (sameGraph t (← y))
+    return t) b.refined
   let direct := Arguments.mk (a.entry.zipWith same b.entry) refined []
   if a.equations.isEmpty && b.equations.isEmpty then return direct
   if a.equations == b.equations && a.entry == b.entry then return {a with refined}
