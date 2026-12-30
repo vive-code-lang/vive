@@ -273,6 +273,14 @@ partial_fixpoint
 
 @[inline] private def resolve (inputs : Build α) := (inputs <* drain).run {}
 
+/-- Does this producer supply its own scalar before a receiver or a
+    literal default is considered? Incompatible alternatives need more
+    context even when one of them has a written type. -/
+def fixesScalar (producer : Producer) : Bool := Id.run do
+  let some (k,g) := resolve producer | return false
+  let .ok (some ty) := choose g.nodes[leader g.nodes k]! | return false
+  return ty.head.isScalar
+
 private def Node.predicate (n : Node) :=
   (choose n).toOption.join.any (·.head == .boolean)
 

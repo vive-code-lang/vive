@@ -148,7 +148,7 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) 
       | _ => false
     if fresh then
       if let some node ← h.yieldNetwork? e then
-        return {ty? := none,loan := some false,node? := some node,openWorker := ← h.openYieldWorker e}
+        return {ty? := none,loan := some false,node? := some node,openWorker := ← pending}
   if let some t ← h.yieldType? e then
     let choice := e.isChoice
     if !scalar && choice && (h.calls.storageType? t).any Callables.choiceView then
@@ -158,15 +158,17 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) 
     let loan ← if choice then h.sharedChoice? e else pure (some (h.calls.reborrows t))
     if choice && loan == some false && h.calls.aggregateInput t then
       if let some node ← h.yieldNetwork? e then
-        return {ty? := none,loan,node? := some node,openWorker := ← h.openYieldWorker e}
+        return {ty? := none,loan,node? := some node,openWorker := ← pending}
     -- A written outer type is not proof that the worker inside a
     -- choice has a width. Check its graph with no other arm present.
-    let openWorker ← if discarded then h.openYieldWorker e else pure false
+    let openWorker ← pending
     let node? ← if openWorker || scalar && (h.nestedWidth? e t).isSome then h.yieldNetwork? e true else pure none
     return {ty? := some (unanchored t),loan,node?,openWorker}
   let loan ← h.sharedChoice? e
   return {ty? := none,loan,node? := ← h.yieldNetwork? e (scalar || loan.isNone),
-          openWorker := ← h.openYieldWorker e}
+          openWorker := ← pending}
+where
+  pending := if discarded then h.openYieldWorker e else pure false
 
 def YieldRole.hint (r : YieldRole) : YieldHint :=
   {ty? := r.ty?.map unanchored,loan := some r.loan,openType? := r.openType?}

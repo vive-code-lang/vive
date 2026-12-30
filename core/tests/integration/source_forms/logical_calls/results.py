@@ -458,6 +458,71 @@ pub fn caller(k:word):word
                 assert observe(fn, 1) == (0,)
                 self.check_framed("sourceProgram")
 
+    def test_discarded_choice_widens_after_local_worker_selection(self):
+        source = """type Band = range<1,31,u8>
+fn buy<T>(edit paid:word):T
+  fail
+fn bit(edit paid:word):bool
+  paid += 7
+  return true
+fn digit(edit paid:word):word
+  paid += 3
+  return 2
+bind buy<bool> bit
+bind buy<word> digit
+fn rate<T:integer>(edit paid:word, x:T):T
+  paid += T.bit_width
+  return x
+pub fn caller(k:word):word
+  paid := 0
+  r := Band(17)
+  {dest} := match k < 3
+{arms}
+  return paid
+"""
+        for expr, fee in (("if k == 0 then buy(edit paid) else true", 7),
+                          ("if k == 0 then rate(edit paid,r) else (if k == 1 then 17 else false)", 8)):
+            for dest, left, right in (("_", "", ""), ("_ n", "", ", 3"), ("n _", "3, ", "")):
+                arms = [f"    true => {left}({expr}){right}", f"    false => {left}word(7){right}"]
+                for order in (1, -1):
+                    body = source.format(dest=dest, arms="\n".join(arms[::order]))
+                    fn = self.export(body, [WORD], outputs=1)
+                    assert [observe(fn, k) for k in range(4)] == [(fee,), (0,), (0,), (0,)]
+                    self.check_framed("sourceProgram")
+
+    def test_discarded_associated_type_is_supplied_by_self(self):
+        source = """type Count = word
+interface Decode<Item>
+  fn get(x:Self):Item
+fn narrow(x:Count):u8 => u8(x)
+impl Decode<u8> for Count
+  get = narrow
+pub fn caller(x:Count):word
+  on fail return 99
+  _ := match x < 300
+    true => Decode.get(x)
+    false => u8(7)
+  return 42
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert observe(fn, 255) == (42,)
+        assert observe(fn, 256) == (99,)
+        assert observe(fn, 300) == (42,)
+        self.check_framed("sourceProgram")
+
+    def test_discarded_shift_does_not_supply_the_count_type(self):
+        source = """fn pass<T>(v:T):T => v
+pub fn caller(k:word):word
+  _ := match k < 8
+    true => 1 <<% pass(k)
+    false => u8(7)
+  return k
+"""
+        for arg in ("k", "7"):
+            fn = self.export(source.replace("pass(k)", f"pass({arg})"), [WORD], outputs=1)
+            assert [observe(fn, k) for k in (0, 7, 8)] == [(0,), (7,), (8,)]
+            self.check_framed("sourceProgram")
+
     def test_discarded_match_worker_uses_only_local_evidence(self):
         source = """type Band = range<1,31,u8>
 fn rate<T:integer>(edit paid:word):T

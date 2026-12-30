@@ -503,25 +503,6 @@ def OperandContext.yieldType? (h : OperandContext m) (e : Expr) : m (Option Stri
   let item ← h.inspect none e
   return if item.kind matches .typed then item.spelling?.filter (!openFields ·) else none
 
-/-- A contextual tuple operand can contain an open worker inside a
-    constructor, a choice or arithmetic. Projections use stored types. -/
-def OperandContext.openYieldWorker (h : OperandContext m) : Expr → m Bool
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
-    if ← h.openYieldWorker a then return true
-    h.openYieldWorker b
-  | .call t ⟨args⟩ => do
-    if let some (c,_) ← h.lexicalCallee? t args then
-      return c.onlyResult?.any (needsTypeArgument c.typeParams ∘ unanchored)
-    args.attach.anyM fun x => h.openYieldWorker x.val
-  | .binary _ a b => do
-    if ← h.openYieldWorker a then return true
-    h.openYieldWorker b
-  | .unary _ x => h.openYieldWorker x
-  | _ => pure false
-termination_by e => sizeOf e
-decreasing_by
-  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
-
 /-- A forwarded row may have independently determined generic widths.
     Otherwise let the receiving slots supply the missing context. -/
 def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List Expr) : m Callable := do
@@ -647,6 +628,9 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
   let source ← if fp || array || t.text == "." then pure none else h.writtenSource? t args none true
   if let some (.inl ty) := source then return h.netFixed read ty
   if let some (.inr (c,receiver,worker)) := source then
+    -- A member's Self selects its associated types. The plain equation
+    -- for an input parameter alone does not encode that implementation.
+    let c ← if c.frame.member.isSome then h.yieldCall c (receiver.toList ++ args) else pure c
     let some raw := c.onlyResult? | return none
     let some result := h.calls.formalType? c raw | return none
     unless needsTypeArgument c.typeParams (unanchored raw) do return some (suppliedType read result)
@@ -786,6 +770,29 @@ decreasing_by
 
 def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) (scalar := false) :=
   h.network (if scalar then .selected else .hold) e
+
+/-- A worker can be fixed by its inputs, or by an enclosing selection
+    before that selection widens. Check at each of those boundaries:
+    other values in the same arm may still need the destination. -/
+def OperandContext.openYieldWorker (h : OperandContext m) : Expr → m Bool
+  | e@(.call {text := "if word", ..} ⟨[_,a,b]⟩) => do
+    unless (← h.openYieldWorker a) || (← h.openYieldWorker b) do return false
+    return !(← h.yieldNetwork? e true).any TypeNet.fixesScalar
+  | e@(.call t ⟨args⟩) => do
+    if let some (c,_) ← h.lexicalCallee? t args then
+      unless c.onlyResult?.any (needsTypeArgument c.typeParams ∘ unanchored) do return false
+      return !(← h.yieldNetwork? e true).any TypeNet.fixesScalar
+    args.attach.anyM fun x => h.openYieldWorker x.val
+  | .binary op a b => do
+    if ← h.openYieldWorker a then return true
+    -- A shift count never receives the data operand's width.
+    if (IntegerOp.shift? op.text).isSome then return false
+    h.openYieldWorker b
+  | .unary _ x => h.openYieldWorker x
+  | _ => pure false
+termination_by e => sizeOf e
+decreasing_by
+  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
 /-- Partially determined constructors can supply different type
     arguments even when no single arm supplies an entire type. -/
