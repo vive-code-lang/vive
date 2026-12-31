@@ -325,6 +325,42 @@ def Arguments.common (a b : Arguments) : Arguments := Id.run do
     facts.term lhs rhs) b.entry
   return ⟨entry,refined,facts.equations,images⟩
 
+/-- A whole expression can be public even when one of its fields
+    is not. Relate only subterms of the actual duty to caller names;
+    never assign the name of an array to its element. -/
+def Arguments.whole (route : Arguments) (locals roots : List Ty) : List (Ty × Ty) := Id.run do
+  if route.images.isEmpty || route.entry.all Option.isSome then return []
+  let mut terms : Terms := {}
+  let mut hidden := []
+  for localTy in locals, field in route.entry, value in route.refined do
+    let .var n := localTy | continue
+    let some image := value | continue
+    terms := terms.insert n image
+    if field.isNone then hidden := localTy :: hidden
+  if hidden.isEmpty then return []
+  -- Compare interned images, not the fully expanded operands. Include
+  -- every public spelling: distinct callers can pin different aliases.
+  let known := project terms (roots ++ route.images.map Prod.snd)
+  let mut names : Std.HashMap Ty (List Ty) := {}
+  for (name,t) in route.images do
+    let image := known[t]!
+    names := names.insert image (.var name :: names.getD image [])
+  let mut pending := roots
+  let mut seen : Std.HashSet Ty := {}
+  let mut pairs := []
+  repeat
+    let t :: rest := pending | break
+    pending := rest
+    if seen.contains t then continue
+    seen := seen.insert t
+    let args := children {} t
+    if args.isEmpty then continue
+    pending := args ++ pending
+    let some found := names[known[t]!]? | continue
+    if mentions hidden t then
+      for name in found do pairs := (t,name) :: pairs
+  return pairs.reverse
+
 /-- Exhibit each equality at a single occurrence. For example, under
     Box<A> with A=B[2] and B=C, show Box<B[2]> and Box<C[2]>. The
     checker recovers both equations from these witnesses. Descend

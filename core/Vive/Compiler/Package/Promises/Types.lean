@@ -58,6 +58,10 @@ private def localParams (name : String) (arity : Nat) :=
 def bindingScope (name : String) (arity : Nat) : ProcInstance :=
   ⟨name,(localParams name arity).map Ty.var⟩
 
+/-- A scoped equality in the binding's conditions, not a selectable
+    procedure. The left operand can contain local parameters. -/
+def bindingEquality (scope : ProcInstance) := scope.name ++ "#same"
+
 def bindingGoal (call : ProcInstance) : Json :=
   Json.mkObj [("binding",Json.mkObj [("method",toJson call.name),("types",toJson call.types)])]
 
@@ -121,6 +125,10 @@ private def coordinates (guards : List ProcInstance) : List (Ty × Ty) × List P
     let names := localParams scope.name scope.types.length
     unless scope.types == names.map Ty.var do continue
     let field? := fun (g : ProcInstance) => do
+      if g.name == bindingEquality scope then
+        let [term,operand] := g.types | none
+        guard (term.anyTerm scope.types.contains && !operand.anyTerm scope.types.contains)
+        return (term,operand)
       guard (g.name == scope.name && g.types.length == names.length)
       let [field] := (scope.types.zip g.types).filter (fun (a,b) => a != b) | none
       -- A local reference in a recursive default is not an assignment.

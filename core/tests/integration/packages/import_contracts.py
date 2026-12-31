@@ -2761,6 +2761,35 @@ pub fn quote<R,A>(p:&R):word => pick<Gate,A>() +% Version.item<R,A>(p)
     verify(moved.replace("pick<X,Y>()", "pick<Y,X>()"), "quote.requires now needs")
     invoke(client, error="no implementation for")
 
+    # A names U[2] even when the current worker makes the pick
+    # directly. A default condition must see that same equation.
+    terminal = """pub record Cell<T> payload:T derive copy forget
+interface Version<Rows,Tag>
+  fn item(self:&Self):word
+method pick<X>(out?:word) ok = out err =
+fn fixed():word => 9
+bind pick<word[2]> fixed
+fn leaf<X>():word => pick<X>()
+fn version<U>(p:&Cell<U>):word => 7
+impl<T> Version<T[2],T[2]> for Cell<T>
+  item = version
+pub fn quote<R,A,B>(p:&R):word => pick<A>() +% Version.item<R,A,B>(p)
+"""
+    (client / "lib.vive").write_text(cell.replace("quote(&x)", "quote<Cell<word>,word[2],word[2]>(&x)"))
+    for target, name in (("pick", "A"), ("leaf", "B")):
+        original_call = f"{target}<{name}>() +% "
+        before = terminal.replace("pick<A>() +% ", original_call)
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 16
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        moved = before.replace(original_call, "").replace("=> 7", f"=> {target}<U[2]>()")
+        verify(moved)
+        assert invoke(client, "run", "--entry", "main")["result"] == 9
+        for wrong in ("U", "U[2][2]"):
+            verify(moved.replace(f"{target}<U[2]>", f"{target}<{wrong}>"), "quote.requires now needs")
+            invoke(client, error="no implementation for")
+
     # A second family first sees one private slot and then the public
     # operand. The repeated X of Detail fixes both to A, in either order.
     nested = """pub record Box<X> value:X derive copy forget

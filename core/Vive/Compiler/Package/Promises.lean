@@ -259,9 +259,12 @@ private def bindingGuards (scope : Core.ProcInstance) (route : Families.Argument
     List Core.ProcInstance := Id.run do
   let args := route.entry
   let .binding app := duty.goal | return [scope]
-  let uses := fun t => (app :: duty.selectedBodies).any fun call =>
-    call.types.any fun arg => arg.anyTerm (· == t)
+  let calls := app :: duty.selectedBodies
+  let uses := fun t => calls.any fun call => call.types.any fun arg => arg.anyTerm (· == t)
   let mut guards := [scope]
+  if route.entry.any Option.isNone then
+    for (term,operand) in route.whole scope.types (calls.flatMap (·.types)) do
+      guards := ⟨bindingEquality scope,[term,operand]⟩ :: guards
   for arg in args, localTy in scope.types, i in [:args.length] do
     let some t := arg | continue
     if uses localTy then
