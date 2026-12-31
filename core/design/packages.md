@@ -5369,8 +5369,19 @@ If the guard itself is `leaf<visit#0,visit#1>`, both arguments
 matter. A caller that already selected `leaf<A,B>` covers the same
 selection in `visit` when its arguments are `A,B`. Moving the call
 does not authorize `leaf<A,A>` unless `B=A` is known.
+An entry such as `visit#same<visit#0[2],A>` says that `A` names
+the array, not its element. Like `visit<A,visit#1>`, this is evidence
+about the binder, not a call. It applies to both the goal and its
+default conditions.
 Keep the whole `requires` list when approving the change. These entries
 describe one selected call, not additional calls made at run time.
+
+Check each visit before assuming a default runs. If one visit selects
+`pick<word>` and the next selects `pick<u8>`, two exact bindings can
+cover both visits. Losing either binding can expose a new requirement.
+The preview [combines larger sets of applications](../spec/SPEC.md#vc-012)
+conservatively. If a large generic cycle reports an extra requirement,
+review the selected calls before changing the pin.
 
 Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private. A pinned call to a child worker keeps the same callee identity and grant positions when you add an unrelated procedure.
 

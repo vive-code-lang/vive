@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "26f518746ce7dc74acbac15b7f8c17c46b741d40",
+  "reviewed_commit": "366b3e8232b4d6b474e6d1c92fa4fc8bba9f3fbf",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Keep both equivalent caller names and the common constructor they imply when a route is removed.",
+  "review_reason": "Review reachable whole-tuple defaults, bounded recursive selection and scoped operand witnesses for each active binding and its guards.",
   "paths": [
     ".github/workflows/",
     "Makefile",

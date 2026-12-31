@@ -12827,3 +12827,5 @@ Interface review at `89274b1531b6a7cffaa29c1dd4bd578d8563762c`: Check binding go
 Interface review at `e312caec941101a2b36995e728827190e4057c31`: Compare selected default guards in caller coordinates and recover bounded common constructors from different route equations.
 
 Interface review at `26f518746ce7dc74acbac15b7f8c17c46b741d40`: Keep both equivalent caller names and the common constructor they imply when a route is removed.
+
+Interface review at `366b3e8232b4d6b474e6d1c92fa4fc8bba9f3fbf`: Review reachable whole-tuple defaults, bounded recursive selection and scoped operand witnesses for each active binding and its guards.

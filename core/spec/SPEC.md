@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `26f518746ce7dc74acbac15b7f8c17c46b741d40`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `366b3e8232b4d6b474e6d1c92fa4fc8bba9f3fbf`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3170,6 +3170,11 @@ only a plain receiver. For example, `pick<R,Grain>` can select
 for another. Follow the argument that reaches storage. If only `Y`
 reaches a slot in `query<X,Y>`, changing `X` matters only when it
 selects a different implementation.
+Check the whole tuple at each selection. For example, if a helper
+can call `wide<A,B>` with either order of two different types,
+an override for one order does not displace the other order's
+default. An override requiring two copies of the same type cannot
+apply on either path.
 
 The callback of `shared_with` must also be isolated. Both ordinary exits release the lock and preserve edits. To synchronize with a host while holding a lock, use an explicit guard. A separate opt-in checks lock order.
 
@@ -3439,15 +3444,42 @@ The caller still passes `R` when comparing that route with another
 call on the same parameter. All occurrences of the receiver and
 associated arguments must agree under one substitution. An exact
 selection displaces the default and its requirements.
+Check that displacement before combining different visits to a
+worker. Two visits can select different exact implementations
+without ever reaching the default, including after a recursive call.
+
+For each export the preview keeps up to 256 distinct applications
+of each worker separate. It also limits a propagated spelling to
+1024 type nodes, counting repeated arguments at each occurrence.
+For example, `Pair<T,T>` counts as three nodes before substitution.
+A substitution that grows past the limit loses that spelling, not
+the other arguments. On a growing revisit or a 257th application,
+the checker continues with the facts common to the applications.
+This can retain an extra requirement. Neither limit grants permission
+to omit a call or assume a binding exists.
 
 For `Cell<T,K>`, if an associated argument fixes `T` to `word`,
 the exact selection for `T` still applies when `K` is unknown.
 If selection requires `T` to agree with the caller's `A` and `B`,
 a saved call on either argument covers the same call on `T`.
-This does not establish a binding for `K`. Each saved condition
-and equation must still hold for the replacement. Compare both
-the default selections and the binding's operands using the
-replacement's equations, including those inside constructors.
+This alone does not establish a binding for `K`.
+
+A later selection can use an equality between two parameters even
+when neither has a name in the caller. For example, matching the
+same argument against `Box<T>` and `Box<K>` establishes `T=K`.
+Two independent arguments do not establish that equality.
+Private names are not operands in the published contract. If a caller
+supplies `A` and selection establishes `A=K[2]`, a later selection
+can use `A` for the entire array without giving a name to `K`.
+It cannot use `A` for `K` itself or for `K[2][2]`.
+The same rule applies if the worker uses `K[2]` directly in a
+binding or its conditions. In `when`, `worker#same` relates such
+a local expression to a caller operand. This is an equation under
+the `worker` binder, not another default selection.
+
+Each saved condition and equation must still hold for the replacement.
+Compare both the default selections and the binding's operands using
+the replacement's equations, including those inside constructors.
 Approval checks MUST NOT assign an open argument to obtain a match.
 
 A declaration or reexport MUST promise `faultFree`, `workerSafe` or
@@ -6289,10 +6321,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/26f518746ce7dc74acbac15b7f8c17c46b741d40/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/366b3e8232b4d6b474e6d1c92fa4fc8bba9f3fbf/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 26f518746ce7dc74acbac15b7f8c17c46b741d40:core/Vive/Core/Check.lean
+git show 366b3e8232b4d6b474e6d1c92fa4fc8bba9f3fbf:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
