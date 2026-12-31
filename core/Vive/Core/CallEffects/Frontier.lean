@@ -203,13 +203,20 @@ structure DispatchQuery (α : Type) where
   bodyInputs : String → List Ty → List Ty := fun _ ts => ts
   requireBinding : Bool := false
 
-/-- An ordinary helper can accept a wide tuple but inspect just one
-    field. Trace parameter flow through the ordinary call graph, stopping
-    at relevant dispatch sites. Each such site retains its whole key. -/
+private def support (types : List Ty) : List String := Id.run do
+  let mut names : Std.HashSet String := {}
+  for t in types do
+    for (n,_) in TypeGrowth.variables t do names := names.insert n
+  return names.toList.mergeSort
+
+/-- Each storage observation or selected call can independently settle
+    the query. Keep all parameters of one key together, but never take
+    the product of otherwise independent keys. Pull each demand through
+    ordinary calls, including cycles that permute its arguments. -/
 private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodLookup)
-    (root : String) : Result (Std.HashSet (String × String)) := do
-  let mut seeds := []
-  let mut links := []
+    (root : String) : Result (List (List String)) := do
+  let mut seeds : List (String × List String) := []
+  let mut links : Std.HashMap String (List Assignment) := {}
   let mut pending := [root]
   let mut seen : Std.HashSet String := {}
   repeat
@@ -218,21 +225,29 @@ private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodL
     if seen.contains name then continue
     seen := seen.insert name
     let inputs := query.bodyInputs name ((query.params name).map Ty.var)
-    for t in inputs do
-      for (n,_) in TypeGrowth.variables t do seeds := (name,n) :: seeds
+    for t in inputs do seeds := (name,support [t]) :: seeds
     for (child,types) in ← query.calls name do
       if (methods.lookup child).isSome then
         -- Apply the same open-site test as the frontier. A selected
         -- receiver or specialized helper can ignore its entire key.
         if !query.needed ⟨child,types⟩ then continue
-        for t in types do
-          for (n,_) in TypeGrowth.variables t do seeds := (name,n) :: seeds
+        seeds := (name,support types) :: seeds
       else
         pending := child :: pending
-        for formal in query.params child, t in types do
-          for (n,_) in TypeGrowth.variables t do
-            links := ((name,n),(child,formal)) :: links
-  return Dependents.members links seeds
+        links := Analysis.prependRow links (child,name,(query.params child).zip types)
+  let mut visited : Std.HashSet (String × List String) := {}
+  let mut demands := []
+  repeat
+    let key@(name,fields) :: rest := seeds | break
+    seeds := rest
+    if fields.isEmpty || visited.contains key then continue
+    visited := visited.insert key
+    if name == root then demands := fields :: demands
+    for (caller,env) in links.getD name [] do
+      let args := fields.map fun n => (Ty.var n).subst env
+      seeds := (caller,support args) :: seeds
+  -- Even a call-free default can have a declaration issue.
+  return if demands.isEmpty then [[]] else demands
 
 /-- Pull the default's observable arguments back through each call.
     Keep just the *set* of variables needed to reconstruct the full
@@ -242,12 +257,6 @@ private structure View where
   observed : List Ty
   support : List String
   deriving BEq, Hashable
-
-private def support (types : List Ty) : List String := Id.run do
-  let mut names : Std.HashSet String := {}
-  for t in types do
-    for (n,_) in TypeGrowth.variables t do names := names.insert n
-  return names.toList.mergeSort
 
 private def View.restrict (node : View) (env : TypeBindings.Env) :=
   node.support.map fun n => (n,(Ty.var n).subst env)
@@ -266,19 +275,25 @@ private structure Replay where
 
 private def Frontier.replay? (work : Frontier) (methods : MethodLookup) (query : DispatchQuery α)
     (owner : String) (site : ProcInstance) (row : ProcedureBindings) :
-    Result (Option (Replay × List (List Ty))) := do
+    Result (Option (List Replay × List (List Ty))) := do
   let params := query.params site.name
   if params.length != site.types.length then return none
-  let used ← query.observed methods site.name
-  let observe := fun (types : List Ty) =>
-    (params.zip types).filterMap fun (n,t) => if used.contains (site.name,n) then some t else none
-  let target : View := ⟨owner,observe site.types,support site.types⟩
-  if (support target.observed).length == target.support.length then return none
+  let vars := support site.types
+  let demands ← query.observed methods site.name
+  let mut views := []
+  for fields in demands do
+    let observe := fun (types : List Ty) =>
+      (params.zip types).filterMap fun (n,t) => if fields.contains n then some t else none
+    let target : View := ⟨owner,observe site.types,vars⟩
+    if (support target.observed).length == vars.length then return none
+    views := (target,observe) :: views
   let keys ← (row.targets.map Prod.fst).filterM (work.canSelect owner site.types)
-  let counts := keys.foldl (init := ({} : Std.HashMap (List Ty) Nat)) fun m key =>
-    let args := observe key
-    m.insert args (m.getD args 0 + 1)
-  return some ({target,counts,pending := [target]},keys)
+  let replays := views.map fun (target,observe) =>
+    let counts := keys.foldl (init := ({} : Std.HashMap (List Ty) Nat)) fun m key =>
+      let args := observe key
+      m.insert args (m.getD args 0 + 1)
+    {target,counts,pending := [target] : Replay}
+  return some (replays,keys)
 
 /-- Every retained variable at the source of an edge occurs in at
     least one expression at its destination. Distinct assignments stay
@@ -397,9 +412,9 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
       if row.hasDefault then
         unless query.safeDefault site.name do
           let projection := work.project request
-          let some (replay,keys) ← work.replay? methods query owner site row
+          let some (replays,keys) ← work.replay? methods query owner site row
             | return (.project work projection :: resume,state)
-          tasks := .sample work projection replay :: tasks
+          for replay in replays do tasks := .sample work projection replay :: tasks
           for types in keys do
             let exact := {site with types}
             if query.needed exact then tasks := .select exact :: tasks

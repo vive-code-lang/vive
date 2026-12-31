@@ -1287,6 +1287,20 @@ end
                     self.assertEqual(result.returncode, int(missing is not None), result.stderr)
                     if missing:
                         self.assertIn("storage with an implicit native provider", result.stderr)
+                # Twelve independent calls are not one twelve-argument
+                # key. The same demands can arrive through a cycle.
+                separate = " +% ".join(f"query<{p},Marker>()" for p in params.split(","))
+                rotate = params[2:] + ",A"
+                for body in (mixed.replace("query<A,Marker>()", separate),
+                             mixed.replace("query<A,Marker>()", f"forward<{params}>(1)") +
+                             f"fn forward<{params}>(n:word):word\n"
+                             "  if n == 0 return query<A,Marker>()\n"
+                             f"  return forward<{rotate}>(n - 1)\n"):
+                    self.source.write_text(body.format(types=types) + exact + safe)
+                    result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+                    self.assertEqual(result.returncode, int(missing is not None), result.stderr)
+                    if missing:
+                        self.assertIn("storage with an implicit native provider", result.stderr)
                 # The repeated-input keys are useful to other callers.
                 # None can match the multiset of this invocation.
                 for others in ("", "".join(overrides), "".join(adjacent)):
