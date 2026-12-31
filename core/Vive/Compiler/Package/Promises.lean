@@ -203,7 +203,8 @@ private def activeBinding (methods : Core.MethodLookup) (env : Core.TypeBindings
     by inventing a decomposition of an unknown type. -/
 private def followBinding (methods : Core.MethodLookup) (entry : Core.TypeBindings.Env)
     (actual : Core.TypeBindings.Env) (openArgs : List Core.Ty) (equations : List (Core.Ty × Core.Ty))
-    (pending : PendingBindings) (use : Core.Requirements.Use) : PendingBindings := Id.run do
+    (images : Core.TypeBindings.Env) (pending : PendingBindings)
+    (use : Core.Requirements.Use) : PendingBindings := Id.run do
   let .binding app := use.goal | return pending
   unless defaultsApply methods actual use.selectedBodies do return pending
   let call := app.subst actual
@@ -213,20 +214,20 @@ private def followBinding (methods : Core.MethodLookup) (entry : Core.TypeBindin
   let retain := fun (args : List (Option Core.Ty)) =>
     if openArgs.isEmpty then args else
       args.map fun arg => arg.filter fun t => !Families.mentions openArgs t
-  let enter := fun (rest : PendingBindings) name expr args
-      (extra : List (Core.Ty × Core.Ty)) =>
-    let facts := extra.foldl (fun known pair =>
+  let enter := fun (rest : PendingBindings) name (route : Families.Arguments) =>
+    let facts := route.equations.foldl (fun known pair =>
       if known.contains pair || (!openArgs.isEmpty &&
           (Families.mentions openArgs pair.1 || Families.mentions openArgs pair.2))
       then known else pair :: known) equations
-    (name,Families.Arguments.mk (retain expr) (retain args) facts,use) :: rest
+    let next := {route with entry := retain route.entry, refined := retain route.refined, equations := facts}
+    (name,next,use) :: rest
   let fromFamily := fun n f guards =>
-    Families.arguments? methods n f call.types guards original.types openArgs
+    Families.arguments? methods n f call.types guards original.types openArgs images
   let fromReceiver := fun key target guards =>
-    Families.receiver? methods key target call.types original.types openArgs guards
+    Families.receiver? methods key target call.types original.types openArgs guards images
   match methods.choice call Core.ProcedureBindings.receiverTarget? with
   | .exact _ => return pending
-  | .original => return enter pending call.name (original.types.map some) (call.types.map some) []
+  | .original => return enter pending call.name ⟨original.types.map some,call.types.map some,[],images⟩
   | .forward worker =>
     let key :: _ := call.types | return pending
     let some row := methods.lookup call.name | return pending
@@ -237,17 +238,17 @@ private def followBinding (methods : Core.MethodLookup) (entry : Core.TypeBindin
         let some f := row.families.lookup n | return pending
         pure (fromFamily n f [])
     let some args := view | return pending
-    return enter pending worker.name args.entry args.refined args.equations
+    return enter pending worker.name args
   | .missing =>
     let some row := methods.lookup call.name | return pending
     let guards := call :: use.selectedBodies.map (·.subst actual)
     let mut more := pending
     for (key,target) in row.receivers do
       let some args := fromReceiver key target guards | continue
-      more := enter more target args.entry args.refined args.equations
+      more := enter more target args
     for (name,family) in row.families do
       let some args := fromFamily name family guards | continue
-      more := enter more family.target args.entry args.refined args.equations
+      more := enter more family.target args
     return more
 
 /-- An entry substitution describes this duty, not every other call
@@ -296,7 +297,7 @@ private def Visits.enter (prior : Visits) (incoming : Families.Arguments) :
 private def recursiveBindings (workers : Std.HashMap String Member)
     (groups : BindingGroups) (uses : List Core.Requirements.Use) :
     List Core.Requirements.Use := Id.run do
-  let mut pending := uses.foldl (followBinding groups.choices [] [] [] []) []
+  let mut pending := uses.foldl (followBinding groups.choices [] [] [] [] []) []
   if pending.isEmpty then return []
   let mut bodies : Std.HashMap String (List Core.Requirements.Use × Visits) := {}
   let mut active : Std.HashMap (String × Nat) Families.Arguments := {}
@@ -315,7 +316,7 @@ private def recursiveBindings (workers : Std.HashMap String Member)
       unless activeBinding groups.choices actual duty do continue
       let key := (name,i)
       active := active.insert key ((active[key]?.map (·.common route)).getD route)
-      pending := followBinding groups.choices entry actual openArgs route.equations pending duty
+      pending := followBinding groups.choices entry actual openArgs route.equations route.images pending duty
   let mut rows := []
   for (name,body,_) in bodies do
     let some worker := workers[name]? | continue

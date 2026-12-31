@@ -28,7 +28,7 @@ private def forward (args : Families.Arguments) : Option Families.Arguments := d
   let first ← args.refined[0]!
   let impl : InterfaceImpl := ⟨["X","L"],[.var "X",.var "X"],"detail"⟩
   Families.arguments? (MethodTable.direct []) "Box" impl [child,first,.var "F"] []
-    [child,.var "A0",.var "F"] [child]
+    [child,.var "A0",.var "F"] [child] args.images
 
 def main : IO Unit := do
   let some both := select 10 .word | throw (IO.userError "equal chains did not resolve")

@@ -2742,6 +2742,25 @@ pub fn quote<R,A>(p:&R):word => pick<Gate,A>() +% Version.item<R,A>(p)
         verify(moved.replace("pick<X,Y>()", "pick<Y,X>()"), "quote.requires now needs")
         invoke(client, error="no implementation for")
 
+    # B names the entire K[2], not K. Only the subsequent nominal
+    # registration establishes K=Gate, including when B is no longer
+    # written in the second call.
+    before = nominal.replace("Version<Rows>", "Version<Rows,Tag>").replace(
+        "Version<T> for", "Version<T,K[2]> for").replace("route<K,K,U>", "route<K,K[2],U>").replace(
+        "pick<Gate,word>", "pick<Gate[2],word>").replace("quote<R,A>", "quote<R,A,B>").replace(
+        "pick<Gate,A>() +% Version.item<R,A>", "pick<B,A>() +% Version.item<R,A,B>")
+    (client / "lib.vive").write_text((client / "lib.vive").read_text().replace(
+        "quote<Cell<word,Gate>,word>", "quote<Cell<word,Gate>,word,Gate[2]>"))
+    (provider / "lib.vive").write_text(before)
+    assert invoke(client, "run", "--entry", "main")["result"] == 16
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(before)
+    moved = before.replace("pick<B,A>() +% ", "").replace("=> 7", "=> pick<X,Y>()")
+    verify(moved)
+    assert invoke(client, "run", "--entry", "main")["result"] == 9
+    verify(moved.replace("pick<X,Y>()", "pick<Y,X>()"), "quote.requires now needs")
+    invoke(client, error="no implementation for")
+
     # A second family first sees one private slot and then the public
     # operand. The repeated X of Detail fixes both to A, in either order.
     nested = """pub record Box<X> value:X derive copy forget
@@ -2776,6 +2795,23 @@ pub fn quote<R,A>(p:&R):word => pick<A>() +% Version.item<R,A>(p)
         assert invoke(client, "run", "--entry", "main")["result"] == 9
         verify(moved.replace("pick<X>()", "pick<X[2]>()"), "quote.requires now needs")
         invoke(client, error="no implementation for")
+
+    # No selection ever fixes U here. The entire X=U[2] nevertheless
+    # has a caller spelling A. A second array layer is a different key.
+    before = nested.replace("Version<T> for", "Version<T[2]> for").replace(
+        "Detail<X,X>", "Detail<X,word>").replace("item<P,K,U>", "item<P,U[2],K>").replace(
+        "bind pick<word> fixed", "bind pick<word[2]> fixed")
+    (client / "lib.vive").write_text(cell.replace("(Cell, quote)", "(Box, Cell, quote)").replace(
+        "Cell(n)", "Cell(n,n,Box([n,n]))").replace("quote(&x)", "quote<Cell<word,word,Box<word[2]>>,word[2]>(&x)"))
+    (provider / "lib.vive").write_text(before)
+    assert invoke(client, "run", "--entry", "main")["result"] == 16
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(before)
+    moved = before.replace("pick<A>() +% ", "").replace("=> 7", "=> pick<X>()")
+    verify(moved)
+    assert invoke(client, "run", "--entry", "main")["result"] == 9
+    verify(moved.replace("pick<X>()", "pick<X[2]>()"), "quote.requires now needs")
+    invoke(client, error="no implementation for")
 
     # Neither hidden field has a caller name. Repeated A makes T=K
     # (or T=K[2]); the second selection then fixes K=word. Independent

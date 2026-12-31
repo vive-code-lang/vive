@@ -146,6 +146,9 @@ structure Arguments where
   entry : List (Option Ty)
   refined : List (Option Ty)
   equations : List (Ty × Ty)
+  /-- Caller names in the scoped dispatch graph. Unlike equations,
+      these images can involve private fields. Never serialize them. -/
+  images : TypeBindings.Env
   deriving DecidableEq, Hashable
 
 /-- Charge every occurrence in a written type, but walk a shared node
@@ -243,8 +246,11 @@ private def sameGraph (a b : Ty) : Bool := Id.run do
       if let some t := x.inner? then pending := (t,y.inner?.get!) :: pending
   return true
 
+private def sameImages (a b : TypeBindings.Env) :=
+  a.isEqv b fun (n,x) (m,y) => n == m && sameGraph x y
+
 instance : BEq Arguments where
-  beq a b := a.entry == b.entry && a.equations == b.equations &&
+  beq a b := a.entry == b.entry && a.equations == b.equations && sameImages a.images b.images &&
     a.refined.isEqv b.refined fun x y => match x,y with
       | some s,some t => sameGraph s t
       | none,none => true
@@ -252,6 +258,7 @@ instance : BEq Arguments where
 
 private structure Evidence where
   equations : List (Ty × Ty)
+  names : List String
   term : Ty → Ty → Option Ty
 
 /-- Index visible names by their solved images. At a single selection
@@ -263,13 +270,15 @@ private def evidence (roots : List Ty) (l r : Std.HashMap Ty Ty) (hidden : List 
   -- even when every route calls the argument A. A=B[2], B=C and
   -- A=F[2], F=C share A=C[2] without sharing either written equation.
   let counts := sizes roots
-  let names := counts.fold (fun ns t _ => match t with | .var n => n :: ns | _ => ns) []
+  let names := counts.fold (fun ns t _ => match t with
+    | .var n => if n.startsWith "#" || hidden.contains t then ns else n :: ns
+    | _ => ns) []
+  let names := names.mergeSort
   let mut first : Std.HashMap (Ty × Ty) Ty := {}
   let mut shapes := []
   let mut pairs := []
-  for name in names.mergeSort do
+  for name in names do
     let t := Ty.var name
-    if hidden.contains t then continue
     let value := (l[t]!,r[t]!)
     if let some p := first[value]? then
       pairs := (p,t) :: pairs
@@ -286,7 +295,7 @@ private def evidence (roots : List Ty) (l r : Std.HashMap Ty Ty) (hidden : List 
   let build := fun x y shape => (commonTerm first counts budget.get x y shape).filter visible
   for (t,x,y) in shapes do
     if let some shape := build x y true then pairs := (t,shape) :: pairs
-  return ⟨pairs.reverse,fun x y => build l[x]! r[y]! false⟩
+  return ⟨pairs.reverse,names,fun x y => build l[x]! r[y]! false⟩
 
 /-- Each written term has two images, one on each incoming route.
     Equal image pairs give the common equations. For an argument
@@ -299,9 +308,10 @@ def Arguments.common (a b : Arguments) : Arguments := Id.run do
     let t ← x
     guard (sameGraph t (← y))
     return t) b.refined
-  let direct := Arguments.mk (a.entry.zipWith same b.entry) refined []
+  let images := if sameImages a.images b.images then a.images else []
+  let direct := Arguments.mk (a.entry.zipWith same b.entry) refined [] images
   if a.equations.isEmpty && b.equations.isEmpty then return direct
-  if a.equations == b.equations && a.entry == b.entry then return {a with refined}
+  if a.equations == b.equations && a.entry == b.entry then return {a with refined,images}
   let some left := assignments a.equations | return direct
   let some right := assignments b.equations | return direct
   let roots := a.equations.flatMap (fun (x,y) => [x,y]) ++ a.entry.filterMap id ++
@@ -313,7 +323,7 @@ def Arguments.common (a b : Arguments) : Arguments := Id.run do
     let rhs ← y
     if lhs == rhs || r[lhs]! == r[rhs]! then return lhs
     facts.term lhs rhs) b.entry
-  return ⟨entry,refined,facts.equations⟩
+  return ⟨entry,refined,facts.equations,images⟩
 
 /-- Exhibit each equality at a single occurrence. For example, under
     Box<A> with A=B[2] and B=C, show Box<B[2]> and Box<C[2]>. The
@@ -377,38 +387,48 @@ private def origins (pattern actual hidden : List Ty) : TypeBindings.Env :=
     private to the enclosing worker can connect two public terms, but
     cannot themselves stand for a caller's argument. -/
 private def matched? (methods : MethodLookup) (target : String) (params pattern types source hidden : List Ty)
-    (guards : List ProcInstance) : Option Arguments := do
-  let terms ← solve pattern types
+    (guards : List ProcInstance) (prior : TypeBindings.Env) : Option Arguments := do
+  -- Both the selected arguments and these images use the preceding
+  -- projection's local names. Solve them before scoping the next graph.
+  let terms ← solve pattern types (.ofList prior)
   guard (!overridden methods terms ⟨target,params⟩ && !guards.any (overridden methods terms))
   let terms ← if source == types then some terms else solve pattern source terms
   let written := origins pattern source hidden
   -- A fixed associated type can occur only in the implementation.
   -- Instantiate the pattern once with written origins, not with the
   -- expanded solution. Keep its visible subterms even in an open family.
-  let operands := source ++ TypeBindings.substTuple pattern written
+  let operands := source ++ TypeBindings.substTuple pattern written ++ prior.map (Ty.var ·.1)
   let known := project terms (params ++ operands) (scopeLocals := true)
   let facts := evidence operands known known (params ++ hidden)
+  -- A=K[2] may not yet have a public spelling for K. Retain A's
+  -- image so the next selection can recover the entire operand, or
+  -- derive A=Gate[2] once K is fixed. Only names enter evidence.
+  let images := facts.names.filterMap fun n =>
+    let t := Ty.var n
+    let value := known[t]!
+    if t == value then none else some (n,value)
   let entry := params.map fun param => do
     let .var n := param | none
     if let some t := written.lookup n then return t
     facts.term param param
-  return ⟨entry,params.map (fun p => some known[p]!),facts.equations⟩
+  return ⟨entry,params.map (fun p => some known[p]!),facts.equations,images⟩
 
 private def parameters (count : Nat) :=
   (List.range count).map fun i => Ty.var s!"#family{i}"
 
 def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (types : List Ty)
-    (guards : List ProcInstance) (source : List Ty := types) (hidden : List Ty := []) :=
+    (guards : List ProcInstance) (source : List Ty := types) (hidden : List Ty := [])
+    (prior : TypeBindings.Env := []) :=
   let params := parameters f.params.length
   let pattern := .named name params :: f.types params
-  matched? methods f.target params pattern types source hidden guards
+  matched? methods f.target params pattern types source hidden guards prior
 
 /-- A fixed receiver consumes the first argument. The remaining arguments
     are the worker's parameters, including any occurrence of the receiver
     hidden inside an argument of the calling worker. -/
 def receiver? (methods : MethodLookup) (key : Ty) (target : String) (types source hidden : List Ty)
-    (guards : List ProcInstance) :=
+    (guards : List ProcInstance) (prior : TypeBindings.Env) :=
   let params := parameters types.tail.length
-  matched? methods target params (key :: params) types source hidden guards
+  matched? methods target params (key :: params) types source hidden guards prior
 
 end Vive.Compiler.Package.Promises.Families
