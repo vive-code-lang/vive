@@ -2770,6 +2770,7 @@ method pick<X>(out?:word) ok = out err =
 fn fixed():word => 9
 bind pick<word[2]> fixed
 fn leaf<X>():word => pick<X>()
+bind leaf<bool> fixed
 fn version<U>(p:&Cell<U>):word => 7
 impl<T> Version<T[2],T[2]> for Cell<T>
   item = version
@@ -2789,6 +2790,64 @@ pub fn quote<R,A,B>(p:&R):word => pick<A>() +% Version.item<R,A,B>(p)
         for wrong in ("U", "U[2][2]"):
             verify(moved.replace(f"{target}<U[2]>", f"{target}<{wrong}>"), "quote.requires now needs")
             invoke(client, error="no implementation for")
+
+    # A non-method helper receives U[2] as its entire parameter.
+    # fee already requires the recursive walk in the original pin.
+    before = terminal.replace("fn version<U>(p:&Cell<U>):word => 7", """method fee<X>(out?:word) ok = out err =
+fn seven():word => 7
+bind fee<word[2]> seven
+fn walk<X>(n:word):word
+  if n == 0 return fee<X>()
+  return walk<X>(n - 1)
+fn version<U>(p:&Cell<U>):word => walk<U[2]>(1)""")
+    (provider / "lib.vive").write_text(before)
+    assert invoke(client, "run", "--entry", "main")["result"] == 16
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(before)
+    added = before.replace("return fee<X>()", "return fee<X>() +% pick<X>()")
+    verify(added)
+    assert invoke(client, "run", "--entry", "main")["result"] == 25
+    moved = added.replace("pick<A>() +% ", "")
+    verify(moved)
+    assert invoke(client, "run", "--entry", "main")["result"] == 16
+    verify(moved.replace("pick<X>()", "pick<X[2]>()"), "quote.requires now needs")
+    invoke(client, error="no implementation for")
+
+    # One call sees a hidden U, the other supplies its caller name.
+    # Both agree on the whole operand, regardless of visit order.
+    (client / "lib.vive").write_text(cell.replace("quote(&x)", "quote<Cell<word>,word[2],word[2],word>(&x)"))
+    shared = terminal.replace("quote<R,A,B>", "quote<R,A,B,C>")
+    first, second = "Version.item<R,A,B>(p)", "Version.item<R,A,C[2]>(p)"
+    for calls in (f"{first} +% {second}", f"{second} +% {first}"):
+        before = shared.replace(first, calls)
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 23
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        moved = before.replace("pick<A>() +% ", "").replace("=> 7", "=> pick<U[2]>()")
+        verify(moved)
+        assert invoke(client, "run", "--entry", "main")["result"] == 18
+        verify(moved.replace("pick<U[2]>()", "pick<U>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
+    # K is hidden on the first visit but fixed on the second. The
+    # private number assigned to U changes; the equation U[2]=A does not.
+    before = terminal.split("pub fn quote")[0].replace("Cell<T> payload:T", "Cell<K,T> tag:K payload:T").replace(
+        "version<U>(p:&Cell<U>)", "version<K,U>(p:&Cell<K,U>)").replace(
+        "impl<T> Version<T[2],T[2]> for Cell<T>", "impl<K,T> Version<K[2],T[2]> for Cell<K,T>") + (
+        "pub fn quote<R,S,A,B>(p:&R,q:&S):word => leaf<A>() +% Version.item<R,B,A>(p) +% Version.item<S,word[2],A>(q)\n")
+    (client / "lib.vive").write_text(original.replace("return quote(&n)", """using x := Cell(true,n)
+  using y := Cell(n,n)
+  return quote<Cell<bool,word>,Cell<word,word>,word[2],bool[2]>(&x,&y)"""))
+    (provider / "lib.vive").write_text(before)
+    assert invoke(client, "run", "--entry", "main")["result"] == 23
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(before)
+    moved = before.replace("leaf<A>() +% ", "").replace("=> 7", "=> leaf<U[2]>()")
+    verify(moved)
+    assert invoke(client, "run", "--entry", "main")["result"] == 18
+    verify(moved.replace("leaf<U[2]>()", "leaf<K[2]>()"), "quote.requires now needs")
+    invoke(client, error="no implementation for")
 
     # A second family first sees one private slot and then the public
     # operand. The repeated X of Detail fixes both to A, in either order.

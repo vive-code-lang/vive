@@ -329,15 +329,13 @@ def Arguments.common (a b : Arguments) : Arguments := Id.run do
     is not. Relate only subterms of the actual duty to caller names;
     never assign the name of an array to its element. -/
 def Arguments.whole (route : Arguments) (locals roots : List Ty) : List (Ty × Ty) := Id.run do
-  if route.images.isEmpty || route.entry.all Option.isSome then return []
+  if route.images.isEmpty || !roots.any (fun t => !(children {} t).isEmpty) then return []
   let mut terms : Terms := {}
-  let mut hidden := []
-  for localTy in locals, field in route.entry, value in route.refined do
+  for localTy in locals, value in route.refined do
     let .var n := localTy | continue
     let some image := value | continue
     terms := terms.insert n image
-    if field.isNone then hidden := localTy :: hidden
-  if hidden.isEmpty then return []
+  if terms.isEmpty then return []
   -- Compare interned images, not the fully expanded operands. Include
   -- every public spelling: distinct callers can pin different aliases.
   let known := project terms (roots ++ route.images.map Prod.snd)
@@ -357,7 +355,7 @@ def Arguments.whole (route : Arguments) (locals roots : List Ty) : List (Ty × T
     if args.isEmpty then continue
     pending := args ++ pending
     let some found := names[known[t]!]? | continue
-    if mentions hidden t then
+    if mentions locals t then
       for name in found do pairs := (t,name) :: pairs
   return pairs.reverse
 
@@ -452,6 +450,14 @@ private def matched? (methods : MethodLookup) (target : String) (params pattern 
 
 private def parameters (count : Nat) :=
   (List.range count).map fun i => Ty.var s!"#family{i}"
+
+/-- An ordinary helper can receive an expression such as U[2] as
+    one parameter. Recover its caller spelling before changing scope,
+    just as for a registered worker, without consuming a receiver. -/
+def direct? (methods : MethodLookup) (call : ProcInstance) (source hidden : List Ty)
+    (prior : TypeBindings.Env) : Option Arguments :=
+  let params := parameters call.types.length
+  matched? methods call.name params params call.types source hidden [] prior
 
 def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (types : List Ty)
     (guards : List ProcInstance) (source : List Ty := types) (hidden : List Ty := [])

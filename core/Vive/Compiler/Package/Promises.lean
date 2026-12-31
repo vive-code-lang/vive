@@ -227,7 +227,11 @@ private def followBinding (methods : Core.MethodLookup) (entry : Core.TypeBindin
     Families.receiver? methods key target call.types original.types openArgs guards images
   match methods.choice call Core.ProcedureBindings.receiverTarget? with
   | .exact _ => return pending
-  | .original => return enter pending call.name ⟨original.types.map some,call.types.map some,[],images⟩
+  | .original =>
+    if !images.isEmpty && !openArgs.isEmpty && original.types.any (Families.mentions openArgs ·) then
+      let some args := Families.direct? methods call original.types openArgs images | return pending
+      return enter pending call.name args
+    return enter pending call.name ⟨original.types.map some,call.types.map some,[],images⟩
   | .forward worker =>
     let key :: _ := call.types | return pending
     let some row := methods.lookup call.name | return pending
@@ -251,20 +255,42 @@ private def followBinding (methods : Core.MethodLookup) (entry : Core.TypeBindin
       more := enter more family.target args
     return more
 
+/-- Intersect facts in the duty's own coordinates. On one route A
+    may be the array of a private field, on another A=C[2]. Neither
+    C nor a particular private name is common, but U[2]=A still is. -/
+private structure ActiveDuty where
+  projected : Core.Requirements.Use
+  route : Families.Arguments
+  whole : List (Core.Ty × Core.Ty)
+
+private def visitDuty (prior : Option ActiveDuty) (params : List String) (name : String)
+    (route : Families.Arguments) (duty : Core.Requirements.Use) : ActiveDuty := Id.run do
+  if let some row := prior then
+    if row.whole.isEmpty then return {row with route := row.route.common route}
+  let scope := bindingScope name params.length
+  let projected := match prior with
+    | some row => row.projected
+    | none => duty.subst (params.zip scope.types)
+  let roots := match projected.goal with
+    | .binding app => (app :: projected.selectedBodies).flatMap (·.types)
+    | _ => []
+  let pairs := route.whole scope.types roots
+  let some row := prior | return ⟨projected,route,pairs⟩
+  return ⟨projected,row.route.common route,row.whole.filter pairs.contains⟩
+
 /-- An entry substitution describes this duty, not every other call
     made by the same worker. Keep unrelated positions local even if
     dispatch learned their values from another associated equation. -/
-private def bindingGuards (scope : Core.ProcInstance) (route : Families.Arguments)
-    (alternatives : Core.Ty → List Core.Ty) (duty : Core.Requirements.Use) :
+private def bindingGuards (scope : Core.ProcInstance) (row : ActiveDuty) :
     List Core.ProcInstance := Id.run do
-  let args := route.entry
-  let .binding app := duty.goal | return [scope]
-  let calls := app :: duty.selectedBodies
+  let args := row.route.entry
+  let alternatives := Families.alternatives row.route.equations args
+  let .binding app := row.projected.goal | return [scope]
+  let calls := app :: row.projected.selectedBodies
   let uses := fun t => calls.any fun call => call.types.any fun arg => arg.anyTerm (· == t)
   let mut guards := [scope]
-  if route.entry.any Option.isNone then
-    for (term,operand) in route.whole scope.types (calls.flatMap (·.types)) do
-      guards := ⟨bindingEquality scope,[term,operand]⟩ :: guards
+  for (term,operand) in row.whole do
+    guards := ⟨bindingEquality scope,[term,operand]⟩ :: guards
   for arg in args, localTy in scope.types, i in [:args.length] do
     let some t := arg | continue
     if uses localTy then
@@ -303,7 +329,7 @@ private def recursiveBindings (workers : Std.HashMap String Member)
   let mut pending := uses.foldl (followBinding groups.choices [] [] [] [] []) []
   if pending.isEmpty then return []
   let mut bodies : Std.HashMap String (List Core.Requirements.Use × Visits) := {}
-  let mut active : Std.HashMap (String × Nat) Families.Arguments := {}
+  let mut active : Std.HashMap (String × Nat) ActiveDuty := {}
   repeat
     let (name,incoming,witness) :: rest := pending | break
     pending := rest
@@ -318,20 +344,17 @@ private def recursiveBindings (workers : Std.HashMap String Member)
     for duty in body, i in [:body.length] do
       unless activeBinding groups.choices actual duty do continue
       let key := (name,i)
-      active := active.insert key ((active[key]?.map (·.common route)).getD route)
+      active := active.insert key (visitDuty active[key]? worker.signature.params name route duty)
       pending := followBinding groups.choices entry actual openArgs route.equations route.images pending duty
   let mut rows := []
   for (name,body,_) in bodies do
     let some worker := workers[name]? | continue
     let params := worker.signature.params
     let scope := bindingScope name params.length
-    let env := params.zip scope.types
-    for duty in body, i in [:body.length] do
-      let some route := active[(name,i)]? | continue
-      let projected := duty.subst env
-      let alternatives := Families.alternatives route.equations route.entry
-      let guards := bindingGuards scope route alternatives projected
-      rows := {projected with selectedBodies := guards ++ projected.selectedBodies} :: rows
+    for i in [:body.length] do
+      let some row := active[(name,i)]? | continue
+      let guards := bindingGuards scope row
+      rows := {row.projected with selectedBodies := guards ++ row.projected.selectedBodies} :: rows
   return rows
 
 /-- Use the same receiver and family selections as admission, but keep
