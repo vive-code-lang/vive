@@ -207,22 +207,46 @@ structure DispatchQuery (α : Type) where
   bodyInputs : String → List Ty → List Ty := fun _ ts => ts
   requireBinding : Bool := false
 
+/-- An ordinary helper can accept a wide tuple but inspect just one
+    field. Trace parameter flow through the ordinary call graph, stopping
+    at actual dispatch sites. Each such site must retain its whole key. -/
+private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodLookup)
+    (root : String) : Result (Std.HashSet (String × String)) := do
+  let mut seeds := []
+  let mut links := []
+  let mut pending := [root]
+  let mut seen : Std.HashSet String := {}
+  repeat
+    let name :: rest := pending | break
+    pending := rest
+    if seen.contains name then continue
+    seen := seen.insert name
+    let inputs := query.bodyInputs name ((query.params name).map Ty.var)
+    for t in inputs do
+      for (n,_) in TypeGrowth.variables t do seeds := (name,n) :: seeds
+    for (child,types) in ← query.calls name do
+      if (methods.lookup child).isSome then
+        for t in types do
+          for (n,_) in TypeGrowth.variables t do seeds := (name,n) :: seeds
+      else
+        pending := child :: pending
+        for formal in query.params child, t in types do
+          for (n,_) in TypeGrowth.variables t do
+            links := ((name,n),(child,formal)) :: links
+  return Dependents.members links seeds
+
 /-- Keep the default's operands and enough other positions to distinguish
     all compatible exact keys. At most one key can then match a projection.
     Any tuple using the default either differs there already, or differs
     from that one key at some omitted position. Probe each such position
     separately. Exact implementations are checked by `canSelect` as usual. -/
-private def Frontier.defaultViews (work : Frontier) (query : DispatchQuery α)
+private def Frontier.defaultViews (work : Frontier) (methods : MethodLookup) (query : DispatchQuery α)
     (owner : String) (site : ProcInstance) (row : ProcedureBindings) :
     Result (List (List Ty → List Ty) × List (List Ty)) := do
   let params := query.params site.name
   if params.length != site.types.length then return ([],[])
-  let inputs := query.bodyInputs site.name (params.map Ty.var)
-  let calls ← query.calls site.name
-  let mut used : Std.HashSet String := {}
-  for t in inputs ++ calls.flatMap Prod.snd do
-    for (n,_) in TypeGrowth.variables t do used := used.insert n
-  let (keep,rest) := params.zipIdx.partition fun (n,_) => used.contains n
+  let used ← query.observed methods site.name
+  let (keep,rest) := params.zipIdx.partition fun (n,_) => used.contains (site.name,n)
   if rest.tail.isEmpty then return ([],[])
   -- A syntactically matching key can require two copies of an input
   -- that occurs just once. It neither excludes a default nor justifies
@@ -241,7 +265,7 @@ private def Frontier.defaultViews (work : Frontier) (query : DispatchQuery α)
       for (_,items) in classes do
         unless items.tail.isEmpty do split := items :: split
     groups := split
-    if separates || used.contains n then shared := i :: shared
+    if separates || used.contains (site.name,n) then shared := i :: shared
     else probes := i :: probes
   let view := fun (indices : List Nat) (types : List Ty) =>
     let args := types.toArray
@@ -321,7 +345,7 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
       if row.hasDefault then
         unless query.safeDefault site.name do
           let projection := work.project request
-          let (views,keys) ← work.defaultViews query owner site row
+          let (views,keys) ← work.defaultViews methods query owner site row
           if views.isEmpty then return (.project work projection :: resume,state)
           for observe in views do tasks := .project work {projection with observe} :: tasks
           for types in keys do

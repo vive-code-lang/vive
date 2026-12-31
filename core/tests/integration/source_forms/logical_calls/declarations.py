@@ -1265,6 +1265,18 @@ end
             for missing in (None, "Marker", "bool"):
                 safe = "".join(f"bind query<{t},Marker> exact\n" for t in types.split(",")
                                if t not in ("word", missing))
+                # Neither a pure sibling nor an ordinary helper forwarding
+                # only A into the selection makes every argument relevant.
+                params = "A,B,C,D,E,F,G,H,I,J,K,L"
+                observed = f"query<A,Marker>() +% idle<{params}>()"
+                for body in (mixed.replace("query<A,Marker>()", observed),
+                             mixed.replace("query<A,Marker>()", f"forward<{params}>()") +
+                             f"fn forward<{params}>():word => {observed}\n"):
+                    self.source.write_text(body.format(types=types) + exact + safe)
+                    result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+                    self.assertEqual(result.returncode, int(missing is not None), result.stderr)
+                    if missing:
+                        self.assertIn("storage with an implicit native provider", result.stderr)
                 # The repeated-input keys are useful to other callers.
                 # None can match the multiset of this invocation.
                 for others in ("", "".join(overrides)):
