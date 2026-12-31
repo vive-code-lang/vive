@@ -1262,6 +1262,14 @@ end
             # protects just the initial order, not every order with the
             # same A. Both the initial and last type can expose storage.
             exact = f"bind wide<u8,{types}> exact\n"
+            # All adjacent swaps are reachable. Collectively these
+            # keys distinguish almost every position, but none covers
+            # all continuations with any given first argument.
+            adjacent = []
+            for i in range(11):
+                swapped = types.split(",")
+                swapped[i], swapped[i+1] = swapped[i+1], swapped[i]
+                adjacent.append(f"bind wide<u8,{','.join(swapped)}> exact\n")
             for missing in (None, "Marker", "bool"):
                 safe = "".join(f"bind query<{t},Marker> exact\n" for t in types.split(",")
                                if t not in ("word", missing))
@@ -1279,7 +1287,7 @@ end
                         self.assertIn("storage with an implicit native provider", result.stderr)
                 # The repeated-input keys are useful to other callers.
                 # None can match the multiset of this invocation.
-                for others in ("", "".join(overrides)):
+                for others in ("", "".join(overrides), "".join(adjacent)):
                     self.source.write_text(mixed.format(types=types) + exact + safe + others)
                     result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
                     self.assertEqual(result.returncode, int(missing is not None), result.stderr)

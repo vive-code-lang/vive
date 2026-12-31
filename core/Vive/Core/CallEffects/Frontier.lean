@@ -138,7 +138,6 @@ private structure Projection where
   actuals : List Assignment
   seen : Std.HashSet Request := {}
   known : Std.HashSet Assignment := {}
-  observe : List Ty → List Ty := id
 
 private def Frontier.project (f : Frontier) (request : Request) : Projection := Id.run do
   let mut forward : Std.HashMap String (List Assignment) := {}
@@ -157,10 +156,7 @@ private def Frontier.project (f : Frontier) (request : Request) : Projection := 
 /-- Yield selections immediately: the first storage witness or denial
     can settle the query without exhausting even the smaller traversal. -/
 private def Projection.next (p : Projection) (f : Frontier) : Option (Projection × List ProcInstance) := do
-  let ⟨request,forward,(owner,site) :: patterns,input@(name,env) :: actuals,seen,known,observe⟩ := p | none
-  -- Deduplicate by the observation, but select only full tuples from
-  -- a real path. In particular, never synthesize an override key.
-  let q := (owner,{site with types := observe site.types})
+  let ⟨request,forward,q@(owner,site) :: patterns,input@(name,env) :: actuals,seen,known⟩ := p | none
   let mut patterns := patterns
   let mut actuals := actuals
   let mut seen := seen
@@ -182,7 +178,7 @@ private def Projection.next (p : Projection) (f : Frontier) : Option (Projection
     for (child,params) in forward[name]?.getD [] do
       let args := params.map fun (n,t) => (n,t.subst env)
       actuals := (child,args) :: actuals
-  return (⟨request,forward,patterns,actuals,seen,known,observe⟩,hits)
+  return (⟨request,forward,patterns,actuals,seen,known⟩,hits)
 
 private def Frontier.covered (f : Frontier) (request : Request) (row : ProcedureBindings) : Bool := Id.run do
   if row.targets.isEmpty then return false
@@ -235,44 +231,86 @@ private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodL
             links := ((name,n),(child,formal)) :: links
   return Dependents.members links seeds
 
-/-- Keep the default's operands and enough other positions to distinguish
-    all compatible exact keys. At most one key can then match a projection.
-    Any tuple using the default either differs there already, or differs
-    from that one key at some omitted position. Probe each such position
-    separately. Exact implementations are checked by `canSelect` as usual. -/
-private def Frontier.defaultViews (work : Frontier) (methods : MethodLookup) (query : DispatchQuery α)
+/-- Pull the default's observable arguments back through each call.
+    Keep just the *set* of variables needed to reconstruct the full
+    tuple. Reordering unobserved fields does not create another node. -/
+private structure View where
+  owner : String
+  observed : List Ty
+  support : List String
+  deriving BEq, Hashable
+
+private def support (types : List Ty) : List String := Id.run do
+  let mut names : Std.HashSet String := {}
+  for t in types do
+    for (n,_) in TypeGrowth.variables t do names := names.insert n
+  return names.toList.mergeSort
+
+private def View.restrict (node : View) (env : TypeBindings.Env) :=
+  node.support.map fun n => (n,(Ty.var n).subst env)
+
+/-- For an observation with k reachable overrides, k+1 different
+    completions guarantee a default. Replay actual assignments, never
+    a Cartesian product of independently reachable argument values. -/
+private structure Replay where
+  target : View
+  counts : Std.HashMap (List Ty) Nat
+  pending : List View
+  seen : Std.HashSet View := {}
+  edges : Std.HashMap View (List (View × TypeBindings.Env)) := {}
+  inputs : List (View × TypeBindings.Env) := []
+  samples : Std.HashMap (View × List Ty) (Std.HashSet TypeBindings.Env) := {}
+
+private def Frontier.replay? (work : Frontier) (methods : MethodLookup) (query : DispatchQuery α)
     (owner : String) (site : ProcInstance) (row : ProcedureBindings) :
-    Result (List (List Ty → List Ty) × List (List Ty)) := do
+    Result (Option (Replay × List (List Ty))) := do
   let params := query.params site.name
-  if params.length != site.types.length then return ([],[])
+  if params.length != site.types.length then return none
   let used ← query.observed methods site.name
-  let (keep,rest) := params.zipIdx.partition fun (n,_) => used.contains (site.name,n)
-  if rest.tail.isEmpty then return ([],[])
-  -- A syntactically matching key can require two copies of an input
-  -- that occurs just once. It neither excludes a default nor justifies
-  -- keeping extra positions in the projection for this caller.
+  let observe := fun (types : List Ty) =>
+    (params.zip types).filterMap fun (n,t) => if used.contains (site.name,n) then some t else none
+  let target : View := ⟨owner,observe site.types,support site.types⟩
+  if (support target.observed).length == target.support.length then return none
   let keys ← (row.targets.map Prod.fst).filterM (work.canSelect owner site.types)
-  let mut groups := [keys.map List.toArray]
-  let mut shared := []
-  let mut probes := []
-  for (n,i) in keep ++ rest do
-    let mut split := []
-    let mut separates := false
-    for group in groups do
-      if group.tail.isEmpty then continue
-      let classes := Analysis.groupRows group fun key => (key[i]!,key)
-      if classes.size > 1 then separates := true
-      for (_,items) in classes do
-        unless items.tail.isEmpty do split := items :: split
-    groups := split
-    if separates || used.contains (site.name,n) then shared := i :: shared
-    else probes := i :: probes
-  let view := fun (indices : List Nat) (types : List Ty) =>
-    let args := types.toArray
-    indices.map fun i => args[i]!
-  if keys.isEmpty then return ([view shared],[])
-  if probes.tail.isEmpty then return ([],[])
-  return (probes.map fun i => view (i :: shared),keys)
+  let counts := keys.foldl (init := ({} : Std.HashMap (List Ty) Nat)) fun m key =>
+    let args := observe key
+    m.insert args (m.getD args 0 + 1)
+  return some ({target,counts,pending := [target]},keys)
+
+/-- Every retained variable at the source of an edge occurs in at
+    least one expression at its destination. Distinct assignments stay
+    distinct along that edge, even with repeated or dropped arguments.
+    Thus the same k+1 limit is valid at intermediate nodes. -/
+private def Replay.expand (r : Replay) (work : Frontier) (node : View) (rest : List View) :
+    Replay := Id.run do
+  if r.seen.contains node then return {r with pending := rest}
+  let mut inputs := r.inputs
+  if node.owner == work.root || node.support.isEmpty then
+    inputs := (node,node.restrict work.inputs) :: inputs
+  let mut pending := rest
+  let mut edges := r.edges
+  unless node.support.isEmpty do
+    for (caller,env) in work.callers.getD node.owner [] do
+      let fields := node.restrict env
+      let source : View := ⟨caller,TypeBindings.substTuple node.observed env,support (fields.map Prod.snd)⟩
+      edges := Analysis.prependRow edges (source,node,fields)
+      pending := source :: pending
+  return {r with inputs,pending,edges,seen := r.seen.insert node}
+
+private def Replay.next (r : Replay) (site : ProcInstance) :
+    Option (Replay × List ProcInstance) := do
+  let (node,env) :: rest := r.inputs | none
+  let args := TypeBindings.substTuple node.observed env
+  let key := (node,args)
+  let known := r.samples.getD key {}
+  if known.size > r.counts.getD args 0 || known.contains env then
+    return ({r with inputs := rest},[])
+  let mut inputs := rest
+  for (child,fields) in r.edges.getD node [] do
+    let entry := fields.map fun (n,t) => (n,t.subst env)
+    inputs := (child,entry) :: inputs
+  let hits := if node == r.target then [site.subst env] else []
+  return ({r with inputs,samples := r.samples.insert key (known.insert env)},hits)
 
 /-- Substitute invariant inputs before deduplicating projections. Distinct
     parameter names can denote the same concrete argument in every call. -/
@@ -298,6 +336,7 @@ private inductive Task where
   | select (site : ProcInstance)
   | lift (work : Frontier)
   | project (work : Frontier) (projection : Projection)
+  | sample (work : Frontier) (projection : Projection) (replay : Replay)
   | override (work : Frontier) (owner : String) (site : ProcInstance) (types : List Ty)
   | coverage (work : Frontier) (request : Request) (row : ProcedureBindings)
 
@@ -334,6 +373,16 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
       let some (next,hits) := projection.next work | return (rest,state)
       let resume := Task.project work next :: rest
       return (hits.foldr (fun i tasks => .select i :: tasks) resume,state)
+    | .sample work projection replay =>
+      -- Repeated inputs can exhaust the concrete walk before the
+      -- symbolic graph is built. Stop when either proof is complete.
+      if let node :: more := replay.pending then
+        let some (p,hits) := projection.next work | return (rest,state)
+        let resume := Task.sample work p (replay.expand work node more) :: rest
+        return (hits.foldr (fun i tasks => .select i :: tasks) resume,state)
+      let some (next,hits) := replay.next projection.request.2 | return (rest,state)
+      let resume := Task.sample work projection next :: rest
+      return (hits.foldr (fun i tasks => .select i :: tasks) resume,state)
     | .lift work =>
       let request@(owner,site) :: more := work.pending | return (rest,state)
       if work.seen.contains request then
@@ -345,9 +394,9 @@ def firstDispatch? (methods : MethodLookup) (root : ProcInstance) (query : Dispa
       if row.hasDefault then
         unless query.safeDefault site.name do
           let projection := work.project request
-          let (views,keys) ← work.defaultViews methods query owner site row
-          if views.isEmpty then return (.project work projection :: resume,state)
-          for observe in views do tasks := .project work {projection with observe} :: tasks
+          let some (replay,keys) ← work.replay? methods query owner site row
+            | return (.project work projection :: resume,state)
+          tasks := .sample work projection replay :: tasks
           for types in keys do
             let exact := {site with types}
             if query.needed exact then tasks := .select exact :: tasks
