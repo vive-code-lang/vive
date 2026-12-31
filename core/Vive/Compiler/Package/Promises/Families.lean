@@ -333,13 +333,10 @@ private def origins (pattern actual hidden : List Ty) : TypeBindings.Env :=
     for dispatch and unification, never as written evidence. Positions
     private to the enclosing worker can connect two public terms, but
     cannot themselves stand for a caller's argument. -/
-def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (types : List Ty)
-    (guards : List ProcInstance) (source : List Ty := types) (hidden : List Ty := []) :
-    Option Arguments := do
-  let params := (List.range f.params.length).map fun i => Ty.var s!"#family{i}"
-  let pattern := .named name params :: f.types params
+private def matched? (methods : MethodLookup) (target : String) (params pattern types source hidden : List Ty)
+    (guards : List ProcInstance) : Option Arguments := do
   let terms ← solve pattern types
-  guard (!overridden methods terms ⟨f.target,params⟩ && !guards.any (overridden methods terms))
+  guard (!overridden methods terms ⟨target,params⟩ && !guards.any (overridden methods terms))
   let terms ← if source == types then some terms else solve pattern source terms
   let written := origins pattern source hidden
   -- A fixed associated type can occur only in the implementation.
@@ -356,5 +353,22 @@ def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (typ
     let t := known[p]!
     if mentions params t then none else some t
   return ⟨entry,refined,facts.equations⟩
+
+private def parameters (count : Nat) :=
+  (List.range count).map fun i => Ty.var s!"#family{i}"
+
+def arguments? (methods : MethodLookup) (name : String) (f : InterfaceImpl) (types : List Ty)
+    (guards : List ProcInstance) (source : List Ty := types) (hidden : List Ty := []) :=
+  let params := parameters f.params.length
+  let pattern := .named name params :: f.types params
+  matched? methods f.target params pattern types source hidden guards
+
+/-- A fixed receiver consumes the first argument. The remaining arguments
+    are the worker's parameters, including any occurrence of the receiver
+    hidden inside an argument of the calling worker. -/
+def receiver? (methods : MethodLookup) (key : Ty) (target : String) (types source hidden : List Ty)
+    (guards : List ProcInstance) :=
+  let params := parameters types.tail.length
+  matched? methods target params (key :: params) types source hidden guards
 
 end Vive.Compiler.Package.Promises.Families

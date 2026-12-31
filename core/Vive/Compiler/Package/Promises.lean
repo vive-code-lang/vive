@@ -222,32 +222,29 @@ private def followBinding (methods : Core.MethodLookup) (entry : Core.TypeBindin
     (name,Families.Arguments.mk (retain expr) (retain args) facts,use) :: rest
   let fromFamily := fun n f guards =>
     Families.arguments? methods n f call.types guards original.types openArgs
+  let fromReceiver := fun key target guards =>
+    Families.receiver? methods key target call.types original.types openArgs guards
   match methods.choice call Core.ProcedureBindings.receiverTarget? with
   | .exact _ => return pending
   | .original => return enter pending call.name (original.types.map some) (call.types.map some) []
   | .forward worker =>
-    let family := do
-      let .named n _ :: _ := call.types | none
-      let row ← methods.lookup call.name
-      return (n,← row.families.lookup n)
-    let args := worker.types.map some
-    if let some (n,f) := family then
-      let some view := fromFamily n f [] | return pending
-      return enter pending worker.name view.entry args view.equations
-    return enter pending worker.name (original.types.tail.map some) args []
-  | .missing =>
-    let receiver :: _ := call.types | return pending
+    let key :: _ := call.types | return pending
     let some row := methods.lookup call.name | return pending
-    let guards := use.selectedBodies.map (·.subst actual)
+    let view ← if (row.receivers.lookup key).isSome then
+        pure (fromReceiver key worker.name [])
+      else do
+        let .named n _ := key | return pending
+        let some f := row.families.lookup n | return pending
+        pure (fromFamily n f [])
+    let some args := view | return pending
+    return enter pending worker.name args.entry args.refined args.equations
+  | .missing =>
+    let some row := methods.lookup call.name | return pending
+    let guards := call :: use.selectedBodies.map (·.subst actual)
     let mut more := pending
-    for (key,_) in row.receivers do
-      let some fixed := receiver.receiverBindings? key | continue
-      -- Match every occurrence, including the forwarding worker's
-      -- arguments and any guard inherited from an enclosing default.
-      let .forward selected := methods.choice (call.subst fixed) Core.ProcedureBindings.receiverTarget? | continue
-      unless defaultsApply methods fixed guards do continue
-      more := enter more selected.name (original.types.tail.map some) (selected.types.map some)
-        (fixed.map fun (n,t) => (.var n,t))
+    for (key,target) in row.receivers do
+      let some args := fromReceiver key target guards | continue
+      more := enter more target args.entry args.refined args.equations
     for (name,family) in row.families do
       let some args := fromFamily name family guards | continue
       more := enter more family.target args.entry args.refined args.equations

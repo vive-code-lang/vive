@@ -2655,6 +2655,41 @@ pub fn quote<R,A,B>(p:&R):word => pick<A,B>() +% Version.item<R,A,B,A>(p)
             verify(moved.replace("pick<U>()", "pick<V>()"), "quote.requires now needs")
             invoke(client, error="no implementation for")
 
+    # The receiver is a private parameter of version. Entering via
+    # fixes every occurrence to Gate, including a nested operand.
+    nominal = """pub record Gate value:word derive copy forget
+pub record Cell<T,K> value:T tag:K derive copy forget
+interface Version<Rows>
+  fn item(self:&Self):word
+method route<P,T,U>(out?:word) ok = out err =
+method pick<X,Y>(out?:word) ok = out err =
+fn fixed():word => 9
+bind pick<Gate,word> fixed
+fn via<X,Y>():word => 7
+bind route<Gate,_,_> via
+fn version<U,K>(p:&Cell<U,K>):word => route<K,K,U>()
+impl<T,K> Version<T> for Cell<T,K>
+  item = version
+pub fn quote<R,A>(p:&R):word => pick<Gate,A>() +% Version.item<R,A>(p)
+"""
+    (client / "lib.vive").write_text(cell.replace("(Cell, quote)", "(Gate, Cell, quote)").replace(
+        "Cell(n)", "Cell(n,Gate(n))").replace("quote(&x)", "quote<Cell<word,Gate>,word>(&x)"))
+    for suffix in ("", "[2]"):
+        before = nominal.replace("pick<Gate,", f"pick<Gate{suffix},").replace(
+            "route<K,K,U>", f"route<K,K{suffix},U>")
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 16
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        after = before.replace("=> 7", "=> pick<X,Y>()")
+        verify(after)
+        assert invoke(client, "run", "--entry", "main")["result"] == 18
+        moved = after.replace(f"pick<Gate{suffix},A>() +% ", "")
+        verify(moved)
+        assert invoke(client, "run", "--entry", "main")["result"] == 9
+        verify(moved.replace("pick<X,Y>()", "pick<Y,X>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
     # A second family first sees one private slot and then the public
     # operand. The repeated X of Detail fixes both to A, in either order.
     nested = """pub record Box<X> value:X derive copy forget
