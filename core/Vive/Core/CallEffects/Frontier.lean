@@ -205,7 +205,7 @@ structure DispatchQuery (α : Type) where
 
 /-- An ordinary helper can accept a wide tuple but inspect just one
     field. Trace parameter flow through the ordinary call graph, stopping
-    at actual dispatch sites. Each such site must retain its whole key. -/
+    at relevant dispatch sites. Each such site retains its whole key. -/
 private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodLookup)
     (root : String) : Result (Std.HashSet (String × String)) := do
   let mut seeds := []
@@ -222,6 +222,9 @@ private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodL
       for (n,_) in TypeGrowth.variables t do seeds := (name,n) :: seeds
     for (child,types) in ← query.calls name do
       if (methods.lookup child).isSome then
+        -- Apply the same open-site test as the frontier. A selected
+        -- receiver or specialized helper can ignore its entire key.
+        if !query.needed ⟨child,types⟩ then continue
         for t in types do
           for (n,_) in TypeGrowth.variables t do seeds := (name,n) :: seeds
       else

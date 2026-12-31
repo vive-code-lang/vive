@@ -1277,7 +1277,9 @@ end
                 # only A into the selection makes every argument relevant.
                 params = "A,B,C,D,E,F,G,H,I,J,K,L"
                 observed = f"query<A,Marker>() +% idle<{params}>()"
-                for body in (mixed.replace("query<A,Marker>()", observed),
+                sibling = mixed.replace("query<A,Marker>()", observed)
+                for body in (sibling, sibling + f"bind idle<{types}> exact\n",
+                             mixed.replace("query<A,Marker>()", f"query<A,Marker>() +% pick<Plain,{params}>()"),
                              mixed.replace("query<A,Marker>()", f"forward<{params}>()") +
                              f"fn forward<{params}>():word => {observed}\n"):
                     self.source.write_text(body.format(types=types) + exact + safe)
@@ -1351,8 +1353,39 @@ end
             else:
                 self.assert_rejected([VIVE, "check", self.source], "isolated call")
 
-        # A forwarding helper need not be the owner of the recursion.
+        # Exercise written effects independently of native storage.
+        # The outer override covers the initial order only. The default
+        # calls the non-threadsafe provider unless query<A> is displaced.
         params = "A,B,C,D,E,F,G,H,I,J,K,L"
+        for sibling in ("quiet", "external"):
+            mixed = program.replace(f"fn wide<{params}>():word => 1", f"""fn quiet():word => 1
+fn query<X>():word => tick()
+fn idle<{params}>():word => 1
+bind idle<{args}> {sibling}
+fn wide<{params}>():word => query<A>() +% idle<{params}>()""").replace(
+                "bind wide<{key}> external", "bind wide<{key}> quiet")
+            # The only external idle selection would occur on the
+            # displaced tuple. Use a small orbit for that relevant key.
+            actual = args if sibling == "quiet" else "u8," + words
+            for missing in (None, "u8"):
+                inner = "".join(f"bind query<{t}> quiet\n" for t in distinct if t != missing)
+                code = mixed.replace(f"idle<{args}>", f"idle<{actual}>").format(args=actual, key=actual) + inner
+                self.source.write_text(code)
+                line = code.splitlines().index(f"  call relay<{actual}> out ?") + 1
+                point = json.loads(subprocess.check_output(
+                    [VIVE, "inspect", self.source, "caller", f"line:{line}"], timeout=5))
+                site, = [s for s in point["sites"] if s["call"]]
+                self.assertFalse(site["reachable"])
+                expected = sibling == "external" or missing is None
+                for field in ("workerSafe", "isolated"):
+                    self.assertIs(site["call"]["effects"][field], expected)
+                self.source.write_text(code.replace("call relay", "call.isolated relay"))
+                checked = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+                self.assertEqual(checked.returncode, 0 if expected else 1, checked.stderr)
+                if not expected:
+                    self.assertIn("isolated call", checked.stderr)
+
+        # A forwarding helper need not be the owner of the recursion.
         indirect = program.replace("return wide", "return bridge").replace(
             "fn step", f"fn bridge<{params}>():word => wide<{params}>()\nfn step")
         indirect = indirect.replace("caller in out?", "caller in n:word out?").replace("set out 1", "set out 1\n  drop n")
