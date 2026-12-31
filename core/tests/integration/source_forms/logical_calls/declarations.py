@@ -1287,6 +1287,20 @@ end
                     self.assertEqual(result.returncode, int(missing is not None), result.stderr)
                     if missing:
                         self.assertIn("storage with an implicit native provider", result.stderr)
+                # A second default can exclude an additional tuple.
+                # Swap the first two arguments on entry to the helper
+                # as well as in its registration to exercise both orders.
+                flip = params.replace("A,B", "B,A")
+                inner_key = types.replace("Marker,word", "word,Marker")
+                for order, operand in ((params, "A"), (flip, "B")):
+                    body = mixed.replace("query<A,Marker>()", f"forward<{order}>()") + (
+                        f"fn forward<{params}>():word => query<{operand},Marker>()\n"
+                        f"bind forward<{inner_key}> exact\n")
+                    self.source.write_text(body.format(types=types) + exact + safe)
+                    result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+                    self.assertEqual(result.returncode, int(missing is not None), result.stderr)
+                    if missing:
+                        self.assertIn("storage with an implicit native provider", result.stderr)
                 # Twelve independent calls are not one twelve-argument
                 # key. The same demands can arrive through a cycle.
                 separate = " +% ".join(f"query<{p},Marker>()" for p in params.split(","))
@@ -1371,26 +1385,27 @@ end
         # The outer override covers the initial order only. The default
         # calls the non-threadsafe provider unless query<A> is displaced.
         params = "A,B,C,D,E,F,G,H,I,J,K,L"
-        for sibling in ("quiet", "external"):
+        repeated = "u8," + words
+        for sibling, actual, idle_key in (("quiet", args, args), ("external", repeated, repeated),
+                                          ("external", args, args), ("external", args, ",".join(reversed(distinct)))):
             mixed = program.replace(f"fn wide<{params}>():word => 1", f"""fn quiet():word => 1
 fn query<X>():word => tick()
 fn idle<{params}>():word => 1
-bind idle<{args}> {sibling}
+bind idle<{idle_key}> {sibling}
 fn wide<{params}>():word => query<A>() +% idle<{params}>()""").replace(
                 "bind wide<{key}> external", "bind wide<{key}> quiet")
-            # The only external idle selection would occur on the
-            # displaced tuple. Use a small orbit for that relevant key.
-            actual = args if sibling == "quiet" else "u8," + words
             for missing in (None, "u8"):
                 inner = "".join(f"bind query<{t}> quiet\n" for t in distinct if t != missing)
-                code = mixed.replace(f"idle<{args}>", f"idle<{actual}>").format(args=actual, key=actual) + inner
+                code = mixed.format(args=actual, key=actual) + inner
                 self.source.write_text(code)
                 line = code.splitlines().index(f"  call relay<{actual}> out ?") + 1
                 point = json.loads(subprocess.check_output(
                     [VIVE, "inspect", self.source, "caller", f"line:{line}"], timeout=5))
                 site, = [s for s in point["sites"] if s["call"]]
                 self.assertFalse(site["reachable"])
-                expected = sibling == "external" or missing is None
+                # On repeated inputs only the displaced order can put
+                # u8 first. On distinct inputs other such orders exist.
+                expected = idle_key == actual and (actual == repeated or missing is None)
                 for field in ("workerSafe", "isolated"):
                     self.assertIs(site["call"]["effects"][field], expected)
                 self.source.write_text(code.replace("call relay", "call.isolated relay"))
@@ -1398,6 +1413,31 @@ fn wide<{params}>():word => query<A>() +% idle<{params}>()""").replace(
                 self.assertEqual(checked.returncode, 0 if expected else 1, checked.stderr)
                 if not expected:
                     self.assertIn("isolated call", checked.stderr)
+
+        # The selected inner method can be safe, unavailable, or
+        # faulting even though the outer call is entirely dormant.
+        conditional = program.replace(f"fn wide<{params}>():word => 1", f"""fn quiet():word => 1
+proc trip in out?:word ok out err -
+  fault
+end
+fn bad():word => trip()
+method required<X>(out?:word) ok = out err =
+fn forward<{params}>():word => required<A>()
+fn wide<{params}>():word => forward<{params}>()""").replace(
+            "bind wide<{key}> external", "bind wide<{key}> quiet")
+        for worker, expected in (("quiet", True), (None, None), ("bad", False)):
+            inner = "".join(f"bind required<{t}> quiet\n" for t in distinct if t != "u8")
+            if worker:
+                inner += f"bind required<u8> {worker}\n"
+            code = conditional.format(args=args, key=args) + inner
+            self.source.write_text(code)
+            line = code.splitlines().index(f"  call relay<{args}> out ?") + 1
+            point = json.loads(subprocess.check_output(
+                [VIVE, "inspect", self.source, "caller", f"line:{line}"], timeout=5))
+            call, = [s["call"] for s in point["sites"] if s["call"]]
+            for field in ("workerSafe", "isolated"):
+                self.assertIs(call["effects"][field], expected)
+            self.assertIs(call["effects"]["mayFault"], None if expected is None else not expected)
 
         # A forwarding helper need not be the owner of the recursion.
         indirect = program.replace("return wide", "return bridge").replace(

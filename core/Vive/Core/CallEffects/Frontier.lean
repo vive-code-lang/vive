@@ -209,14 +209,47 @@ private def support (types : List Ty) : List String := Id.run do
     for (n,_) in TypeGrowth.variables t do names := names.insert n
   return names.toList.mergeSort
 
+/-- Pull a nested default's exceptions back to concrete keys of the
+    outer call. A partial key can exclude many completions. If any
+    participating route leaves a variable open or a helper needs two
+    different inverse substitutions, keep the child's entire demand. -/
+private def exceptions? (root : ProcInstance) (entry : TypeBindings.Env)
+    (links : Std.HashMap String (List Assignment)) (owner : String)
+    (types : List Ty) (row : ProcedureBindings) : Option (List (List Ty)) := do
+  let mut keys := []
+  for (exact,_) in row.targets do
+    let some need := equations? types exact | continue
+    let mut pending := [(owner,need)]
+    let mut seen : Std.HashMap String TypeBindings.Env := {}
+    repeat
+      let (name,fields) :: rest := pending | break
+      pending := rest
+      let sources := if name == root.name then [("",entry)] else links.getD name []
+      if name != root.name then
+        if let some prior := seen[name]? then
+          guard (prior == fields)
+          continue
+        seen := seen.insert name fields
+      for (caller,env) in sources do
+        let args ← fields.mapM fun (n,_) => env.lookup n
+        let some lifted := equations? args (fields.map Prod.snd) | continue
+        if name == root.name then
+          let key := TypeBindings.substTuple root.types lifted
+          guard (key.all TypeGrowth.isGround)
+          keys := key :: keys
+        else pending := (caller,lifted) :: pending
+  return keys
+
 /-- Each storage observation or selected call can independently settle
     the query. Keep all parameters of one key together, but never take
     the product of otherwise independent keys. Pull each demand through
     ordinary calls, including cycles that permute its arguments. -/
 private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodLookup)
-    (root : String) : Result (List (List String)) := do
+    (site : ProcInstance) : Result (List (List String) × List (List Ty)) := do
+  let root := site.name
   let mut seeds : List (String × List String) := []
   let mut links : Std.HashMap String (List Assignment) := {}
+  let mut nested : List (String × List Ty × ProcedureBindings) := []
   let mut pending := [root]
   let mut seen : Std.HashSet String := {}
   repeat
@@ -227,14 +260,22 @@ private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodL
     let inputs := query.bodyInputs name ((query.params name).map Ty.var)
     for t in inputs do seeds := (name,support [t]) :: seeds
     for (child,types) in ← query.calls name do
-      if (methods.lookup child).isSome then
+      if let some row := methods.lookup child then
         -- Apply the same open-site test as the frontier. A selected
         -- receiver or specialized helper can ignore its entire key.
         if !query.needed ⟨child,types⟩ then continue
-        seeds := (name,support types) :: seeds
-      else
-        pending := child :: pending
-        links := Analysis.prependRow links (child,name,(query.params child).zip types)
+        if !row.hasDefault || child == root || (query.params child).length != types.length then
+          seeds := (name,support types) :: seeds
+          continue
+        nested := (name,types,row) :: nested
+      pending := child :: pending
+      links := Analysis.prependRow links (child,name,(query.params child).zip types)
+  let entry := (query.params root).zip site.types
+  let mut exceptions := []
+  for (owner,types,row) in nested do
+    match exceptions? site entry links owner types row with
+    | some keys => exceptions := keys ++ exceptions
+    | none => seeds := (owner,support types) :: seeds
   let mut visited : Std.HashSet (String × List String) := {}
   let mut demands := []
   repeat
@@ -247,7 +288,7 @@ private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodL
       let args := fields.map fun n => (Ty.var n).subst env
       seeds := (caller,support args) :: seeds
   -- Even a call-free default can have a declaration issue.
-  return if demands.isEmpty then [[]] else demands
+  return (if demands.isEmpty then [[]] else demands,exceptions)
 
 /-- Pull the default's observable arguments back through each call.
     Keep just the *set* of variables needed to reconstruct the full
@@ -279,7 +320,7 @@ private def Frontier.replay? (work : Frontier) (methods : MethodLookup) (query :
   let params := query.params site.name
   if params.length != site.types.length then return none
   let vars := support site.types
-  let demands ← query.observed methods site.name
+  let (demands,exceptions) ← query.observed methods site
   let mut views := []
   for fields in demands do
     let observe := fun (types : List Ty) =>
@@ -287,7 +328,11 @@ private def Frontier.replay? (work : Frontier) (methods : MethodLookup) (query :
     let target : View := ⟨owner,observe site.types,vars⟩
     if (support target.observed).length == vars.length then return none
     views := (target,observe) :: views
-  let keys ← (row.targets.map Prod.fst).filterM (work.canSelect owner site.types)
+  -- Each exception is checked via the outer call. A displaced inner
+  -- override is never entered directly. Count those same keys when
+  -- looking for a tuple on which all required defaults can run.
+  let candidates := (row.targets.map Prod.fst ++ exceptions).eraseDups
+  let keys ← candidates.filterM (work.canSelect owner site.types)
   let replays := views.map fun (target,observe) =>
     let counts := keys.foldl (init := ({} : Std.HashMap (List Ty) Nat)) fun m key =>
       let args := observe key
