@@ -49,6 +49,7 @@ jobs:
             +Vive.Core.CallEffects.Permissions.Proof
       - name: Check package repair, dispatch and checked formatting
         run: |
+          (cd core && timeout 30s "$VIVE_BENCH_LAKE" env lean --run tests/integration/packages/BindingFamilies.lean)
           python core/tests/integration/packages/interop_discovery.py
           (cd core/tests/integration/packages && python -c 'from import_contracts import run, generic_storage_authorities; run(generic_storage_authorities)')
           (cd core/tests/integration/packages && python -c 'from import_contracts import run, recursive_binding_promises, family_binding_promises; run(recursive_binding_promises); run(family_binding_promises)')
