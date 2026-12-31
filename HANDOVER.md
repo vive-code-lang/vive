@@ -1,6 +1,6 @@
 # Vive recovery checkpoint
 
-Refreshed 2026-12-30 UTC. Use sections 2-7 to pick up work. The dated logs
+Refreshed 2026-12-31 UTC. Use sections 2-7 to pick up work. The dated logs
 after section 12 preserve evidence and decisions, not a second work queue.
 
 ## 1. Project and workstream
@@ -13,7 +13,7 @@ parity remain future milestones.
 
 ## 2. Goal and governing instructions
 
-Current priority: qualify a release before locking v1. The owner requested
+The draft 523 preview is published. Keep v1 open. The owner requested
 a full review against Blood, clean pre-1.0 changes rather than preserving
 accidental behavior, and small, frequent, tested pushes. Keep the compiler
 preview, the permanent language lock and database acceptance separate.
@@ -65,8 +65,8 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Preview | `f858076eb01be2b3dc3113a4b4a8ff441fb2aff3`, draft 523 / contract 535; reviewed source `11e9a6f718`. | **HOLD** for [independent review](https://github.com/vive-code-lang/vive/issues/520), [wheel and CPU qualification](https://github.com/vive-code-lang/vive/actions/runs/52881827313), source coverage and matched hosts. Do not publish any earlier candidate. Preserve [unpublished draft 502447145 and its hashes](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8187500382). |
-| Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) on the earlier `89395ec095` Linux x86-64 wheel installed offline. | **VERIFIED locally on that revision only**: locked workflow, guides, 15 paired draft cases, migration preview and stale refusal, 26 observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replay cases. No held-out result. |
+| Preview | [preview-523-r7](https://github.com/vive-code-lang/vive/releases/tag/preview-523-r7) at `f858076eb01be2b3dc3113a4b4a8ff441fb2aff3`, draft 523 / contract 535; reviewed source `11e9a6f718`. | **PUBLISHED** as a prerelease. [Tag, four digests and offline install verified](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8243521323). Keep both earlier drafts unpublished. No stable lock. |
+| Agent controls | [Public comparisons](surface/authoring/README.md#compare-public-controls) on the preview's installed Linux x86-64 wheel. | [Verified](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8242666415): 108 draft cases, migration, guides, stale refusal, 26 final observations per Blood/Vive arm, 12 scripted authoring treatments and 28 replays. No held-out result. |
 | Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Release repairs use the dedicated `vive-repair28` worktree. The original `vive` at `c2e0c89101` and `vive-count-four` at `725f6afbb8` are historical controls. | Preserve other worktrees and unowned changes. Verify the intended branch and upstream before landing. |
 | Shared signed Core frame | Published for successful scalar shared `compare_value`. Checks actual Reference return, all physical caller slots and unchanged memory. Shared branch has only a local theorem. | **VERIFIED** publication and source. **CLAIMED** from the [producing receipt](docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame), not rerun: exit 0, 177 Surface, 295 Reference and 590 native observations. No native theorem. |
@@ -77,9 +77,9 @@ draft or review in isolation. No shared Git hold applies.
 | Scalar repair | The length-matched control and arithmetic example each solved the same five of eight tasks. | **VERIFIED**: [22 graded and metered attempts](docs/research/math-corpus-coverage/experiments.md#compare-equal-length-executed-examples-on-new-tasks); not the #76 cohort. |
 | Mutable traversal | The private bridge's exact-index control detected the wrong visitor argument even when all final bytes matched. | **VERIFIED** saved receipt: [14 Reference observations and 49,180 visits](surface/tests/libraries/scoped-traversal-bridge/README.md#index-observation-for-the-public-plan-selector); historical prebuilt tools, not public admission. |
 | Stock database controls | Go v1.0.0-rc1 and Rust v0.20.0 both observed the two active posting sets. Current Go v1.2.0 passed logical reopen and indexed work; a separate reader verified the physical sets and both directions of the ID mapping. | **VERIFIED**: [compatibility receipts](docs/vive/10-defradb-parity.md#release-pair-for-the-owners-to-decide) and [current-release byte reader](docs/vive/10-defradb-parity.md#check-v120-postings-without-interpreting-lossy-log-output). The original current runner still exited 2; no clean-build or full parity claim. |
-| Build capacity | Linux had about 707 GiB free, Windows about 13 GiB. The disk reserve is not met. | **VERIFIED** with `df` during compiler qualification. Recheck both volumes before building. Use only bounded RAM-backed output or a different host until the reserve is met. |
+| Build capacity | Linux had about 706 GiB free, Windows about 10 GiB. The disk reserve is not met. | **VERIFIED** with `df` during compiler qualification. Recheck both volumes before building. Use only bounded RAM-backed output or a different host until the reserve is met. |
 
-Expect a clean implementation worktree after publication. The earlier
+Use the release tag for reproduction, not moving `main`. The earlier
 interpreted replay built 867 matched imports; the subsequent compiled
 study built 859 distinct modules and linked both native executables.
 The compiled regression, scaled control and startup-inclusive runner
@@ -109,15 +109,26 @@ optimizer policy or editor defaults. Draft 523 does change accepted source.
   on a local type does not make the supplier's implementation local.
 - [Blood 0.0.26 and 0.0.27](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8210738666)
   and [0.0.28](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8219047995)
-  passed the same four public programs against draft 522. Keep these
-  observations separate from measured model work and the replacement SDK.
+  passed the same four public programs against draft 522. On the preview,
+  the same definitions cost 301 tokens in Blood, 238 in familiar Vive
+  and 185 in compact Vive with both tokenizers. In the separate cold
+  scripted exchanges, familiar cost less than compact or structured.
+  Neither comparison measures whole-agent success.
 - Checked and declared-only `vive show`, offline `vive guide`, typed frame
   diagnostics and `vive migrate` previews are implemented.
   The [archive check](scripts/check_preview_wheels.py) passed for all three
-  `89395ec095` wheels. The [paired comparison](https://github.com/vive-code-lang/vive/actions/runs/52529718140)
-  with draft 522 passed migration, compatibility, authoring, 35 build cases
-  and 154 runtime cases on each release host. Review the [timing outliers](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8187462012)
-  separately from the aggregate results.
+  [preview wheels](https://github.com/vive-code-lang/vive/actions/runs/52881827313).
+  Linux x86-64 and macOS ARM64 each passed 41 CPU clients. Linux ARM64
+  had installation smoke only. The [source run](https://github.com/vive-code-lang/vive/actions/runs/52881987730)
+  passed 166 tests and focused Lean builds. Fresh post-publication Linux
+  x86-64 downloads returned 52 on Reference and native and passed SDK smoke.
+- The [paired comparison](https://github.com/vive-code-lang/vive/actions/runs/52892426723)
+  used 35 build comparisons and 154 runtime cases on each host. Only the
+  unallocated macOS job needed a retry. Nine Linux cases were slower in
+  both seeds. [PCM and ordering exceeded 5%](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8243142333)
+  in both. Unchanged worker text does not establish a placement cause.
+  Keep the [earlier comparison](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8187462012)
+  separate.
 - [Withdrawn candidate `f002e69183`](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8175281278)
   failed one Linux CPU client. A stored or moving function now uses
   its own captured slots. A lexical borrower still cannot lend the
@@ -281,9 +292,10 @@ withdrew `ac8bf0704c`. Keep the complete key for each selection, not
 one combined key for independent calls. The replay limit is per observed
 tuple. Partial or conflicting inverse keys can require a wider search.
 
-None of those withdrawn wheel runs qualify a preview. Require four new
-independent decisions against the exact replacement, including an assessment
-of both hosts' build and native observations.
+None of those withdrawn wheel runs qualified the published preview.
+[Four independent reviews](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8241230104)
+and the [two-host disposition](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8243422204)
+apply only to `f858076eb0`.
 The [historical placement replay](https://github.com/vive-code-lang/vive/issues/105#issuecomment-8175365656)
 used the original revision pair but not the requested EPYC 7763.
 No model cohort is frozen. Separate
@@ -294,14 +306,12 @@ reviewer or a recorded deferral when the decision owner is unavailable.
 
 ## 7. First action and roadmap
 
-**First action: evaluate the [#520](https://github.com/vive-code-lang/vive/issues/520)
-release checks and independent decisions on `f858076eb0`, not moving main.**
-Before publishing, recheck the draft target and all four asset hashes.
-After approval and publication, verify the tag and repeat the
-[release checks](docs/spec/CPU.md#release-checks) on fresh downloads.
-Do not publish the superseded draft, transfer evidence between revisions
-or promote a preview to a permanent lock. A changed compiler needs fresh
-evidence. The independent study and application gates below stay open.
+**First action: resolve the [independent study hold](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8205558393)
+with the evaluation owners before enrolling any task.** Item 4 below
+lists the missing decisions and metering evidence. Do not substitute
+reviewers for measured agents or use public examples as held-out tasks.
+[Preview publication](https://github.com/vive-code-lang/vive/issues/520)
+is complete. A different compiler needs fresh [release checks](docs/spec/CPU.md#release-checks).
 
 **Earlier research:** check for the historical November 24 count-four packet
 or a recorded owner decision (items 2-5 below). Without either, do not
@@ -344,8 +354,10 @@ the bounded classifier is not a termination or native refinement theorem.
    The [earlier preflight](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8202253697)
    exercised 48 handwritten controls, 48 mutants and 24 broken starters.
    Later independent reviews separated read-only authority and modeled
-   provider observations from real native effects. Recheck the graders
-   on the replacement wheel for diagnostic use only.
+   provider observations from real native effects. The [preview wheel
+   preflight](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8242856147)
+   matched all 120 expected classifications on the same reviewed inputs.
+   That is grader qualification only, with zero scored attempts.
    [Access and maintenance reviews](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8205558393)
    still withhold measurement. Do not silently replace tasks, lower the
    required observations or drop unbalanced cases. The owners must settle
@@ -458,8 +470,8 @@ python3 -B surface/tests/editing/diagnostic-islands/compare.py --extra-functions
 
 [Owner direction](https://github.com/vive-code-lang/vive/issues/520#issuecomment-8199708257)
 authorizes independent Astra 6.3 maximum-effort review. Joint-owner
-consultation is optional for an experimental preview. Record the decision
-against the exact candidate. This does not authorize a permanent syntax lock.
+consultation was optional for this experimental preview. The recorded
+approval does not authorize a permanent syntax lock.
 Retain the [public study exclusions](https://github.com/vive-code-lang/vive/issues/76#issuecomment-8186924179);
 no withdrawn compiler or earlier measurement qualifies a replacement.
 The [public comparisons](surface/authoring/README.md#what-the-public-controls-distinguish)
