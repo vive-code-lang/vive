@@ -2725,6 +2725,39 @@ pub fn quote<R,A>(p:&R):word => pick<A>() +% Version.item<R,A>(p)
         verify(moved.replace("pick<X>()", "pick<X[2]>()"), "quote.requires now needs")
         invoke(client, error="no implementation for")
 
+    # Neither hidden field has a caller name. Repeated A makes T=K
+    # (or T=K[2]); the second selection then fixes K=word. Independent
+    # arguments must not acquire that equation just by sharing a shape.
+    for suffix, value, other in (("", "n", "b"), ("[2]", "[n,n]", "[b,b]")):
+        hidden = nested.replace("interface Version<Rows>", "interface Version<Rows,Tag>").replace(
+            "Detail<X,X>", "Detail<X,word>").replace("item<P,K,U>", "item<P,U,K>").replace(
+            "Version<T> for", f"Version<Box<T>,Box<K{suffix}>> for").replace(
+            "bind pick<word>", f"bind pick<word{suffix}>").replace(
+            "pick<A>() +% Version.item<R,A>", "Version.item<R,A,A>")
+        for equal in (True, False):
+            first, item = ("word", value) if equal else ("u8", other)
+            ty = first + suffix
+            args = f"Cell<{ty},word,Box<{ty}>>,Box<{ty}>"
+            before = hidden
+            if not equal:
+                before = hidden.replace("quote<R,A>", "quote<R,A,B>").replace("item<R,A,A>", "item<R,A,B>")
+                args += f",Box<word{suffix}>"
+            concrete = cell.replace("(Cell, quote)", "(Box, Cell, quote)").replace(
+                "Cell(n)", f"Cell({item},n,Box({item}))").replace("quote(&x)", f"quote<{args}>(&x)")
+            if not equal:
+                concrete = concrete.replace("using x", "b:u8 := 1\n  using x")
+            (client / "lib.vive").write_text(concrete)
+            (provider / "lib.vive").write_text(before)
+            assert invoke(client, "run", "--entry", "main")["result"] == 7
+            pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+            verify(before)
+            after = before.replace("=> 7", "=> pick<X>()")
+            verify(after, None if equal else "quote.requires now needs")
+            if equal:
+                assert invoke(client, "run", "--entry", "main")["result"] == 9
+                verify(after.replace(f"bind pick<word{suffix}> fixed\n", ""), "quote.requires now needs")
+            invoke(client, error="no implementation for")
+
     # The fixed operand is written only on the implementation. It is
     # still the first operand of every call that selects version.
     (client / "lib.vive").write_text(tri_client)

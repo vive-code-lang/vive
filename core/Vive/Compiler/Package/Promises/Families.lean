@@ -74,8 +74,10 @@ private def overridden (methods : MethodLookup) (terms : Terms) (app : ProcInsta
 /-- Resolve equations inside constructors, not just chains of aliases.
     Cache each subterm once and reuse its value at every occurrence. The
     resulting graph is for dispatch only, never for printing a contract. -/
-private def project (terms : Terms) (roots : List Ty) : Std.HashMap Ty Ty := Id.run do
+private def project (terms : Terms) (roots : List Ty) (scopeLocals := false) :
+    Std.HashMap Ty Ty := Id.run do
   let mut pending := roots
+  let mut next := 0
   let mut known : Std.HashMap Ty Ty := {}
   let mut nodes : Std.HashMap Ty Ty := {}
   repeat
@@ -89,11 +91,19 @@ private def project (terms : Terms) (roots : List Ty) : Std.HashMap Ty Ty := Id.
       pending := missing ++ pending
       continue
     let fields := args.map (fun arg => known[arg]!)
-    let value := match t,fields with
+    let mut value := match t,fields with
       | .var _,[a] => a
       | .named name _,_ => Ty.named name fields
       | _,[a] => t.withInner a
       | _,_ => t
+    -- Assign one local name per unsolved variable, not per position.
+    -- Two hidden fields can agree, or one can contain the other. Keep
+    -- them distinct from the next selection's #family and #open names.
+    if scopeLocals && fields.isEmpty then
+      if let .var n := t then
+        if n.startsWith "#" then
+          value := .var s!"#local{next}"
+          next := next + 1
     -- Distinct inputs may resolve to identical repeated-child graphs.
     -- Intern children before parents, so grouping the roots compares
     -- the same children rather than unfolding both trees.
@@ -236,7 +246,9 @@ private def evidence (roots : List Ty) (l r : Std.HashMap Ty Ty) (hidden : List 
       first := first.insert value t
       unless (value.1 matches .var _) || (value.2 matches .var _) do
         shapes := (t,value) :: shapes
-  let visible := fun t => hidden.isEmpty || !mentions hidden t
+  let visible := fun (t : Ty) => !t.anyTerm fun
+    | .var n => n.startsWith "#"
+    | _ => false
   for t in roots do
     if visible t then first := first.insertIfNew (l[t]!,r[t]!) t
   let budget := Thunk.mk fun _ => roots.foldl (fun n t => n + nodes t) 0
@@ -343,16 +355,13 @@ private def matched? (methods : MethodLookup) (target : String) (params pattern 
   -- Instantiate the pattern once with written origins, not with the
   -- expanded solution. Keep its visible subterms even in an open family.
   let operands := source ++ TypeBindings.substTuple pattern written
-  let known := project terms (params ++ operands)
+  let known := project terms (params ++ operands) (scopeLocals := true)
   let facts := evidence operands known known (params ++ hidden)
   let entry := params.map fun param => do
     let .var n := param | none
     if let some t := written.lookup n then return t
     facts.term param param
-  let refined := params.map fun p =>
-    let t := known[p]!
-    if mentions params t then none else some t
-  return ⟨entry,refined,facts.equations⟩
+  return ⟨entry,params.map (fun p => some known[p]!),facts.equations⟩
 
 private def parameters (count : Nat) :=
   (List.range count).map fun i => Ty.var s!"#family{i}"
