@@ -2453,8 +2453,8 @@ pub fn quote<R,K>():word => start<R,K,word>()
             verify(after.replace(key, ""), "quote.requires now needs")
             invoke(client, error="no implementation for")
 
-    # Rotation and swap reach 12! distinct tuples. An approval for
-    # the cycle must still notice a new obligation after the join.
+    # Rotation and swap reach 12! distinct tuples. A new array
+    # obligation must not be covered by an approval for the cycle.
     params = "A,B,C,D,E,F,G,H,I,J,K,L"
     orbit = f"""method pick<U>(out?:word) ok = out err =
 pub fn quote<{params}>(n:word):word
@@ -2465,6 +2465,36 @@ pub fn quote<{params}>(n:word):word
     pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
     verify(orbit)
     verify(orbit.replace("pick<A>()", "pick<A>() +% pick<B[2]>()"), "quote.requires now needs")
+
+    # Two independent rotations first bring both u8s to the front
+    # on visit 272. The first 256 visits all have exact choices. A
+    # truncated traversal would publish no binding for pick at all.
+    short = [f"A{i}" for i in range(16)]
+    long = [f"B{i}" for i in range(17)]
+    columns = ",".join(short + long)
+    shifted = ",".join(short[1:] + short[:1] + long[1:] + long[:1])
+    initial = ",".join(["word"] * 15 + ["u8"] + ["word"] * 16 + ["u8"])
+    open_slots = ",".join(["_"] * 33)
+    delayed = f"""pub record Gate derive copy forget
+method start<R,{columns}>(out?:word) ok = out err =
+method pick<X,Y>(out?:word) ok = out err =
+fn fixed():word => 7
+bind pick<word,word> fixed
+bind pick<word,u8> fixed
+bind pick<u8,word> fixed
+fn walk<{columns}>(n:word):word
+  if n == 0 return pick<A0,B0>()
+  return walk<{shifted}>(n - 1)
+fn launch<{columns}>():word => walk<{columns}>(271)
+bind start<Gate,{open_slots}> launch
+pub fn quote<R>():word => start<R,{initial}>()
+"""
+    (provider / "lib.vive").write_text(delayed)
+    late = invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]
+    assert any(row.get("goal", row).get("binding", {}).get("method", "").startswith("pick@")
+               for row in late if isinstance(row, dict)), late
+    (client / "lib.vive").write_text("import versions (Gate, quote)\npub fn main():word => quote<Gate>()\n")
+    invoke(client, error="no implementation for")
 
     # Changing the implementation makes its U come from the caller's
     # A instead of word. The unconditional pick<A> still covers that
