@@ -308,7 +308,7 @@ def Arguments.common (a b : Arguments) : Arguments := Id.run do
     let t ← x
     guard (sameGraph t (← y))
     return t) b.refined
-  let images := if sameImages a.images b.images then a.images else []
+  let images := a.images.filter fun (n,t) => (b.images.lookup n).any (sameGraph t)
   let direct := Arguments.mk (a.entry.zipWith same b.entry) refined [] images
   if a.equations.isEmpty && b.equations.isEmpty then return direct
   if a.equations == b.equations && a.entry == b.entry then return {a with refined,images}
@@ -390,7 +390,8 @@ private def matched? (methods : MethodLookup) (target : String) (params pattern 
     (guards : List ProcInstance) (prior : TypeBindings.Env) : Option Arguments := do
   -- Both the selected arguments and these images use the preceding
   -- projection's local names. Solve them before scoping the next graph.
-  let terms ← solve pattern types (.ofList prior)
+  let known := prior.filter fun (n,t) => t != .var n
+  let terms ← solve pattern types (.ofList known)
   guard (!overridden methods terms ⟨target,params⟩ && !guards.any (overridden methods terms))
   let terms ← if source == types then some terms else solve pattern source terms
   let written := origins pattern source hidden
@@ -403,10 +404,10 @@ private def matched? (methods : MethodLookup) (target : String) (params pattern 
   -- A=K[2] may not yet have a public spelling for K. Retain A's
   -- image so the next selection can recover the entire operand, or
   -- derive A=Gate[2] once K is fixed. Only names enter evidence.
-  let images := facts.names.filterMap fun n =>
-    let t := Ty.var n
-    let value := known[t]!
-    if t == value then none else some (n,value)
+  -- Keep even unchanged field names. For B=Box<A,C> the next call
+  -- may mention only B, then refine A to word. A must participate in
+  -- the new equations regardless of which spelling introduced B.
+  let images := facts.names.map fun n => (n,known[Ty.var n]!)
   let entry := params.map fun param => do
     let .var n := param | none
     if let some t := written.lookup n then return t

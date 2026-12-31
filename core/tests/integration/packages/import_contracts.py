@@ -2796,6 +2796,39 @@ pub fn quote<R,A>(p:&R):word => pick<A>() +% Version.item<R,A>(p)
         verify(moved.replace("pick<X>()", "pick<X[2]>()"), "quote.requires now needs")
         invoke(client, error="no implementation for")
 
+    # B is the entire Box. A and C remain public operands when B,
+    # rather than Box<A,C>, appears first in the written application.
+    fields = """pub record Box<X,Y> value:X tag:Y derive copy forget
+pub record Cell<K> other:K derive copy forget
+interface Version<First,Second>
+  fn item(self:&Self):word
+interface Detail<Rows>
+  fn item(self:&Self):word
+method pick<X,Y>(out?:word) ok = out err =
+fn fixed():word => 9
+bind pick<word,bool> fixed
+fn detail<X,Y>(p:&Box<X,Y>):word => 7
+impl<X,Y> Detail<X> for Box<X,Y>
+  item = detail
+fn version<K>(p:&Cell<K>):word => Detail.item<K,word>(&p.other)
+impl<K> Version<K,K> for Cell<K>
+  item = version
+pub fn quote<R,A,B,C>(p:&R):word => pick<A,C>() +% Version.item<R,B,Box<A,C>>(p)
+"""
+    (client / "lib.vive").write_text(cell.replace("(Cell, quote)", "(Box, Cell, quote)").replace(
+        "Cell(n)", "Cell(Box(n,true))").replace("quote(&x)",
+        "quote<Cell<Box<word,bool>>,word,Box<word,bool>,bool>(&x)"))
+    for before in (fields, fields.replace("item<R,B,Box<A,C>>", "item<R,Box<A,C>,B>")):
+        (provider / "lib.vive").write_text(before)
+        assert invoke(client, "run", "--entry", "main")["result"] == 16
+        pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+        verify(before)
+        moved = before.replace("pick<A,C>() +% ", "").replace("=> 7", "=> pick<X,Y>()")
+        verify(moved)
+        assert invoke(client, "run", "--entry", "main")["result"] == 9
+        verify(moved.replace("pick<X,Y>()", "pick<Y,X>()"), "quote.requires now needs")
+        invoke(client, error="no implementation for")
+
     # No selection ever fixes U here. The entire X=U[2] nevertheless
     # has a caller spelling A. A second array layer is a different key.
     before = nested.replace("Version<T> for", "Version<T[2]> for").replace(
