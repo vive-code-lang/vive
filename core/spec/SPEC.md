@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `366b3e8232b4d6b474e6d1c92fa4fc8bba9f3fbf`.
+> **Paired edition 0.1-draft.523 / contract 535.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `11e9a6f7184572c9aff81c52fe92c1e5eed51532`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3176,6 +3176,14 @@ an override for one order does not displace the other order's
 default. An override requiring two copies of the same type cannot
 apply on either path.
 
+If the default calls a second generic worker, check that selection
+only on tuples that reach the default. For example, an external
+implementation of `idle<A,B>` cannot affect `wide<A,B>` when an
+exact binding for that same tuple bypasses the call. Reversing
+the key of `idle` can expose the external call on another path.
+Check independent calls separately. A receiver is fixed through a
+helper only when all incoming calls agree.
+
 The callback of `shared_with` must also be isolated. Both ordinary exits release the lock and preserve edits. To synchronize with a host while holding a lock, use an explicit guard. A separate opt-in checks lock order.
 
 A restricted call sets an upper bound on interactions. Framed Surface uses `permit[write@store.file,sync@store.file] invoke log.execute(store,view,req,response,n)`. Core uses `call.permit[write@0.file,sync@0.file]` before the callee and actuals. Each entry names an effect, an input and optionally a field path. A path covers its descendants. The checker follows selected methods, callbacks and both exits. Unknown resources or effects do not meet a bound. The callee must also be worker-safe. See the [store guard](../../examples/durable-kv/service/server.vive).
@@ -6321,10 +6329,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/366b3e8232b4d6b474e6d1c92fa4fc8bba9f3fbf/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/11e9a6f7184572c9aff81c52fe92c1e5eed51532/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 366b3e8232b4d6b474e6d1c92fa4fc8bba9f3fbf:core/Vive/Core/Check.lean
+git show 11e9a6f7184572c9aff81c52fe92c1e5eed51532:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
