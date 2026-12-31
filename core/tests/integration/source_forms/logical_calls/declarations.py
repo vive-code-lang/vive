@@ -1287,6 +1287,18 @@ end
                     self.assertEqual(result.returncode, int(missing is not None), result.stderr)
                     if missing:
                         self.assertIn("storage with an implicit native provider", result.stderr)
+                # The selected receiver is fixed at the outer call,
+                # not written literally in the default or the helper.
+                fixed = mixed.replace(f"+% wide<T,{params}>()", f"+% wide<R,{params}>()")
+                dispatch = f"query<A,Marker>() +% pick<T,{params}>()"
+                for body in (fixed.replace("query<A,Marker>()", dispatch),
+                             fixed.replace("query<A,Marker>()", f"forward<T,{params}>()") +
+                             f"fn forward<T,{params}>():word => {dispatch}\n"):
+                    self.source.write_text(body.format(types=types) + exact.replace("wide<u8,", "wide<Plain,") + safe)
+                    result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+                    self.assertEqual(result.returncode, int(missing is not None), result.stderr)
+                    if missing:
+                        self.assertIn("storage with an implicit native provider", result.stderr)
                 # A second default can exclude an additional tuple.
                 # Swap the first two arguments on entry to the helper
                 # as well as in its registration to exercise both orders.
@@ -1323,6 +1335,17 @@ end
                     self.assertEqual(result.returncode, int(missing is not None), result.stderr)
                     if missing:
                         self.assertIn("storage with an implicit native provider", result.stderr)
+
+            # With one Marker, only the inner binding protects the
+            # order that puts it first. The outer one masks a safe order.
+            inner_only = mixed.replace("query<A,Marker>()", "forward<A>()") + (
+                "fn forward<X>():word => query<X,Marker>()\n")
+            for binding in ("bind forward<Marker> exact\n", ""):
+                self.source.write_text(inner_only.format(types=keys[0]) + overrides[1] + binding)
+                result = subprocess.run([VIVE, "check", self.source], text=True, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, 0 if binding else 1, result.stderr)
+                if not binding:
+                    self.assertIn("storage with an implicit native provider", result.stderr)
 
             # A is constant. Swapping BC and DE independently reaches
             # four tuples. Two diagonal keys cover each column alone,

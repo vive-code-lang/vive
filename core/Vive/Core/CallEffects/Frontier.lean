@@ -224,7 +224,7 @@ private def exceptions? (root : ProcInstance) (entry : TypeBindings.Env)
     repeat
       let (name,fields) :: rest := pending | break
       pending := rest
-      let sources := if name == root.name then [("",entry)] else links.getD name []
+      let sources := if name == root.name then [(root.name,entry)] else links.getD name []
       if name != root.name then
         if let some prior := seen[name]? then
           guard (prior == fields)
@@ -250,25 +250,25 @@ private def DispatchQuery.observed (query : DispatchQuery α) (methods : MethodL
   let mut seeds : List (String × List String) := []
   let mut links : Std.HashMap String (List Assignment) := {}
   let mut nested : List (String × List Ty × ProcedureBindings) := []
-  let mut pending := [root]
-  let mut seen : Std.HashSet String := {}
-  repeat
-    let name :: rest := pending | break
-    pending := rest
-    if seen.contains name then continue
-    seen := seen.insert name
+  -- A receiver fixed at entry can pass through several helpers.
+  -- Classify its selection only after every incoming edge agrees.
+  -- Retain the original expressions for lifting exact keys below.
+  let fixed ← invariantInputs [site] query.params fun name env => do
+    return (← query.calls name).filterMap fun (child,ts) =>
+      if child == root || (methods.lookup child).any (!·.hasDefault) then none
+      else some (.ofCall child ts env)
+  for (name,env) in fixed do
     let inputs := query.bodyInputs name ((query.params name).map Ty.var)
     for t in inputs do seeds := (name,support [t]) :: seeds
     for (child,types) in ← query.calls name do
       if let some row := methods.lookup child then
         -- Apply the same open-site test as the frontier. A selected
         -- receiver or specialized helper can ignore its entire key.
-        if !query.needed ⟨child,types⟩ then continue
+        if !query.needed (.ofCall child types env) then continue
         if !row.hasDefault || child == root || (query.params child).length != types.length then
           seeds := (name,support types) :: seeds
           continue
         nested := (name,types,row) :: nested
-      pending := child :: pending
       links := Analysis.prependRow links (child,name,(query.params child).zip types)
   let entry := (query.params root).zip site.types
   let mut exceptions := []
