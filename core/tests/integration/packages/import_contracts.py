@@ -2496,6 +2496,28 @@ pub fn quote<R>():word => start<R,{initial}>()
     (client / "lib.vive").write_text("import versions (Gate, quote)\npub fn main():word => quote<Gate>()\n")
     invoke(client, error="no implementation for")
 
+    # The concrete policy peels its child, while the open call can
+    # grow the associated type eightfold on every further selection.
+    growing = """pub record Oct<A,B,C,D,E,F,G,H> code:word derive copy forget
+pub record Policy<X,Y> first:X child:Y derive copy forget
+interface Store<First>
+  fn prepare(self:&Self):word
+fn allocate<X,Y>(p:&Policy<X,Y>):word => Store.prepare<Y,Oct<X,X,X,X,X,X,X,X>>(&p.child)
+impl<A,B> Store<A> for Policy<A,B>
+  prepare = allocate
+fn stop(p:&word):word => 7
+impl Store<Oct<word,word,word,word,word,word,word,word>> for word
+  prepare = stop
+pub fn quote<P>(p:&P):word => Store.prepare<P,word>(p)
+"""
+    (provider / "lib.vive").write_text(growing)
+    (client / "lib.vive").write_text(cell.replace("Cell", "Policy").replace("Policy(n)", "Policy(n,n)"))
+    assert invoke(client, "run", "--entry", "main")["result"] == 7
+    pin({"requires": invoke(provider, "contract", "--entry", "quote")["quote"]["requires"]})
+    verify(growing)
+    verify(growing.replace("=> 7", "=> 9"))
+    assert invoke(client, "run", "--entry", "main")["result"] == 9
+
     # Changing the implementation makes its U come from the caller's
     # A instead of word. The unconditional pick<A> still covers that
     # selection, not a call on the unrelated, unknown K.

@@ -278,10 +278,12 @@ private inductive Visits where
 
 private def Visits.enter (prior : Visits) (incoming : Families.Arguments) :
     Option (Visits × Families.Arguments) := do
+  let (incoming,compact) := incoming.bounded
   match prior with
   | .separate seen =>
     if seen.contains incoming then none
-    else if seen.size < 256 then return (.separate (seen.insert incoming),incoming)
+    else if seen.size < 256 && (seen.isEmpty || compact) then
+      return (.separate (seen.insert incoming),incoming)
     else
       let facts := seen.fold Families.Arguments.common incoming
       return (.joined facts,facts)

@@ -148,14 +148,45 @@ structure Arguments where
   equations : List (Ty × Ty)
   deriving DecidableEq, Hashable
 
-private def nodes (t : Ty) : Nat := t.foldTerms (fun n _ => n + 1) 0
+/-- Charge every occurrence in a written type, but walk a shared node
+    only once. A recursive substitution is not fresh source text. -/
+private def sizes (roots : List Ty) : Std.HashMap Ty Nat := Id.run do
+  let mut pending := roots
+  let mut counts : Std.HashMap Ty Nat := {}
+  repeat
+    let t :: rest := pending | break
+    if counts.contains t then
+      pending := rest
+      continue
+    let args := children {} t
+    let missing := args.filter (!counts.contains ·)
+    unless missing.isEmpty do
+      pending := missing ++ pending
+      continue
+    counts := counts.insert t (args.foldl (fun n a => n + counts[a]!) 1)
+    pending := rest
+  return counts
+
+/-- Bound the size of the next separately propagated entry, not just
+    the number of visits. Keep the full dispatch graph out of this
+    accounting: only the entry and its visible equations are written. -/
+def Arguments.bounded (args : Arguments) : Arguments × Bool := Id.run do
+  let roots := args.entry.filterMap id ++ args.equations.flatMap fun (a,b) => [a,b]
+  let counts := sizes roots
+  let fits := fun t => decide (counts[t]! ≤ 1024)
+  if roots.all fits then return (args,true)
+  -- Even the first visit may arrive through many forwarding workers.
+  -- Keep the exact selection and independent small operands intact.
+  let entry := args.entry.map fun field => field.filter fits
+  let equations := args.equations.filter fun (x,y) => fits x && fits y
+  return ({args with entry,equations},false)
 
 /-- Intersect the two solved graphs, preferring an existing spelling
     at every node. If X=B[2] and Y=E[2] with B and E both supplied
     by C, the common spelling C[2] need not occur on either route.
     Track the size before serializing: never turn shared evidence
     into a larger tree than the written terms being combined. -/
-private def commonTerm (first : Std.HashMap (Ty × Ty) Ty) (budget : Nat)
+private def commonTerm (first : Std.HashMap (Ty × Ty) Ty) (counts : Std.HashMap Ty Nat) (budget : Nat)
     (lhs rhs : Ty) (requireShape := false) : Option Ty := do
   let mut pending := [(lhs,rhs)]
   let mut known : Std.HashMap (Ty × Ty) (Ty × Nat) := {}
@@ -168,7 +199,7 @@ private def commonTerm (first : Std.HashMap (Ty × Ty) Ty) (budget : Nat)
     -- a variable's equation, use its name only below the root.
     let written := if requireShape && rest.isEmpty then none else first[(x,y)]?
     if let some t := written then
-      known := known.insert (x,y) (t,nodes t)
+      known := known.insert (x,y) (t,counts[t]!)
     else
       let args ← match x,y with
         | .named n xs,.named m ys => do
@@ -231,12 +262,12 @@ private def evidence (roots : List Ty) (l r : Std.HashMap Ty Ty) (hidden : List 
   -- A class has names and can also have a shape. Intersect both,
   -- even when every route calls the argument A. A=B[2], B=C and
   -- A=F[2], F=C share A=C[2] without sharing either written equation.
-  let names := roots.foldl (init := ({} : Std.HashSet String)) fun names root =>
-    root.foldTerms (fun ns t => match t with | .var n => ns.insert n | _ => ns) names
+  let counts := sizes roots
+  let names := counts.fold (fun ns t _ => match t with | .var n => n :: ns | _ => ns) []
   let mut first : Std.HashMap (Ty × Ty) Ty := {}
   let mut shapes := []
   let mut pairs := []
-  for name in names.toList.mergeSort do
+  for name in names.mergeSort do
     let t := Ty.var name
     if hidden.contains t then continue
     let value := (l[t]!,r[t]!)
@@ -251,8 +282,8 @@ private def evidence (roots : List Ty) (l r : Std.HashMap Ty Ty) (hidden : List 
     | _ => false
   for t in roots do
     if visible t then first := first.insertIfNew (l[t]!,r[t]!) t
-  let budget := Thunk.mk fun _ => roots.foldl (fun n t => n + nodes t) 0
-  let build := fun x y shape => (commonTerm first budget.get x y shape).filter visible
+  let budget := Thunk.mk fun _ => roots.foldl (fun n t => n + counts[t]!) 0
+  let build := fun x y shape => (commonTerm first counts budget.get x y shape).filter visible
   for (t,x,y) in shapes do
     if let some shape := build x y true then pairs := (t,shape) :: pairs
   return ⟨pairs.reverse,fun x y => build l[x]! r[y]! false⟩
